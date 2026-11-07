@@ -15,13 +15,13 @@ npm ci
 npm run dev
 ```
 
-Open http://localhost:3000. To create the production static export:
+Open http://localhost:3000. To create the production build:
 
 ```sh
 npm run build
 ```
 
-The build stages a Cloudflare-compatible Worker in `dist/server/index.js` and public assets in `dist/client`. Use the configured Sites hosting workflow for the complete application. Hosting only `out/` serves the pages but omits the contact API. `next start` does not serve this static-export setup; use `npm run dev` for local development.
+The production build includes a Vercel-compatible Next.js route at `/api/contact`. The content pages remain pre-rendered while the contact endpoint runs server-side so SendGrid credentials never reach the browser.
 
 ## Content
 
@@ -107,6 +107,6 @@ Both the specialty ticker and technology logo strip loop continuously using CSS 
 
 
 ## Contact email
-The public pages remain Next.js static exports. `npm run build` adds a small Worker endpoint at `/api/contact` and stages public files in `dist/client`. `npm run dev` runs Next.js with a local contact API on 127.0.0.1:3001.
+The public pages are pre-rendered by Next.js and `app/api/contact/route.ts` provides the production contact endpoint. `npm run dev` runs Next.js with the same shared contact handler through a local service on 127.0.0.1:3001.
 
-Set `SENDGRID_API_KEY`, `SENDGRID_FROM_EMAIL` (a verified SendGrid sender), and `CONTACT_TO_EMAIL` in the ignored `.env`. Set the same production secrets through Sites runtime environment settings; `.env` is never bundled. Without credentials the form returns an honest unavailable message and offers direct email. The form uses a fixed recipient, server validation, same-origin checks, a honeypot, and best-effort per-isolate rate limiting. No email delivery has been verified until credentials are configured. Run `node --test server/contact.test.mjs` for mocked delivery and validation tests.
+Set `SENDGRID_API_KEY`, `SENDGRID_FROM_EMAIL` (a verified SendGrid sender), and `CONTACT_TO_EMAIL` in the ignored `.env`. Set the same values in Vercel's Production environment and redeploy; `.env` is never bundled. `CONTACT_ALLOWED_ORIGINS` is optional and should be left blank when the form and API share a host. Without credentials the form returns an honest unavailable message and offers direct email. The handler uses a fixed recipient, strict server validation, same-origin checks, HTML escaping, a honeypot, and best-effort per-instance rate limiting. Run `npm run test:contact` for mocked delivery and validation tests.

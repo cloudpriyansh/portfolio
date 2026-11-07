@@ -16,7 +16,7 @@ The owner wants excellent usability, responsive layouts, proper coding practices
 - Primary source collection: `C:\Users\BT 47\Desktop\New folder`
 - Backup source collection: `C:\Users\BT 47\Desktop\New folder\BACKUP`
 - This handoff was prepared after a successful fast-forward pull of `main` to `1ae4c06` on 2026-09-22. Inspect current files and Git status; the repository may evolve.
-- Stack at handoff: Next.js 16.2.4, React 19.2.6, TypeScript, CSS modules/global design tokens, lucide-react. Production uses static export plus the existing contact Worker packaging.
+- Stack at handoff: Next.js 16.2.4, React 19.2.6, TypeScript, CSS modules/global design tokens, and lucide-react. Production uses pre-rendered pages plus the Vercel contact route.
 - Read applicable `AGENTS.md`, `docs/PROJECT-PORTFOLIO-GUIDE.md`, and relevant `docs/project-evidence/<slug>.md`. The older guide's description of the content model is outdated: optional case-study fields now exist. Current code is authoritative.
 - This document authorizes demo implementation in the portfolio. Source applications are read-only. Leave work local for review unless the owner explicitly requests a commit, push, or deployment in your session.
 - The owner plans to purchase a domain later. Preserve the existing preview/noindex configuration, canonical logic, sitemap, metadata, structured data, social images, and hosting identity.
@@ -34,7 +34,7 @@ Inspect these integration points before editing:
 | `components/project-visual.tsx`, `lib/project-art.ts` | Existing covers and provenance labels |
 | `app/globals.css`, `components/header.tsx` | Design system, themes, navigation |
 | `components/effects.tsx` and motion controls | Existing animation/accessibility behavior |
-| `next.config.ts`, `scripts/dev.mjs`, `scripts/package-worker.mjs` | Static build and development lifecycle |
+| `next.config.ts`, `scripts/dev.mjs`, `app/api/contact/route.ts` | Vercel build, local development, and contact API lifecycle |
 | `lib/site.ts`, `scripts/check-seo.mjs` | Indexing configuration and SEO checks |
 
 ## Source discovery and reuse
@@ -196,7 +196,7 @@ public/demos/            # Optimized safe assets only
 docs/demo-implementation-notes.md
 ```
 
-- Keep the page, metadata, and case-study content server-rendered. Place `'use client'` at the interactive boundary. Configure client-only dynamic loading inside a client wrapper, compatible with current Next.js static export.
+- Keep the page, metadata, and case-study content server-rendered. Place `'use client'` at the interactive boundary and keep client-only dynamic loading inside a client wrapper.
 - Use explicit per-project dynamic imports; do not import every large demo into a barrel loaded globally. Render an accessible loading state and recoverable module error state.
 - Prefer React state/reducers and discriminated unions for lifecycle transitions. Derived counts, totals, filters, and selected records should have a single source of truth. Avoid a giant component or loosely related booleans allowing impossible states.
 - Keep fixture engines pure where possible. Abstract a shared simulator only where behavior is actually shared; don't force unrelated apps into one generic schema.

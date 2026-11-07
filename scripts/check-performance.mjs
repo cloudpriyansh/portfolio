@@ -2,12 +2,15 @@ import assert from 'node:assert/strict';
 import { readFile, readdir, stat } from 'node:fs/promises';
 import { gzipSync } from 'node:zlib';
 
-// Check the exported artifact, not the source: preload hints and route CSS can
-// be lost during bundling even when the components look correctly configured.
-const home = await readFile('out/index.html', 'utf8');
+// Check the built artifact, not the source: preload hints and route CSS can be
+// lost during bundling even when the components look correctly configured.
+const appDir = '.next/server/app';
+const publicAsset = path => `public${path}`;
+const nextAsset = path => path.replace('/_next/', '.next/');
+const home = await readFile(`${appDir}/index.html`, 'utf8');
 const cssPaths = [...new Set([...home.matchAll(/<link[^>]+href="([^"]+\.css)"/g)].map(match => match[1]))];
 let cssBytes = 0;
-for (const path of cssPaths) cssBytes += gzipSync(await readFile(`out${path}`)).length;
+for (const path of cssPaths) cssBytes += gzipSync(await readFile(nextAsset(path))).length;
 assert(cssBytes < 17 * 1024, `Homepage CSS exceeds 17 KiB gzip: ${cssBytes}`);
 assert(!home.includes('/developer-sprites.webp'), 'Homepage downloads the unoptimized sprite');
 assert.match(home, /<link[^>]+as="image"[^>]+imageSrcSet="\/hero\/[^>]+fetchPriority="high"/);
@@ -19,11 +22,12 @@ for (const font of ['manrope', 'dm-sans', 'instrument-serif-italic']) {
   assert(link && /as="font"/.test(link) && /crossorigin="anonymous"/i.test(link), `Missing ${font} preload`);
 }
 for (const width of [1200, 1380, 2016, 2172]) {
-  assert((await stat(`out/hero/developer-${width}.avif`)).size < 100 * 1024, 'Hero exceeds 100 KiB');
+  assert((await stat(publicAsset(`/hero/developer-${width}.avif`))).size < 100 * 1024, 'Hero exceeds 100 KiB');
 }
 
-const projectDirectories = (await readdir('out/projects', { withFileTypes: true })).filter(entry => entry.isDirectory());
-const pages = ['out/index.html', ...projectDirectories.map(entry => `out/projects/${entry.name}/index.html`)];
+const projectFiles = (await readdir(`${appDir}/projects`, { withFileTypes: true }))
+  .filter(entry => entry.isFile() && entry.name.endsWith('.html'));
+const pages = [`${appDir}/index.html`, ...projectFiles.map(entry => `${appDir}/projects/${entry.name}`)];
 const images = new Set();
 for (const page of pages) {
   const html = await readFile(page, 'utf8');
@@ -38,5 +42,5 @@ for (const page of pages) {
     assert(projectCss.some(path => !cssPaths.includes(path)), `Missing project-only stylesheet: ${page}`);
   }
 }
-for (const url of images) assert((await stat(`out${url}`)).size > 0, `Missing responsive image: ${url}`);
+for (const url of images) assert((await stat(publicAsset(url))).size > 0, `Missing responsive image: ${url}`);
 console.log(`Performance assets verified: ${pages.length} pages, ${images.size} images, ${(cssBytes / 1024).toFixed(1)} KiB homepage CSS (gzip), early hero and font preloads.`);

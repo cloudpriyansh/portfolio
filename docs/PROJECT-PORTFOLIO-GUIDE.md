@@ -166,7 +166,7 @@ Inspect these files again before editing: the repository may have evolved since 
 | `app/page.tsx` | Homepage project schema and other profile sections |
 | `public/llms.txt` | Plain-text project summary |
 | `lib/site.ts`, `app/sitemap.ts`, `app/robots.ts` | Existing origin and indexing behavior; inspect actual filenames |
-| `scripts/package-worker.mjs`, `server/worker.mjs` | Production staging and contact endpoint; preserve |
+| `app/api/contact/route.ts`, `server/contact.mjs` | Vercel contact endpoint and shared validated email handler; preserve |
 
 **Current limitation:** the project model currently has `id`, `name`, `category`, `title`, `description`, `technologies`, and `details: string[]`. The page renders those bullets plus a Zyberon-specific product block. A long-form case study or gallery will **not** appear merely by adding arbitrary fields to the data.
 
@@ -211,7 +211,7 @@ Use the actual scripts in `package.json`:
 npm run build
 ```
 
-The current build exports Next.js pages and stages a Cloudflare-compatible Worker in `dist/server/index.js` with assets in `dist/client`. **Deploying only `out/` drops the contact API.** Preserve the existing build pipeline. Use `npm run dev` for the local preview; it also starts the local contact service.
+The current Vercel build pre-renders the portfolio pages and deploys `app/api/contact/route.ts` as the server-side contact endpoint. Preserve this route and the shared handler in `server/contact.mjs`; a static-only export would drop the contact API. Use `npm run dev` for the local preview and `npm run test:contact` for the contact handler.
 
 Verify:
 

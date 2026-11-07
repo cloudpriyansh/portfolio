@@ -4,9 +4,11 @@
   "private": true,
   "scripts": {
     "dev": "node scripts/dev.mjs",
-    "build": "next build --webpack && node scripts/package-worker.mjs",
+    "build": "next build --webpack",
     "typecheck": "tsc --noEmit",
-    "check:performance": "node scripts/check-performance.mjs"
+    "check:seo": "node scripts/check-seo.mjs",
+    "check:performance": "node scripts/check-performance.mjs",
+    "test:contact": "node --test server/contact.test.mjs"
   },
   "dependencies": {
     "lucide-react": "0.522.0",

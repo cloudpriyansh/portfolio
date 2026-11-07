@@ -2,7 +2,6 @@ import type { NextConfig } from 'next';
 
 const config: NextConfig = {
   outputFileTracingRoot: process.cwd(),
-  ...(process.env.NODE_ENV === 'production' ? { output: 'export' as const } : {}),
   images: { unoptimized: true },
   poweredByHeader: false,
   trailingSlash: true,

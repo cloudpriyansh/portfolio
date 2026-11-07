@@ -1,6 +1,51 @@
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const projectTypes = new Set(['', 'Full-stack development', 'AI agents & RAG', 'Automation & integrations', 'Something else']);
-const attempts = new Map();
+
+export function createMemoryRateLimiter({
+  limit = 5,
+  ttlMs = 10 * 60 * 1000,
+  maxEntries = 2000,
+  sweepIntervalMs = 60 * 1000,
+} = {}) {
+  const entries = new Map();
+  let nextSweepAt = 0;
+
+  const sweep = now => {
+    if (now < nextSweepAt && entries.size < maxEntries) return;
+    for (const [key, entry] of entries) {
+      if (entry.expiresAt <= now) entries.delete(key);
+    }
+    nextSweepAt = now + sweepIntervalMs;
+  };
+
+  return {
+    consume(key, now = Date.now()) {
+      if (!key) return { limited: false, retryAfter: 0 };
+      sweep(now);
+
+      const current = entries.get(key);
+      if (!current || current.expiresAt <= now) {
+        if (current) entries.delete(key);
+        // Map preserves insertion order, so evict the oldest windows first.
+        while (entries.size >= maxEntries) entries.delete(entries.keys().next().value);
+        entries.set(key, { count: 1, expiresAt: now + ttlMs });
+        return { limited: false, retryAfter: 0 };
+      }
+
+      const retryAfter = Math.max(1, Math.ceil((current.expiresAt - now) / 1000));
+      if (current.count >= limit) return { limited: true, retryAfter };
+      current.count += 1;
+      return { limited: false, retryAfter: 0 };
+    },
+    get size() { return entries.size; },
+    reset() {
+      entries.clear();
+      nextSweepAt = 0;
+    },
+  };
+}
+
+const contactRateLimiter = createMemoryRateLimiter();
 
 const json = (data, status = 200, headers = {}) => Response.json(data, {
   status,
@@ -29,20 +74,6 @@ function clientIp(request) {
     || request.headers.get('x-real-ip')
     || request.headers.get('x-forwarded-for')?.split(',')[0]?.trim()
     || '';
-}
-
-function isRateLimited(ip, now = Date.now()) {
-  if (!ip) return false;
-  for (const [key, entry] of attempts) if (entry.until <= now) attempts.delete(key);
-  if (attempts.size > 10000) attempts.clear();
-  const entry = attempts.get(ip);
-  if (!entry) {
-    attempts.set(ip, { count: 1, until: now + 10 * 60 * 1000 });
-    return false;
-  }
-  if (entry.count >= 5) return true;
-  entry.count += 1;
-  return false;
 }
 
 export async function handleContact(request, env, send = fetch) {
@@ -83,10 +114,11 @@ export async function handleContact(request, env, send = fetch) {
     return json({ error: 'The contact form is not connected yet. Please email me directly.' }, 503);
   }
 
-  if (isRateLimited(clientIp(request))) return json(
-    { error: 'Too many messages. Please wait ten minutes before trying again.' },
+  const rateLimit = contactRateLimiter.consume(clientIp(request));
+  if (rateLimit.limited) return json(
+    { error: 'Too many messages. Please wait before trying again.' },
     429,
-    { 'Retry-After': '600' },
+    { 'Retry-After': String(rateLimit.retryAfter) },
   );
 
   const receivedAt = new Date().toISOString();

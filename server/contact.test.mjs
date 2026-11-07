@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { handleContact } from './contact.mjs';
+import { createMemoryRateLimiter, handleContact } from './contact.mjs';
 
 const env = {
   SENDGRID_API_KEY: 'test-only',
@@ -68,4 +68,28 @@ test('provider failure does not report success or expose provider details', asyn
   const response = await handleContact(request(), env, async () => new Response('secret provider detail', { status: 403 }));
   assert.equal(response.status, 502);
   assert.ok(!(await response.text()).includes('secret'));
+});
+
+test('memory rate limiter returns the remaining TTL and resets expired windows', () => {
+  const limiter = createMemoryRateLimiter({ limit: 2, ttlMs: 10_000, maxEntries: 10, sweepIntervalMs: 1_000 });
+  assert.deepEqual(limiter.consume('client-a', 1_000), { limited: false, retryAfter: 0 });
+  assert.deepEqual(limiter.consume('client-a', 2_000), { limited: false, retryAfter: 0 });
+  assert.deepEqual(limiter.consume('client-a', 2_500), { limited: true, retryAfter: 9 });
+  assert.deepEqual(limiter.consume('client-a', 11_000), { limited: false, retryAfter: 0 });
+  assert.equal(limiter.size, 1);
+});
+
+test('memory rate limiter evicts old entries and never exceeds its RAM bound', () => {
+  const limiter = createMemoryRateLimiter({ limit: 1, ttlMs: 60_000, maxEntries: 3, sweepIntervalMs: 60_000 });
+  limiter.consume('client-a', 1);
+  limiter.consume('client-b', 2);
+  limiter.consume('client-c', 3);
+  limiter.consume('client-d', 4);
+  assert.equal(limiter.size, 3);
+  // client-a was the oldest entry and must have been evicted.
+  assert.deepEqual(limiter.consume('client-a', 5), { limited: false, retryAfter: 0 });
+  assert.equal(limiter.size, 3);
+
+  limiter.reset();
+  assert.equal(limiter.size, 0);
 });

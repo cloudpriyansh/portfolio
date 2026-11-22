@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { ArrowLeft, ArrowRight, ArrowUpRight } from 'lucide-react';
+import { ProjectLink } from '@/components/project-link';
 import { Header } from '@/components/header';
 import { Effects } from '@/components/effects';
 import { ScrollPattern } from '@/components/scroll-pattern';
@@ -55,8 +56,8 @@ export default async function ProjectPage({ params }: Props) {
   return <>
     <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(schema).replace(/</g, '\\u003c') }}/>
     <a className="skip-link" href="#main">Skip to content</a><Effects/><Header/>
-    <main id="main" className={`container ${styles.page}`}>
-      <a href={`/#${project.id}`} className={styles.back}><ArrowLeft size={17}/> All projects</a>
+    <main data-project-detail={project.id} id="main" className={`container ${styles.page}`}>
+      <ProjectLink slug={project.id} returning className={styles.back}><ArrowLeft size={17}/> All projects</ProjectLink>
       <header className={styles.intro}>
         <div className="eyebrow">PROJECT {String(index + 1).padStart(2, '0')} / {project.category}</div>
         <h1>{project.name}<span className="accent">.</span></h1>

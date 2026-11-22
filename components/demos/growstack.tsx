@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from 'react';
 import styles from './growstack.module.css';
+import { QueryXray } from './query-xray';
 
 type Company = { id: string; name: string; industry: string; city: string; size: string; description: string };
 type Contact = { id: string; name: string; role: string; companyId: string };
@@ -63,7 +64,7 @@ export function Growstack() {
     setFeedback('Question mapped to the filters shown below. Results updated locally.');
   }
   function update(key: keyof Filters, value: string) {
-    setFilters(current => ({ ...current, [key]: value })); setSelected(null); setApplied('Filters refined manually');
+    setFilters(current => ({ ...current, [key]: value })); setSelected(null);
     setFeedback('Results updated from the selected filters.');
   }
   function clear() { setQuestion(''); setApplied(''); setFilters(empty); setSelected(null); setTab('companies'); setFeedback('All filters cleared.'); }
@@ -76,7 +77,11 @@ export function Growstack() {
       <form className={styles.search} onSubmit={event => { event.preventDefault(); if (question.trim()) ask(question.trim()); }}><label className={styles.visuallyHidden} htmlFor="growstack-question">Ask Growstack a question</label><input id="growstack-question" value={question} onChange={event => setQuestion(event.target.value)} maxLength={160} placeholder="Search for companies, investors, and more"/><button type="submit" disabled={!question.trim()} aria-label="Apply question as filters">↗</button></form>
       <div className={styles.suggestions} aria-label="Suggested questions">{examples.map(example => <button key={example} type="button" onClick={() => ask(example)}>{example} <span>↗</span></button>)}</div>
       <p role="status" className={styles.feedback}>{feedback}</p>
-      <div className={styles.resultsHeading}><div><span className={styles.overline}>EXPLORE YOUR DATA</span><h3>Data Results</h3><p>{applied ? `“${applied}”` : 'All available sample records'}</p></div><div className={styles.scale}><strong>300M+ records</strong><span>ClickHouse-backed source architecture</span></div></div>
+      <QueryXray question={applied} filters={Object.entries(filters).filter(([field,value]) => value !== empty[field as keyof Filters])}
+        rows={tab === 'companies' ? matchedCompanies.map(company => ({...company, role: [...new Set(matchedContacts.filter(person => person.companyId === company.id).map(person => person.role))].join(', ')}))
+          : matchedContacts.map(person => ({...companies.find(company => company.id === person.companyId)!, name:person.name, role:person.role}))}
+        recordType={tab} onExample={() => ask(examples[0])}/>
+      <div className={styles.resultsHeading}><div><span className={styles.overline}>EXPLORE YOUR DATA</span><h3>Data Results</h3><p>{applied ? `Original search: “${applied}”` : 'Browse the sample records using the filters below.'}</p></div><div className={styles.scale}><strong>300M+ records</strong><span>ClickHouse-backed source architecture</span></div></div>
       <div className={styles.resultsLayout}><aside className={styles.filters} aria-label="Applied filters"><div className={styles.filterHead}><strong>Filters</strong><button type="button" onClick={clear}>Clear all</button></div>{(Object.keys(options) as (keyof Filters)[]).map(key => <label key={key} className={styles.filter}><span>{key === 'size' ? 'Company size' : key === 'role' ? 'Contact role' : key[0].toUpperCase() + key.slice(1)}</span><select value={filters[key]} onChange={event => update(key, event.target.value)}>{options[key].map(value => <option key={value}>{value}</option>)}</select></label>)}<div className={styles.filterFoot}>{Object.keys(filters).filter(key => filters[key as keyof Filters] !== empty[key as keyof Filters]).length} active filters</div></aside>
         <div className={styles.dataPanel}><div className={styles.tabs} role="tablist" aria-label="Result type"><button type="button" role="tab" aria-selected={tab === 'companies'} onClick={() => { setTab('companies'); setSelected(null); }}>Companies <span>{matchedCompanies.length}</span></button><button type="button" role="tab" aria-selected={tab === 'contacts'} onClick={() => { setTab('contacts'); setSelected(null); }}>Contacts <span>{matchedContacts.length}</span></button></div><div className={styles.resultMeta}><span>{tab === 'companies' ? matchedCompanies.length : matchedContacts.length} matching {tab}</span><span>Linked records available in each profile</span></div>
           <div className={styles.rows}>{tab === 'companies' ? matchedCompanies.map(company => <button type="button" className={styles.row} key={company.id} onClick={() => setSelected({ kind: 'company', id: company.id })}><span className={styles.avatar}>{company.name[0]}</span><span className={styles.rowTitle}><strong>{company.name}</strong><small>{company.industry} · {company.city}</small></span><span className={styles.rowExtra}>{company.size} employees</span><span className={styles.arrow}>→</span></button>) : matchedContacts.map(contact => <button type="button" className={styles.row} key={contact.id} onClick={() => setSelected({ kind: 'contact', id: contact.id })}><span className={styles.avatar}>{contact.name[0]}</span><span className={styles.rowTitle}><strong>{contact.name}</strong><small>{contact.role} · {companies.find(item => item.id === contact.companyId)?.name}</small></span><span className={styles.arrow}>→</span></button>)}{!(tab === 'companies' ? matchedCompanies.length : matchedContacts.length) && <div className={styles.empty}>No matching records in this sample. Broaden one or more filters.</div>}</div>

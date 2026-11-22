@@ -44,7 +44,7 @@ const hotelScenarios: Scenario[] = [
     { id: 'approval', label: 'Slack: Post Approval', system: 'Human review', purpose: 'Waits for an editor to approve or reject.', output: 'Decision required' },
     { id: 'reply', label: 'GHL: Write Reply', system: 'CRM and social action', purpose: 'Would record the approved reply.', output: 'Simulated reply recorded' },
   ], reply: 'Thank you for staying with us! We are glad you enjoyed your visit.', approval: 'reply' },
-  { id: 'complaint', label: 'Complaint escalation', inbound: 'I need someone to help with a problem during my stay.', nodes: [
+  { id: 'complaint', label: 'Guest complaint', inbound: 'I need someone to help with a problem during my stay.', nodes: [
     { id: 'webhook', label: 'Webhook', system: 'Meta event', purpose: 'Receives a synthetic complaint.', output: 'Comment captured' },
     { id: 'normalize', label: 'Normalize Input', system: 'n8n', purpose: 'Standardizes the complaint context.', output: 'Normalized complaint' },
     { id: 'rules', label: 'Pre-Filter', system: 'Rules', purpose: 'Identifies a sensitive issue requiring a person.', output: 'Escalation path' },
@@ -63,6 +63,8 @@ function WorkflowExplorer({ kind }: { kind: 'cars' | 'hotel' }) {
   const [rejected, setRejected] = useState(false);
   const [draft, setDraft] = useState(scenarios[0].reply);
   const [subflowOpen, setSubflowOpen] = useState(false);
+  const [prediction, setPrediction] = useState<Scenario['approval']>();
+  const awaitingPrediction = kind === 'hotel' && !prediction;
   const current = scenarios[scenarioIndex];
   const last = current.nodes.length - 1;
   const approvalIndex = current.nodes.findIndex(node => node.id === 'approval');
@@ -80,7 +82,7 @@ function WorkflowExplorer({ kind }: { kind: 'cars' | 'hotel' }) {
   }, [running, failed, rejected, waiting, complete, step, last, approvalIndex]);
 
   function reset(index = scenarioIndex) {
-    setRunning(false); setScenarioIndex(index); setStep(-1); setSelectedNode(0);
+    setPrediction(undefined); setRunning(false); setScenarioIndex(index); setStep(-1); setSelectedNode(0);
     setFailed(false); setApproved(false); setRejected(false); setDraft(scenarios[index].reply); setSubflowOpen(false);
   }
   function next() {
@@ -88,18 +90,38 @@ function WorkflowExplorer({ kind }: { kind: 'cars' | 'hotel' }) {
     const target = Math.min(step + 1, last);
     setStep(target); setSelectedNode(target); setSubflowOpen(false);
   }
+  function predict(route: 'reply' | 'handoff') {
+    setPrediction(route);
+    setRunning(true);
+  }
+
   const node = current.nodes[selectedNode];
   return <div className={styles.grid}>
     <div className={styles.card}>
       <h3>{kind === 'cars' ? 'Sales conversation' : 'Social inbox'} → n8n workflow</h3>
       <label className={styles.label} htmlFor={`${kind}-scenario`}>Sample branch</label><select id={`${kind}-scenario`} className={styles.select} value={scenarioIndex} onChange={event => reset(Number(event.target.value))}>{scenarios.map((item, index) => <option value={index} key={item.id}>{item.label}</option>)}</select>
       <p className={styles.output}>{kind === 'cars' ? 'Customer' : 'Guest'}: {current.inbound}{current.vehicle ? `\nVehicle context: ${current.vehicle}` : ''}</p>
+      {!awaitingPrediction && <>
       <div className={styles.actions}><button className={styles.primary} type="button" disabled={running || failed || rejected || waiting || complete} onClick={() => setRunning(true)}>{step < 0 ? 'Run scenario' : 'Continue run'}</button><button className={styles.button} type="button" disabled={running || failed || rejected || waiting || complete} onClick={next}>{step < 0 ? 'Start step mode' : 'Next node'}</button><button className={styles.button} type="button" disabled={!running} onClick={() => setRunning(false)}>Pause</button><button className={styles.button} type="button" onClick={() => reset()}>Reset run</button></div>
       <div className={styles.graph} aria-label="Interactive workflow nodes">{current.nodes.map((item, index) => <button className={styles.node} type="button" key={item.id} data-active={selectedNode === index} aria-current={step === index ? 'step' : undefined} onClick={() => { setSelectedNode(index); setSubflowOpen(false); }}>{index + 1}. {item.label}<span>{index < step ? 'Completed' : index === step ? failed ? 'Failed' : waiting ? 'Awaiting approval' : complete ? 'Completed' : approved ? 'Approved' : 'Active' : 'Waiting'}</span></button>)}</div>
       <p className={styles.hint}>This is a safe, curated view of the source workflow. Select a node for its role, sample output, and subworkflow detail.</p>
       <ol className={styles.timeline} aria-label="Execution timeline">{current.nodes.slice(0, step + 1).map((item, index) => <li key={item.id} data-current={step === index}>{item.label} · {index === step && failed ? 'failed' : index === step && waiting ? 'awaiting approval' : 'completed'}</li>)}</ol>
+      </>}
     </div>
     <div className={styles.card}>
+      {awaitingPrediction ? <>
+        <h3>How would you handle this message?</h3>
+        <p>Choose a route for the guest’s comment, then follow it through the hotel’s workflow.</p>
+        <div className={styles.actions}>
+          <button className={styles.primary} type="button" onClick={() => predict('reply')}>Draft a reply for approval</button>
+          <button className={styles.button} type="button" onClick={() => predict('handoff')}>Hand off to hotel staff</button>
+        </div>
+      </> : <>
+      {prediction && <p className={styles.output} role="status">
+        <strong>{prediction === current.approval ? 'You predicted the route.' : 'The workflow takes a different route.'}</strong>{' '}
+        {current.nodes.find(item => item.id === 'rules')?.purpose}{' '}
+        {current.approval === 'reply' ? 'A Slack reviewer decides whether the draft can be sent.' : 'Staff review the complaint privately.'}
+      </p>}
       <h3>{node.label}</h3><p>{node.purpose}</p><p><strong>System:</strong> {node.system}</p><p><strong>Sanitized sample output:</strong> {node.output}</p>
       {node.subflow && <><button className={styles.button} type="button" onClick={() => setSubflowOpen(value => !value)} aria-expanded={subflowOpen}>{subflowOpen ? 'Back to parent node' : 'Inspect subworkflow'}</button>{subflowOpen && <ol className={styles.list}>{node.subflow.map(item => <li key={item}>{item}</li>)}</ol>}</>}
       {step >= 0 && !waiting && !complete && !rejected && <div className={styles.actions}><button className={styles.button} type="button" disabled={failed} onClick={() => { setRunning(false); setFailed(true); }}>Simulate node failure</button>{failed && <button className={styles.primary} type="button" onClick={() => setFailed(false)}>Retry node</button>}</div>}
@@ -107,6 +129,7 @@ function WorkflowExplorer({ kind }: { kind: 'cars' | 'hotel' }) {
       {approved && current.approval === 'reply' && !complete && <p role="status">Approved locally. Continue to the reply node to see the simulated action.</p>}
       {rejected && <p role="status">Rejected. No reply or handoff was recorded. Reset to try another version.</p>}
       {complete && <div className={styles.output} role="status"><strong>{current.approval === 'handoff' ? 'Human handoff recorded locally' : 'Scenario complete'}</strong><br/>{draft}</div>}
+      </>}
       <p className={styles.hint}>No provider API, CRM write, Slack post, social reply, or customer message leaves this browser.</p>
     </div>
   </div>;

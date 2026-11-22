@@ -3,6 +3,7 @@ import { profile } from '@/lib/content';
 import { siteUrl,isIndexable } from '@/lib/site';
 import './globals.css';
 import './fonts.css';
+import { projectNavigation } from '@/lib/project-navigation';
 export const metadata:Metadata={
   ...(siteUrl?{metadataBase:new URL(siteUrl),alternates:{canonical:'/'}}:{}),
   title:'Priyansh Dobariya — Full-Stack & Applied AI Engineer',description:profile.description,
@@ -24,6 +25,7 @@ export default function RootLayout({children}:Readonly<{children:React.ReactNode
       <link rel="preload" href="/fonts/dm-sans.woff2" as="font" type="font/woff2" crossOrigin="anonymous"/>
       <link rel="preload" href="/fonts/instrument-serif-italic.woff2" as="font" type="font/woff2" crossOrigin="anonymous"/>
       <script dangerouslySetInnerHTML={{__html:themeScript}}/>
+      <script dangerouslySetInnerHTML={{__html:projectNavigation}}/>
     </head>
     <body>{children}</body>
   </html>;

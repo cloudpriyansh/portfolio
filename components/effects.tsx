@@ -41,6 +41,7 @@ export function Effects() {
       const paused = stopped();
       // Read visible geometry before changing any styles.
       const aboutRect = !paused && about && visible.has(about) ? about.getBoundingClientRect() : null;
+      const heroRect = !paused && hero && visible.has(hero) ? hero.getBoundingClientRect() : null;
       const contactRect = !paused && contact && visible.has(contact) ? contact.getBoundingClientRect() : null;
       const patternProgress = paused ? [] : patterns.filter(({ anchor }) => visible.has(anchor)).map(({ svg, anchor }) => {
         const rect = anchor.getBoundingClientRect();
@@ -50,8 +51,10 @@ export function Effects() {
       // Keep this update local: an inherited root variable restyles the whole page.
       if (progressBar.current) progressBar.current.style.transform = `scaleX(${max > 0 ? scrollY / max : 0})`;
       if (paused) return;
-      if (hero && visible.has(hero)) {
-        hero.style.setProperty('--hero-offset', `${Math.min(scrollY * .1, 55)}px`);
+      if (hero && heroRect) {
+        const travel = clamp(-heroRect.top / heroRect.height);
+        hero.style.setProperty('--hero-travel', String(travel));
+        hero.style.setProperty('--hero-offset', `${travel * 72}px`);
         hero.style.setProperty('--hero-scale', String(1 + Math.min(scrollY / innerHeight, 1) * .06));
         hero.style.setProperty('--sky-offset', `${Math.min(scrollY * -.055, 0)}px`);
       }

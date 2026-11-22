@@ -319,3 +319,42 @@
   animation-duration: .46s;
   animation-timing-function: cubic-bezier(.2,.75,.2,1);
 }
+
+.stack-line { display:inline-block; font-weight:inherit }
+.workflow-strip {
+  display:flex; padding:0; list-style:none; gap:4px;
+  margin:16px 0; view-timeline-name:--steps;
+}
+.workflow-strip li {
+  flex:1; padding:.85em .6em; border-top:2px solid var(--accent);
+  background:var(--accent-soft); color:var(--ink); font-size:.84rem;
+}
+@supports (animation-timeline:view()) {
+  @media screen and (prefers-reduced-motion:no-preference) {
+    #skills-title { view-timeline-name:--type; }
+    html:not([data-motion=paused]) .stack-line {
+      animation:align-type linear both;
+      animation-timeline:--type; animation-range:entry 0% entry 100%;
+    }
+    .stack-line:first-child { --offset:clamp(12px,3vw,44px); }
+    .stack-line:last-child { --offset:clamp(-44px,-3vw,-12px); }
+    html:not([data-motion=paused]) .workflow-strip li {
+      animation:workflow-step linear both;
+      animation-timeline:--steps; animation-range:entry 0% cover 24%;
+    }
+    html:not([data-motion=paused]) .workflow-strip li:nth-child(2) { animation-range:cover 8% cover 32%; }
+    html:not([data-motion=paused]) .workflow-strip li:nth-child(3) { animation-range:cover 16% cover 40%; }
+  }
+}
+@keyframes align-type { from { transform:translateX(var(--offset)); } }
+@keyframes workflow-step { from { transform:translateX(-8px); border-color:var(--line); background:var(--surface); } }
+
+.workflow-strip small { display:block; margin-bottom:.6em; font:600 .65rem var(--sans); text-transform:uppercase; letter-spacing:.1em; color:var(--accent); }
+
+@media screen and (prefers-reduced-motion:no-preference) {
+  html:not([data-motion=paused]) .tech-float {
+    translate: calc(var(--hero-offset,0px) * var(--drift,-1.2)) calc(var(--hero-offset,0px) * -1.45);
+    rotate: calc(var(--hero-travel,0) * var(--spin,-36deg));
+  }
+  .float-nextdotjs, .float-nodedotjs, .float-redis { --drift:1.2; --spin:36deg; }
+}

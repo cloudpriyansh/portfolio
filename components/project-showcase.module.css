@@ -25,24 +25,35 @@
 .card:hover .arrow, .card:focus-visible .arrow { background: var(--accent); color: var(--bg); transform: rotate(45deg); }
 .stack[data-stacked=true] { gap: 32svh; padding-bottom: 14svh; }
 .stack[data-stacked=true] .step { position: sticky; top: var(--stack-top); }
-.stack[data-stacked=true] .card { transform: translate3d(0, calc(var(--covered, 0) * -32px), 0) scale(calc(1 - var(--covered, 0) * .11)); }
+.stack[data-stacked=true] .card {
+  transform: perspective(1200px) translate3d(0, calc(var(--covered, 0) * -30px), calc(var(--covered, 0) * -150px))
+    rotateX(calc(var(--covered, 0) * 18deg)) scaleX(calc(1 - var(--covered, 0) * .14));
+}
 @media (min-width: 761px) {
   .step:nth-child(even) .card { grid-template-columns: 1fr 1.3fr; }
   .step:nth-child(even) .art { grid-area: 1 / 2; }
   .step:nth-child(even) .body { grid-area: 1 / 1; }
 }
-@supports (animation-timeline: view()) {
+@supports (animation-timeline: view()) and (animation-range: entry) {
   @media screen and (prefers-reduced-motion: no-preference) {
-    .step { view-timeline-name: --project-entry; --angle: -7deg; --shift: -6%; }
-    .step:nth-child(even) { --angle: 7deg; --shift: 6%; }
-    :global(html:not([data-motion=paused])) .card {
-      animation: settle linear both;
+    .step { view-timeline-name: --project-entry; perspective: 1400px; --turn: -42deg; --shift: -5%; }
+    .step:nth-child(even) { --turn: 42deg; --shift: 5%; }
+    :global(html:not([data-motion=paused])) .card:not(:focus-visible),
+    :global(html:not([data-motion=paused])) .card:not(:focus-visible) .art > figure {
+      animation: flyIn ease-out backwards;
       animation-timeline: --project-entry;
-      animation-range: entry 0% entry 85%;
+      animation-range: entry 0% entry 88%;
     }
-    @keyframes settle {
-      from { translate: var(--shift) 11vh; rotate: var(--angle); scale: .78; }
-      to { translate: 0 0; rotate: 0deg; scale: 1; }
+    :global(html:not([data-motion=paused])) .card:not(:focus-visible) .art > figure {
+      animation-name: unfold;
+    }
+    @keyframes flyIn {
+      from { translate: var(--shift) 8vh -300px; rotate: y var(--turn); scale: .86; }
+      to { translate: 0 0 0; rotate: y 0deg; scale: 1; }
+    }
+    @keyframes unfold {
+      from { clip-path: polygon(24% 10%, 78% 0, 94% 92%, 5% 100%); }
+      to { clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%); }
     }
   }
 }

@@ -1,7 +1,8 @@
 import { ArrowDown, Braces, Server, Sparkles, Database } from 'lucide-react';
 import type { CSSProperties } from 'react';
 import { skillGroups } from '@/lib/content';
-import { TechnologyMarquee, TechnologyMark } from './technology';
+import { TechnologyCylinder } from './technology-cylinder';
+import { TechnologyMark } from './technology';
 import styles from './profile-sections.module.css';
 const icons = [Braces, Server, Sparkles, Database];
 const logos = [['react','nextdotjs','typescript'],['nodedotjs','nestjs','python'],['python'],['redis','postgresql','docker']];
@@ -20,5 +21,5 @@ export function Toolkit() {
       <h3 id={`skill-${group.id}`}>{group.title}</h3><p>{group.description}</p>
       <div className={styles.layerTools}><div className={styles.logos} aria-hidden="true">{logos[i].map(slug=><TechnologyMark key={slug} slug={slug}/>)}</div><ul aria-label={`${group.label} technologies`}>{group.items.map(item=><li key={item}>{item}</li>)}</ul></div>
     </article>})}</div>
-  </section><TechnologyMarquee/></>;
+  </section><TechnologyCylinder/></>;
 }

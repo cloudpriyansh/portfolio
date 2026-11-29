@@ -3,8 +3,8 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import styles from './project-showcase.module.css';
 
-// Native sticky positioning does the scrolling. JS only updates the retiring
-// card's transform, once per frame while this section is near the viewport.
+// Layout changes establish each card's place in the stack. Scrolling needs
+// just the section position, even when many cards have accumulated.
 export function ProjectScroll({ children }: { children: ReactNode }) {
   const container = useRef<HTMLDivElement>(null);
 
@@ -17,28 +17,38 @@ export function ProjectScroll({ children }: { children: ReactNode }) {
     const artwork = steps.map(step => step.querySelector<HTMLElement>('.project-visual'));
     const cards = steps.map(step => step.querySelector<HTMLElement>('[data-project-card]')!);
     let frame = 0, measureFrame = 0, anchorFrame = 0, visible = false, enabled = false, top = 24;
+    let offsets: number[] = [];
 
     const paint = () => {
       frame = 0;
       if (!visible || !enabled) return;
-      const positions = steps.map(step => step.getBoundingClientRect().top);
+      const start = stack.getBoundingClientRect().top - top;
+      const viewport = innerHeight;
       cards.forEach((card, i) => {
         const progress = i === cards.length - 1 ? 0 : Math.max(0, Math.min(1,
-          1 - (positions[i + 1] - top) / Math.min(innerHeight * .65, 500)));
-        card.style.setProperty('--covered', String(progress));
-        const entry = Math.max(0, Math.min(1, (positions[i] - top) / innerHeight));
-        artwork[i]?.style.setProperty('--art-entry', String(entry));
+          1 - (start + offsets[i + 1]) / Math.min(viewport * .65, 500)));
+        const entry = Math.max(0, Math.min(1, (start + offsets[i]) / viewport));
+        card.style.setProperty('--covered', progress.toFixed(3));
+        artwork[i]?.style.setProperty('--art-entry', entry.toFixed(3));
       });
     };
     const schedule = () => { if (!frame && visible && enabled) frame = requestAnimationFrame(paint); };
     const measure = () => {
       measureFrame = 0;
-      const height = Math.max(...cards.map(card => card.offsetHeight));
+      const heights = cards.map(card => card.offsetHeight);
+      const height = Math.max(...heights);
       // Tall cards, short screens, and enlarged text retain ordinary scrolling.
       enabled = !reduced.matches && root.dataset.motion !== 'paused' && height + 64 <= innerHeight;
       top = Math.max(24, Math.round((innerHeight - height) / 2));
       stack.style.setProperty('--stack-top', `${top}px`);
       stack.dataset.stacked = String(enabled);
+      const gap = parseFloat(getComputedStyle(stack).rowGap) || 0;
+      let offset = 0;
+      offsets = heights.map(height => {
+        const start = offset;
+        offset += height + gap;
+        return start;
+      });
       cards.forEach(card => card.style.removeProperty('--covered'));
       artwork.forEach(art => art?.style.removeProperty('--art-entry'));
       schedule();
@@ -50,9 +60,11 @@ export function ProjectScroll({ children }: { children: ReactNode }) {
     };
     const scrollToStep = (index: number) => {
       if (index < 0) return;
-      const gap = parseFloat(getComputedStyle(stack).rowGap) || 0;
-      const offset = steps.slice(0, index).reduce((sum, step) => sum + step.offsetHeight + gap, 0);
-      window.scrollTo({ top: stack.getBoundingClientRect().top + scrollY + offset - (enabled ? top : 40), behavior: 'instant' });
+      if (measureFrame || !offsets.length) {
+        cancelAnimationFrame(measureFrame);
+        measure();
+      }
+      window.scrollTo({ top: stack.getBoundingClientRect().top + scrollY + offsets[index] - (enabled ? top : 40), behavior: 'instant' });
       schedule();
     };
     const onFocus = (event: FocusEvent) => {

@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { AgentReplay } from './agent-replay';
 import { projects } from '@/lib/content';
 
 const workflows: Record<string, [string, string][]> = {
@@ -14,6 +15,7 @@ export function ExpertiseProjects() {
     <div className="expertise-projects">{projects.map(project => <article key={project.id}>
       <h3><Link href={`/projects/${project.id}/`}>{project.name}</Link></h3>
       <p>{project.description}</p>
+      {project.id === 'workforce-engine' && <AgentReplay/>}
       {workflows[project.id] && <ol className="workflow-strip" aria-label={project.name + ' sample workflow'}>
         {workflows[project.id].map(([label, value]) => <li key={label}><small>{label}</small>{value}</li>)}
       </ol>}

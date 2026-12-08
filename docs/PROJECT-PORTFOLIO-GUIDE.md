@@ -208,7 +208,7 @@ Implementation requirements:
   - nodes with a kind, column and row, plus edges;
   - four steps of 20–55 words each, using only what the evidence file supports.
 
-  Then run `npm run voice` to pre-generate its clips. Only new or changed lines are synthesized, so it is cheap to rerun. Without clips the walkthrough falls back to the browser voice, so the page still works. Never put the ElevenLabs key anywhere except the git-ignored `.env.local`.
+  Then run `npm run voice` to pre-generate its clips. Only new or changed lines are synthesized, so it is cheap to rerun. Without clips the walkthrough plays as captions only, so the page still works. Never put a voice key (`GEMINI_API_KEY` or the ElevenLabs keys) anywhere except the git-ignored `.env.local`.
 - If the project has no cover artwork, add it to `scripts/architecture-social-cards.mjs` for an architecture share card instead of inventing a screenshot.
 
 ### 6. Validate the completed result

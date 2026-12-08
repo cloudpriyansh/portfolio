@@ -6,4 +6,4 @@
 | Filter graph | `Growstack-Backend-PythonService/src/agents/filter_agent/graph.py` | Graph construction observed; runtime unverified | Intent classification, tool loop, and structured output. |
 | Preview and tracked exports | `Growstack-Backend-PythonService/src/services/export_tracking/main_service.py` | Service routing observed; quantitative benefit unverified | Preview and export paths are separate and exports are tracked. |
 
-The existing cover is AI-generated concept artwork, not a screenshot. No reproducible dataset-size benchmark or quantified outcome was verified.
+The cover is a system plate rendered with Remotion from the walkthrough architecture (an illustration, not a screenshot). No reproducible dataset-size benchmark or quantified outcome was verified.

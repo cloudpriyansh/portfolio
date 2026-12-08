@@ -17,10 +17,10 @@ export default function VoiceSamplesPage() {
     <p style={{ fontSize: 12, letterSpacing: 2, color: 'var(--muted)' }}>DEV ONLY · NOT PART OF THE PRODUCTION BUILD</p>
     <h1 style={{ font: '600 44px/1.1 var(--heading)', letterSpacing: -2, margin: '12px 0 16px' }}>Pick a narration voice</h1>
     {!set ? <p>No samples yet. Run <code>npm run voice:samples</code>, then reload.</p> : <>
-      <p style={{ color: 'var(--muted)', lineHeight: 1.7 }}>Every sample reads the same real narration line, with no style instructions. The home tour voice reads {siteCharacters.tour.toLocaleString()} spoken characters and the walkthrough voice reads {siteCharacters.walkthrough.toLocaleString()}; ElevenLabs charges that times the model’s multiplier. Characters left: {set.characters}.</p>
+      <p style={{ color: 'var(--muted)', lineHeight: 1.7 }}>Every sample reads the same real narration line, with no style instructions. The home tour voice reads {siteCharacters.tour.toLocaleString()} spoken characters and the walkthrough voice reads {siteCharacters.walkthrough.toLocaleString()}.{set.characters ? ` Characters left: ${set.characters}.` : ''}</p>
       <blockquote style={{ borderLeft: '3px solid var(--accent)', margin: '24px 0 32px', padding: '12px 18px', background: 'var(--card)', borderRadius: 8, lineHeight: 1.7 }}>{set.text}</blockquote>
       <VoicePicker samples={set.samples} siteCharacters={siteCharacters} chosen={{ tour: `${choice.tour.voiceId}|${choice.tour.modelId}`, walkthrough: `${choice.walkthrough.voiceId}|${choice.walkthrough.modelId}` }}/>
-      <p style={{ color: 'var(--muted)', marginTop: 32, lineHeight: 1.7 }}>After choosing both voices, run <code>npm run voice -- --dry</code> to see the cost, then <code>npm run voice</code> to generate every clip.</p>
+      <p style={{ color: 'var(--muted)', marginTop: 32, lineHeight: 1.7 }}>After choosing both voices, run <code>npm run voice -- --dry</code> to see what will be generated, then <code>npm run voice -- --prune</code> to generate every clip and remove the old ones.</p>
     </>}
   </main>;
 }

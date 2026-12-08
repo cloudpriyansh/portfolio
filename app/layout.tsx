@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from 'next';
 import { profile } from '@/lib/content';
 import { siteUrl,isIndexable } from '@/lib/site';
+import { PrefetchedStyles } from '@/components/prefetched-styles';
 import './globals.css';
 import './fonts.css';
 export const metadata:Metadata={
@@ -25,6 +26,6 @@ export default function RootLayout({children}:Readonly<{children:React.ReactNode
       <link rel="preload" href="/fonts/instrument-serif-italic.woff2" as="font" type="font/woff2" crossOrigin="anonymous"/>
       <script dangerouslySetInnerHTML={{__html:themeScript}}/>
     </head>
-    <body>{children}</body>
+    <body>{children}<PrefetchedStyles/></body>
   </html>;
 }

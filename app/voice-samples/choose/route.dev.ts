@@ -11,7 +11,10 @@ export async function POST(request: Request) {
   const sample = readSamples()?.samples.find(entry => entry.file === body.file && entry.ok);
   if (!sample || (body.role !== 'tour' && body.role !== 'walkthrough')) return Response.json({ error: 'Unknown sample or role' }, { status: 400 });
   const current = readChoice();
-  const config = { ...current, [body.role]: { voiceId: sample.voiceId, voiceName: sample.voiceName, modelId: sample.modelId, outputFormat: current[body.role].outputFormat } };
+  const provider = sample.provider ?? 'elevenlabs';
+  const sameProvider = (current[body.role].provider ?? 'elevenlabs') === provider;
+  const outputFormat = sameProvider ? current[body.role].outputFormat : provider === 'gemini' ? 'mp3_24000_64' : 'mp3_44100_64';
+  const config = { ...current, [body.role]: { provider, voiceId: sample.voiceId, voiceName: sample.voiceName, modelId: sample.modelId, outputFormat } };
   fs.writeFileSync(CONFIG_FILE, `${JSON.stringify(config, null, 2)}\n`);
   return Response.json(config);
 }

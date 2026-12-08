@@ -1,9 +1,9 @@
 'use client';
 
 // Plays one narration line at a time. Ported from the n8n explorer narrator:
-//   1. a pre-generated ElevenLabs clip with exact word timings,
-//   2. otherwise the browser's speech engine (word boundaries),
-//   3. otherwise a silent timer (captions only).
+//   1. the line's pre-generated voice clip, with word timings,
+//   2. otherwise a silent timer (captions only); the browser's own speech
+//      voice is never used.
 // Exposes the current word so captions can light up word by word.
 import { useEffect, useRef, useSyncExternalStore } from 'react';
 import { CLIP_BASE, captionWords, clipId, type Cast, type ClipTiming, type VoiceCast } from '@/lib/voice';
@@ -11,7 +11,7 @@ import manifest from '@/lib/narration-manifest.json';
 
 /** A line to read and who reads it (the home tour voice or the walkthrough voice). */
 export type Line = { text: string; cast: Cast };
-export type NarratorMode = 'audio' | 'speech' | 'silent' | null;
+export type NarratorMode = 'audio' | 'silent' | null;
 export type NarratorState = { speaking: boolean; paused: boolean; word: number; progress: number; rate: number; muted: boolean; mode: NarratorMode };
 type Listener = () => void;
 
@@ -44,16 +44,6 @@ export function preloadLine(line: Line) {
   audio.src = `${CLIP_BASE}/${id}.mp3`;
 }
 
-function pickVoice(): SpeechSynthesisVoice | null {
-  if (typeof window === 'undefined' || !('speechSynthesis' in window)) return null;
-  const voices = window.speechSynthesis.getVoices().filter(voice => /^en/i.test(voice.lang));
-  for (const pattern of [/Natural|Neural|Online/i, /Google UK English Male/i, /Google US English/i, /Daniel|Samantha|Alex/i]) {
-    const voice = voices.find(candidate => pattern.test(candidate.name));
-    if (voice) return voice;
-  }
-  return voices[0] ?? null;
-}
-
 const INITIAL: NarratorState = { speaking: false, paused: false, word: -1, progress: 0, rate: 1, muted: false, mode: null };
 
 class Narrator {
@@ -67,9 +57,6 @@ class Narrator {
   private timing: ClipTiming | null = null;
   private raf = 0;
   private restartOnResume = false;
-  // speech
-  private sentences: { text: string; offset: number }[] = [];
-  private sentenceIndex = 0;
   // silent
   private timer: ReturnType<typeof setTimeout> | null = null;
   private silentStart = 0;
@@ -116,7 +103,6 @@ class Narrator {
     if (this.state.muted) return this.playSilent(token, finish);
     const id = clipFor(line);
     if (id) return this.playAudio(id, token, finish);
-    if (typeof window !== 'undefined' && 'speechSynthesis' in window) return this.playSpeech(token, finish);
     return this.playSilent(token, finish);
   }
 
@@ -127,7 +113,8 @@ class Narrator {
     audio.playbackRate = this.state.rate;
     audio.preservesPitch = true;
     void timing(id).then(result => { if (token === this.token) this.timing = result; });
-    const fail = () => { if (token === this.token) this.playSpeech(token, finish); };
+    // A clip that cannot play (offline, blocked autoplay) carries on as captions.
+    const fail = () => { if (token === this.token) this.playSilent(token, finish); };
     audio.onended = finish;
     audio.onerror = fail;
     this.set({ mode: 'audio' });
@@ -149,57 +136,6 @@ class Narrator {
     };
     cancelAnimationFrame(this.raf);
     this.raf = requestAnimationFrame(step);
-  }
-
-  private playSpeech(token: number, finish: () => void) {
-    if (typeof window === 'undefined' || !('speechSynthesis' in window)) return this.playSilent(token, finish);
-    const text = this.line!.text;
-    const parts = text.match(/[^.!?]+[.!?]+["')\]’]*|\S[^.!?]*$/g) ?? [text];
-    let offset = 0;
-    this.sentences = parts.map(part => {
-      const trimmed = part.trim();
-      const at = text.indexOf(trimmed, offset);
-      offset = at + trimmed.length;
-      return { text: trimmed, offset: at };
-    });
-    this.sentenceIndex = 0;
-    this.set({ mode: 'speech' });
-    this.speakSentence(token, finish);
-  }
-
-  private wordAt(charIndex: number) {
-    return captionWords(this.line!.text.slice(0, charIndex + 1)).length - 1;
-  }
-
-  private speakSentence(token: number, finish: () => void) {
-    if (token !== this.token) return;
-    const index = this.sentenceIndex;
-    if (index >= this.sentences.length) return finish();
-    const sentence = this.sentences[index];
-    const utterance = new SpeechSynthesisUtterance(sentence.text);
-    const voice = pickVoice();
-    if (voice) utterance.voice = voice;
-    utterance.rate = this.state.rate;
-    utterance.onboundary = event => {
-      if (token !== this.token) return;
-      const word = this.wordAt(sentence.offset + event.charIndex);
-      this.set({ word, progress: Math.min(1, (word + 1) / this.words.length) });
-    };
-    utterance.onend = () => {
-      if (token !== this.token || this.state.paused) return;
-      this.sentenceIndex++;
-      const next = this.sentences[this.sentenceIndex];
-      const word = next ? this.wordAt(next.offset) - 1 : this.words.length;
-      this.set({ word, progress: Math.min(1, (word + 1) / this.words.length) });
-      this.speakSentence(token, finish);
-    };
-    utterance.onerror = event => {
-      if (token !== this.token || this.state.paused) return;
-      if (event.error === 'interrupted' || event.error === 'canceled') return;
-      this.playSilent(token, finish);
-    };
-    window.speechSynthesis.cancel();
-    window.speechSynthesis.speak(utterance);
   }
 
   private playSilent(token: number, finish: () => void) {
@@ -228,7 +164,6 @@ class Narrator {
     this.set({ paused: true });
     cancelAnimationFrame(this.raf);
     if (this.state.mode === 'audio') this.audio?.pause();
-    else if (this.state.mode === 'speech') window.speechSynthesis.cancel();
     else if (this.state.mode === 'silent') {
       if (this.timer) clearTimeout(this.timer);
       this.silentElapsed += (performance.now() - this.silentStart) * this.state.rate;
@@ -252,8 +187,7 @@ class Narrator {
       this.onEnd = null;
       callback?.();
     };
-    if (this.state.mode === 'audio') this.audio?.play().then(() => this.tickAudio(token)).catch(() => this.playSpeech(token, finish));
-    else if (this.state.mode === 'speech') this.speakSentence(token, finish);
+    if (this.state.mode === 'audio') this.audio?.play().then(() => this.tickAudio(token)).catch(() => this.playSilent(token, finish));
     else if (this.state.mode === 'silent') this.runSilent(token, finish);
   }
 
@@ -273,7 +207,6 @@ class Narrator {
       this.audio.onerror = null;
       this.audio.pause();
     }
-    if (typeof window !== 'undefined' && 'speechSynthesis' in window) window.speechSynthesis.cancel();
     if (this.timer) clearTimeout(this.timer);
   }
 }
@@ -287,10 +220,6 @@ export function useNarrator() {
   if (!ref.current) ref.current = new Narrator();
   const narrator = ref.current;
   const state = useSyncExternalStore(narrator.subscribe, narrator.getState, () => INITIAL);
-  useEffect(() => {
-    // Chrome loads speech voices asynchronously; reading the list warms it up.
-    if ('speechSynthesis' in window) window.speechSynthesis.getVoices();
-    return () => narrator.stop();
-  }, [narrator]);
+  useEffect(() => () => narrator.stop(), [narrator]);
   return { narrator, state };
 }

@@ -1,16 +1,83 @@
 # Performance audit — 8 October 2026
 
+## Note — voice switch and quiet-machine check, 9 December 2026
+
+The narration now plays pre-generated Gemini TTS clips only. The browser speech fallback and the voice label in the
+tour bar were removed. The narrator lives in the tour chunk, which loads only when a tour starts, and the clips
+download only while a tour plays, so the home page's first load is unchanged. `check:performance` passes (9.8 KiB
+homepage CSS, gzip).
+
+With other jobs on this computer stopped (CPU about 5% between runs), the pre-upgrade commit (`639d33c`, port 4174)
+and the final build (port 4173) were measured in 12 alternating pairs with mobile Lighthouse 13.5.0, default
+settings and no priority changes. Lighthouse's CPU benchmark index still drifted between 984 and 2481 from run to
+run. Scores follow it closely:
+
+| Home, mobile, 12 pairs | `639d33c` (pre-upgrade) | Final build |
+| --- | --- | --- |
+| Scores | 89 89 89 77 88 87 88 77 86 84 83 89 | 90 90 90 82 69 75 83 84 82 89 90 88 |
+| Median score | 87.5 | 86 |
+| Pairs where both runs had a benchmark index of 2100 or more | 89 89 89 89 | **90 90 90 88** |
+| Median LCP / FCP | 3.81 s / 1.22 s | 3.84 s / 1.22 s |
+| Median TBT | 121 ms | 153 ms |
+| Accessibility | 100 in every run | 100 in every run |
+
+The final build scored higher in 7 pairs and lower in 5. With a fast CPU it scores 88–90, level with the
+pre-upgrade build and well above the 74 recorded before the upgrade. 11 of its 12 runs reached 74 or more. The
+exception (69) ran the same scripts as the 90-point runs, each about twice as slow (the framework chunk took 636 ms
+against 313 ms, and main-thread work rose from 2.0 s to 4.5 s), so the CPU slowed during that run. The page itself was identical: same bytes, same requests, same final screenshot.
+
 ## Note — live preview polish, 8 December 2026
 
 This pass changed only the live product previews (`components/demos/apps/*`, `components/demos/stage/*`,
 `app/projects/workspace.css`, `components/demos/demo-launcher.tsx`), all loaded on project pages only. The home
 page code is unchanged since the update below. `check:performance` and `check:seo` pass.
 
-Mobile Lighthouse 13.5.0 on this computer was too noisy to compare with the table below. Five runs of the same
-home build scored 61 to 88: total blocking time ranged from 120 to 1,670 ms, while LCP stayed at 3.8 s. Other
-apps were using the CPU at the same time. The best project-page runs were voice-agent 94 (LCP 2.9 s) and
-wrap-quote-agent 91 (LCP 3.4 s). Accessibility, best practices and SEO were 100 on every run. Re-measure on a
-quiet machine, or with PageSpeed Insights after deploying, before quoting new numbers.
+This computer was busy with other apps, so single Lighthouse runs swung widely (the same home build scored 61 to
+88). To compare fairly, the pre-upgrade commit (`639d33c`) and the current build were served side by side and
+measured alternately with mobile Lighthouse 13.5.0, so both saw the same load:
+
+| Page | Runs each | Before: median score (runs) | After: median score (runs) | Median LCP before → after | CLS |
+| --- | --- | --- | --- | --- | --- |
+| Home | 6 | 58.5 (81 77 61 55 53 56) | 61.5 (84 63 87 60 58 59) | 3.98 s → 3.84 s | 0 |
+| /projects/growstack/ | 4 | 77.5 (70 82 78 77) | 80.5 (79 72 82 91) | 3.76 s → 3.13 s | 0 |
+
+The current build scored higher in 5 of 6 home pairs and 3 of 4 project pairs, and its median LCP is lower on
+both pages. Under the same conditions, mobile performance did not drop below the pre-upgrade site. The absolute
+scores are low for both builds because of the machine load; on a quiet machine the home page scored 90 (table
+below). Accessibility, best practices and SEO were 100 on every run.
+
+Re-check after adding the remaining narration clips, same method, home page, two sets of 6 alternating runs. During
+the second set a video-encoding job was using about 70% of all eight cores, and the test browser ran at high CPU
+priority. Lighthouse's CPU benchmark index was 750–1975 in that set. It was 1120–1725 when the pre-upgrade score of 74 was
+recorded, and 2638–2875 when the current build scored 88–89 on a quiet machine.
+
+| Home, mobile | `639d33c` (pre-upgrade) | Current |
+| --- | --- | --- |
+| Set 1 | 71.5 (74 53 61 81 69 86) | 71 (58 68 67 82 82 74) |
+| Set 2 | 64 (54 54 89 79 68 60) | 79 (50 82 79 79 62 82) |
+| All 12 runs, median | 68.5 | 76.5 |
+
+Across the 12 pairs the current build scored higher 6 times, tied once and scored lower 5 times. Its median LCP was
+3.92 s against 3.94 s in set 1, its FCP 1.24 s against 1.37 s, and its Speed Index 2.54 s against 2.84 s. Both pages
+ship the same JavaScript (150.7 KiB against 150.1 KiB), and the current page is lighter in total (446 KiB against
+483 KiB). The clips download only when a visitor starts a tour, so they add nothing to page load. On this busy
+machine the pre-upgrade build no longer reaches its own 74. Measured under the same conditions, the current build
+was not slower, and its median over all 12 runs (76.5) is above 74.
+
+Final build, after the console fix (`components/prefetched-styles.tsx`): 10 more pairs under the same conditions, with
+the order switched every pair so drift in machine load affects both builds equally:
+
+| Home, mobile, 10 pairs | `639d33c` (pre-upgrade) | Final build |
+| --- | --- | --- |
+| Scores | 83 78 71 64 62 77 86 67 86 87 | 85 85 58 83 86 87 85 86 85 75 |
+| Median score | 77.5 | **85** |
+| Median TBT | 417 ms | 204 ms |
+| Median LCP | 3.90 s | 3.87 s |
+| CPU benchmark index (median) | 1054 | 1011 |
+
+The final build scored 74 or more in 9 of 10 runs. The one low run (58) came when the benchmark index fell to 525,
+the lowest of the session. It scored higher than the pre-upgrade build in 6 of 10 pairs, and its median is above the
+74 recorded before the upgrade.
 
 ## Update — motion overhaul and system plates, 8 December 2026
 

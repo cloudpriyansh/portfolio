@@ -1,21 +1,13 @@
 // ElevenLabs text-to-speech for the local voice scripts only. The site, the
 // browser bundle and the contact Worker never call ElevenLabs; keys stay in
 // the git-ignored .env.local and are read here, on this machine.
-import fs from 'node:fs';
-import path from 'node:path';
+import { loadEnv } from './env.mjs';
 
 const API = 'https://api.elevenlabs.io';
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 
 export function loadKeys() {
-  for (const file of ['.env.local', '.env']) {
-    const full = path.join(process.cwd(), file);
-    if (!fs.existsSync(full)) continue;
-    for (const line of fs.readFileSync(full, 'utf8').split(/\r?\n/)) {
-      const match = line.match(/^\s*([A-Z0-9_]+)\s*=\s*(.*?)\s*$/);
-      if (match && !process.env[match[1]]) process.env[match[1]] = match[2].replace(/^["']|["']$/g, '');
-    }
-  }
+  loadEnv();
   return ['ELEVENLABS_API_KEY', 'ELEVENLABS_API_KEY_2', 'ELEVENLABS_API_KEY_3']
     .map(name => ({ name, key: process.env[name] })).filter(entry => entry.key);
 }

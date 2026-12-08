@@ -44,7 +44,6 @@ export function TourBar({ label, sheet, title, text, index, total, state, playin
   const parts = text.split(/(\s+)/);
   let seen = -1;
   const overall = (index + Math.min(1, state.progress)) / total;
-  const mode = state.mode === 'audio' ? 'AI voice · ElevenLabs' : state.mode === 'speech' ? 'Browser voice' : state.muted || state.mode === 'silent' ? 'Captions only' : '';
 
   // Portalled to <body>: animated ancestors (like the hero's entrance transform)
   // would otherwise become the containing block for this fixed bar.
@@ -77,7 +76,6 @@ export function TourBar({ label, sheet, title, text, index, total, state, playin
         <button type="button" onClick={onNext} disabled={index >= total - 1} className={quiet} aria-label="Next step" title="Next (→)"><SkipForward size={17}/></button>
       </div>
       <div className="flex min-w-0 items-center gap-0.5">
-        {mode && <span className="mr-1.5 hidden whitespace-nowrap font-mono text-[10.5px] font-medium uppercase tracking-[.8px] text-muted sm:inline">{mode}</span>}
         <button type="button" onClick={() => onRate(RATES[(RATES.indexOf(state.rate) + 1) % RATES.length] ?? 1)} className={`${control} min-w-[50px] bg-transparent px-2 font-mono text-xs font-semibold text-muted hover:bg-card hover:text-ink`} aria-label={`Playback speed ${state.rate} times`}>{state.rate}×</button>
         <button type="button" onClick={() => onMute(!state.muted)} className={quiet} aria-label={state.muted ? 'Turn voice on' : 'Captions only, no voice'} aria-pressed={state.muted}>
           {state.muted ? <VolumeX size={17}/> : <Volume2 size={17}/>}

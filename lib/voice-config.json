@@ -1,14 +1,16 @@
 {
   "tour": {
-    "voiceId": "cjVigY5qzO86Huf0OWal",
-    "voiceName": "Eric",
-    "modelId": "eleven_v4",
-    "outputFormat": "mp3_44100_64"
+    "provider": "gemini",
+    "voiceId": "Algieba",
+    "voiceName": "Algieba",
+    "modelId": "gemini-3.8-flash-tts",
+    "outputFormat": "mp3_24000_64"
   },
   "walkthrough": {
-    "voiceId": "iP95p4xoKVk53GoZ742B",
-    "voiceName": "Chris",
-    "modelId": "eleven_v3",
-    "outputFormat": "mp3_44100_64"
+    "provider": "gemini",
+    "voiceId": "Achird",
+    "voiceName": "Achird",
+    "modelId": "gemini-3.8-flash-tts",
+    "outputFormat": "mp3_24000_64"
   }
 }

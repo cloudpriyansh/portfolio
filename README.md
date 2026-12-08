@@ -90,13 +90,13 @@ With `prefers-reduced-motion: reduce`, none of this is downloaded. The header's 
 
 **Narration text** lives in `lib/narration.ts` (`homeTour` and `architectures`). Every line is taken from `docs/project-evidence/` and the existing case-study copy. Each step is 20–55 words. Do not add claims there that the evidence files do not support.
 
-**Voice** (fallback order: pre-generated clip → browser speech → captions only):
+**Voice** (fallback order: pre-generated clip → captions only). The site never uses the browser's own speech voice, and the player does not name the voice or the service behind it.
 
-- Cast in `lib/voice-config.json`: **Eric** voices the home tour; **Chris** voices the project walkthroughs. To audition and pick voices, run `npm run voice:samples`, then open `/voice-samples` in `npm run dev` (dev-only route).
-- `npm run voice` pre-generates MP3s and word timings into `public/narration/`, using ElevenLabs `with-timestamps`. Only the narration text and model are sent, with no style instructions.
-- Clips are content-addressed: the file name is a hash of voice, model, format and spoken text. Editing a line regenerates only that clip. `lib/narration-manifest.json` lists the existing clips and their durations, which also drive the "N min" labels.
-- Keys: `ELEVENLABS_API_KEY` (and optional `ELEVENLABS_API_KEY_2`) in the git-ignored `.env.local`. Only this script reads them, on your machine. The browser, the contact endpoint and the build never call ElevenLabs, and keys are never bundled.
-- Any line without a clip falls back to the browser's speech voice automatically, so the site works before every clip exists.
+- Cast in `lib/voice-config.json`: Gemini TTS (`gemini-3.8-flash-tts`) voices, **Algieba** for the home tour and **Achird** for the project walkthroughs. To audition and pick voices, run `npm run voice:samples`, then open `/voice-samples` in `npm run dev` (dev-only route).
+- `npm run voice` pre-generates MP3s and word timings into `public/narration/`. Only the narration text and the voice name are sent, with no style instructions. Gemini returns audio without timestamps, so the script trims and levels each take, finds its pauses and places every caption word between them, preferring sentence and comma breaks. A take that is implausibly fast or slow for its text is requested again. Encoding needs ffmpeg (on PATH, or set `FFMPEG` to its full path). A voice with `"provider": "elevenlabs"` uses ElevenLabs `with-timestamps` instead.
+- Clips are content-addressed: the file name is a hash of voice, model, format and spoken text. Editing a line regenerates only that clip, and `npm run voice -- --prune` removes clips no longer used. `lib/narration-manifest.json` lists the existing clips and their durations, which also drive the "N min" labels.
+- Keys: `GEMINI_API_KEY` (and `ELEVENLABS_API_KEY`, optional `_2` and `_3`, only for ElevenLabs voices) in the git-ignored `.env.local`. Only these scripts read them, on your machine. The browser, the contact endpoint and the build never call a voice service, and keys are never bundled.
+- All 61 narrated lines currently have clips (about 12 minutes, 5.7 MB). A line without a clip plays as captions only, so run `npm run voice` after editing narration.
 
 ## Tailwind setup
 
@@ -126,19 +126,21 @@ Each project page ends with a **live product preview**: the project's real inter
 - Production static export and TypeScript pass.
 - Browser checked at 1440 px desktop and 390/320 px mobile, in both themes; no page overflow in the mobile checks.
 - Mobile menu moves focus to its first item; Escape closes it and returns focus. Project cards open dedicated pages; their return links and keyboard navigation are verified. Theme and animation pause survive reload.
-- Export contains one H1, all four projects, valid JSON-LD, matching canonical/social URLs, local assets, and the downloadable resume.
+- Export contains one H1, all 13 projects, valid JSON-LD, matching canonical/social URLs, local assets, and the downloadable resume.
 - Current private review build correctly emits noindex and disallows crawling. Indexing remains a public-launch step.
 - The character uses a 334 KB WebP. Responsive project image byte sizes are recorded in `output/imagegen/projects/optimization.json`. These are asset measurements, not live Core Web Vitals scores.
 - Social card: `public/og.png`; generation prompt: `output/imagegen/social-card-prompt.txt`. Both image assets were generated using the built-in imagegen tool.
 - Narrated upgrade (December 2026): typecheck, build, `check:performance`, `check:seo` (14 pages) and `test:contact` pass. Lighthouse numbers are in `docs/PERFORMANCE-AUDIT.md`. Browser checks covered:
-  - the full 9-step home tour with ElevenLabs audio, through to its end card and the Growstack `?play=1` hand-off;
-  - all 13 project diagrams and walkthroughs, including the browser-voice fallback;
+  - the full 9-step home tour with its voice clips, through to its end card and the Growstack `?play=1` hand-off;
+  - all 13 project diagrams and walkthroughs, each played to its end card with voice clips (first with ElevenLabs clips; the site now uses Gemini clips, re-checked on the tour and a walkthrough);
+  - keyboard-only use of the hero and tour (Tab order, Enter, Space, arrows, Escape with focus return), the tour in night mode, with reduced motion and on a 390 px phone;
+  - no request leaves the site's origin while the live previews run;
   - all 13 live product previews on the production build: each walkthrough to its end, takeover, night theme,
     reduced motion (no autoplay), 390 px phone without page overflow, full screen, and no console errors;
   - 375 px mobile and night mode;
   - the header pause control;
   - reduced motion, emulated in headless Chrome;
-  - a clean console throughout.
+  - a clean console throughout: no exceptions, errors, warnings, failed requests or 4xx/5xx responses on the home page and all 13 project pages (desktop and phone), scrolled top to bottom. Next preloads a project route's stylesheets when a card scrolls into view, and Chrome warned when they stayed unused for about 3 s. `components/prefetched-styles.tsx` now puts each preloaded stylesheet into a `media="not all"` link. The warning is gone, there are no extra requests, and a project page opened from its card looks the same as one loaded directly.
 
 ## Project covers: system plates
 

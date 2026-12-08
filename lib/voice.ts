@@ -7,7 +7,8 @@
 // walkthroughs. Both live in lib/voice-config.json (set on the samples page).
 // No JSON import here: Node scripts load this file with type stripping.
 
-export type VoiceConfig = { voiceId: string; voiceName: string; modelId: string; outputFormat: string };
+/** provider: "gemini" or "elevenlabs" (assumed when missing); only the voice scripts read it. */
+export type VoiceConfig = { provider?: string; voiceId: string; voiceName: string; modelId: string; outputFormat: string };
 /** Who reads a line: the home tour voice or the project walkthrough voice. */
 export type Cast = 'tour' | 'walkthrough';
 export type VoiceCast = Record<Cast, VoiceConfig>;

@@ -1,0 +1,145 @@
+{
+  "growstack": {
+    "hash": "17f1d8c91931",
+    "widths": [
+      480,
+      640,
+      800,
+      1280,
+      1920
+    ],
+    "video": "/projects/plates/growstack.mp4"
+  },
+  "urecruits": {
+    "hash": "4f29d4468198",
+    "widths": [
+      480,
+      640,
+      800,
+      1280,
+      1920
+    ],
+    "video": "/projects/plates/urecruits.mp4"
+  },
+  "zyberon": {
+    "hash": "1c4443493366",
+    "widths": [
+      480,
+      640,
+      800,
+      1280,
+      1920
+    ],
+    "video": "/projects/plates/zyberon.mp4"
+  },
+  "voice-agent": {
+    "hash": "07b8e9b723e3",
+    "widths": [
+      480,
+      640,
+      800,
+      1280,
+      1920
+    ],
+    "video": "/projects/plates/voice-agent.mp4"
+  },
+  "mychatpdf": {
+    "hash": "cd98da0ffcc0",
+    "widths": [
+      480,
+      640,
+      800,
+      1280,
+      1920
+    ],
+    "video": "/projects/plates/mychatpdf.mp4"
+  },
+  "workforce-engine": {
+    "hash": "4e4629559007",
+    "widths": [
+      480,
+      640,
+      800,
+      1280,
+      1920
+    ],
+    "video": "/projects/plates/workforce-engine.mp4"
+  },
+  "top-cars-n8n": {
+    "hash": "4c53b40613b9",
+    "widths": [
+      480,
+      640,
+      800,
+      1280,
+      1920
+    ],
+    "video": "/projects/plates/top-cars-n8n.mp4"
+  },
+  "hotel-social-n8n": {
+    "hash": "3690210e98ed",
+    "widths": [
+      480,
+      640,
+      800,
+      1280,
+      1920
+    ],
+    "video": "/projects/plates/hotel-social-n8n.mp4"
+  },
+  "epulse-discovery": {
+    "hash": "6ba018039e07",
+    "widths": [
+      480,
+      640,
+      800,
+      1280,
+      1920
+    ],
+    "video": "/projects/plates/epulse-discovery.mp4"
+  },
+  "trading-engine": {
+    "hash": "6d8720c69871",
+    "widths": [
+      480,
+      640,
+      800,
+      1280,
+      1920
+    ],
+    "video": "/projects/plates/trading-engine.mp4"
+  },
+  "sketchapaw": {
+    "hash": "95ae60779ce0",
+    "widths": [
+      480,
+      640,
+      800,
+      1280,
+      1920
+    ],
+    "video": "/projects/plates/sketchapaw.mp4"
+  },
+  "wrap-quote-agent": {
+    "hash": "099488b06b66",
+    "widths": [
+      480,
+      640,
+      800,
+      1280,
+      1920
+    ],
+    "video": "/projects/plates/wrap-quote-agent.mp4"
+  },
+  "social-autonomous-n8n": {
+    "hash": "51c06890f78a",
+    "widths": [
+      480,
+      640,
+      800,
+      1280,
+      1920
+    ],
+    "video": "/projects/plates/social-autonomous-n8n.mp4"
+  }
+}

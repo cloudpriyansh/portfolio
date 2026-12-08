@@ -3,15 +3,17 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { ArrowLeft, ArrowRight, ArrowUpRight } from 'lucide-react';
 import { ProjectLink } from '@/components/project-link';
+import { SheetLink } from '@/components/sheet-link';
 import { Header } from '@/components/header';
 import { Effects } from '@/components/effects';
-import { ScrollPattern } from '@/components/scroll-pattern';
 import { ProjectVisual } from '@/components/project-visual';
 import { DemoLauncher } from '@/components/demos/demo-launcher';
+import { ProjectWalkthrough } from '@/components/architecture/project-walkthrough';
+import { architectures } from '@/lib/narration';
+import { narrationMinutes } from '@/lib/narration-duration';
 import { profile, projects } from '@/lib/content';
-import { projectArtwork } from '@/lib/project-art';
+import { plateSrc, projectPlate } from '@/lib/project-art';
 import { siteUrl } from '@/lib/site';
-import { ProjectCover } from './project-cover';
 import styles from './project.module.css';
 
 type Props = { params: Promise<{ slug: string }> };
@@ -37,10 +39,12 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     'epulse-discovery': { name: 'epulse-discovery-workflow', alt: 'EPulse discovers events, checks sources, and sends records to Sheets for review.' },
     'trading-engine': { name: 'trading-engine-workflow', alt: 'The trading engine pairs a market feed with broker checks and durable execution state.' },
     sketchapaw: { name: 'sketchapaw-workflow', alt: 'SketchAPaw shows a dog photo and its watercolor portrait, with steps for upload, preview, and checkout.' },
+    'wrap-quote-agent': { name: 'wrap-quote-agent-architecture', alt: 'Architecture sheet of the Vehicle Wrap Quote Agent: a message and vehicle photo pass through a router, filtered retrieval and catalog pricing to one grounded reply.' },
+    'social-autonomous-n8n': { name: 'social-autonomous-n8n-architecture', alt: 'Architecture sheet of the Autonomous Social Inbox Agent: social events pass a pre-filter and an AI decision, then become CRM actions with an audit log.' },
   };
   const shareCard = shareCards[slug];
   const image = `${siteUrl}/social/projects/${shareCard?.name ?? slug}.jpg`;
-  const imageAlt = shareCard?.alt ?? projectArtwork[slug]?.alt ?? `${project.name}, a project by Priyansh Dobariya`;
+  const imageAlt = shareCard?.alt ?? projectPlate(slug)?.alt ?? `${project.name}, a project by Priyansh Dobariya`;
   return {
     title, description: project.description, alternates: { canonical: url },
     openGraph: { type: 'website', locale: 'en_IN', title: socialTitle, description: project.description, url, siteName: profile.name,
@@ -55,12 +59,13 @@ export default async function ProjectPage({ params }: Props) {
   if (index < 0) notFound();
   const project = projects[index];
   const next = projects[(index + 1) % projects.length];
+  const architecture = architectures[project.id];
   const url = `${siteUrl}/projects/${project.id}/`;
   const schema = { '@context': 'https://schema.org', '@graph': [
     { '@type': 'WebPage', '@id': `${url}#page`, url, name: project.name, description: project.description, inLanguage: 'en', isPartOf: { '@id': `${siteUrl}/#website` }, mainEntity: { '@id': `${url}#project` }, author: { '@type': 'Person', '@id': `${siteUrl}/#priyansh`, name: profile.name, sameAs: [profile.linkedin] } },
     { '@type': 'CreativeWork', '@id': `${url}#project`, name: project.name, description: project.description,
       url, about: project.category, keywords: project.technologies.join(', '),
-      image: projectArtwork[project.id] ? `${siteUrl}/projects/${project.id}-1280.webp` : undefined,
+      image: projectPlate(project.id) ? `${siteUrl}${plateSrc(project.id, 1280)}` : undefined,
       contributor: { '@type': 'Person', '@id': `${siteUrl}/#priyansh`, name: profile.name, url: siteUrl },
     },
     { '@type': 'BreadcrumbList', itemListElement: [
@@ -80,7 +85,9 @@ export default async function ProjectPage({ params }: Props) {
         <p className={styles.tagline}>{project.title}</p>
         <p className={styles.description}>{project.description}</p>
       </header>
-      <ProjectCover project={project}><div className={styles.cover}><ProjectVisual id={project.id} priority sizes="(max-width: 760px) calc(100vw - 40px), (max-width: 1100px) calc(100vw - 64px), (max-width: 1416px) calc(100vw - 112px), 1304px"/></div></ProjectCover>
+      <div className={styles.cover} data-cover-art><ProjectVisual id={project.id} priority motion="view" sizes="(max-width: 760px) calc(100vw - 40px), (max-width: 1100px) calc(100vw - 64px), (max-width: 1416px) calc(100vw - 112px), 1304px"/></div>
+      {architecture && <ProjectWalkthrough name={project.name} architecture={architecture} figure={String(index + 1).padStart(2, '0')}
+        minutes={narrationMinutes(architecture.steps, 'walkthrough')} next={{ id: next.id, name: next.name }}/>}
       <DemoLauncher slug={project.id} name={project.id === 'urecruits' ? 'uR Agent' : project.name}/>
       {project.id === 'zyberon' && <section className={styles.productContext} aria-labelledby="product-title">
         <div className="eyebrow">THE PRODUCT</div><h2 id="product-title">One workspace. A connected AI workforce.</h2>
@@ -93,7 +100,6 @@ export default async function ProjectPage({ params }: Props) {
         <a href="https://zyberon.ai/" target="_blank" rel="noopener noreferrer" className={styles.source}>Explore Zyberon <ArrowUpRight size={16}/></a>
         <small>Product overview and brand logo sourced from Zyberon’s official website.</small>
       </section>}
-      <ScrollPattern variant="signal" anchor=".project-overview" className="project-signal"/>
       <section className={`${styles.overview} project-overview`} aria-labelledby="overview-title">
         <div><div className="eyebrow">{project.id === 'zyberon' ? 'MY CONTRIBUTIONS' : 'PROJECT OVERVIEW'}</div><h2 id="overview-title">Behind the <span className="serif">build.</span></h2></div>
         <div className={styles.content}><ul className={styles.details}>{project.details.map((detail, i) => <li key={detail} data-reveal="slide"><span aria-hidden="true">0{i + 1}</span><p>{detail}</p></li>)}</ul>
@@ -108,7 +114,7 @@ export default async function ProjectPage({ params }: Props) {
         <section aria-labelledby="decisions-title"><div className="eyebrow">ENGINEERING</div><h2 id="decisions-title">Decisions visible in the code</h2><ul>{project.caseStudy.decisions.map(item => <li key={item}>{item}</li>)}</ul></section>
         <section aria-labelledby="benefit-title"><div className="eyebrow">BENEFIT & EVIDENCE</div><h2 id="benefit-title">What the workflow enables</h2><p>{project.caseStudy.benefit}</p>{project.caseStudy.boundary && <p className={styles.boundary}>{project.caseStudy.boundary}</p>}</section>
       </div>}
-      <Link href={`/projects/${next.id}/`} className={styles.next} data-reveal="rise" aria-label={`Next project: ${next.name}`}><div><span>EXPLORE NEXT</span><h2>{next.name}</h2></div><ArrowRight size={36} strokeWidth={1.3}/></Link>
+      <SheetLink slug={next.id} className={styles.next} data-reveal="rise" aria-label={`Next project: ${next.name}`}><div><span>EXPLORE NEXT</span><h2>{next.name}</h2></div><ArrowRight size={36} strokeWidth={1.3}/></SheetLink>
     </main>
     <footer className={`container ${styles.footer}`}><Link href="/">© {new Date().getFullYear()} {profile.name}</Link><Link href="/#contact">Let’s build something <ArrowUpRight size={16}/></Link></footer>
   </>;

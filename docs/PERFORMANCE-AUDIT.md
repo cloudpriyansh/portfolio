@@ -1,5 +1,68 @@
 # Performance audit — 8 October 2026
 
+## Note — live preview polish, 8 December 2026
+
+This pass changed only the live product previews (`components/demos/apps/*`, `components/demos/stage/*`,
+`app/projects/workspace.css`, `components/demos/demo-launcher.tsx`), all loaded on project pages only. The home
+page code is unchanged since the update below. `check:performance` and `check:seo` pass.
+
+Mobile Lighthouse 13.5.0 on this computer was too noisy to compare with the table below. Five runs of the same
+home build scored 61 to 88: total blocking time ranged from 120 to 1,670 ms, while LCP stayed at 3.8 s. Other
+apps were using the CPU at the same time. The best project-page runs were voice-agent 94 (LCP 2.9 s) and
+wrap-quote-agent 91 (LCP 3.4 s). Accessibility, best practices and SEO were 100 on every run. Re-measure on a
+quiet machine, or with PageSpeed Insights after deploying, before quoting new numbers.
+
+## Update — motion overhaul and system plates, 8 December 2026
+
+Mobile Lighthouse 13.5.0 against `next start` on localhost (headless Chrome, two runs, identical):
+
+| Page | Performance | Accessibility | Best practices | SEO | LCP | TBT | CLS |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Home | 90 | 100 | 100 | 100 | 3.6 s | 50 ms | 0 |
+| /projects/voice-agent/ | 92 | 100 | not run | not run | 3.2 s | 120 ms | 0 |
+
+- Homepage CSS is 9.8 KiB gzip (budget 17 KiB), down after removing the cursor, ticker, cubes, toolkit scroller and other retired effects.
+- Project covers are Remotion stills (about 17 KB AVIF or 22 KB WebP at 800 px). Their loops are muted H.264 files of about 0.9 MB, `preload="none"`, fetched only when they play: in view for the featured stack and project pages, after a real pointer rest or keyboard focus in the rail. Scrolling past the rail loads none. Reduced motion, paused motion and Save-Data never fetch them.
+- The project-page cover is the LCP element and stays `fetchpriority="high"`; its scroll reveal is a CSS view timeline, so it never delays paint.
+
+## Update — narrated experience, 8 December 2026
+
+Before/after for the Living Blueprint upgrade (shader hero, motion enhancers,
+narrated tour, project walkthroughs, two new projects). Both runs used the same
+environment and method:
+
+- Production builds with `SITE_URL` and `ALLOW_INDEXING=true`, served with
+  `next start -p 4173`.
+- Lighthouse 13.5.0 in headless Chrome, each run alone, on this computer.
+
+| Metric | Mobile before (3 runs) | Mobile after (3 runs) | Desktop before | Desktop after |
+| --- | ---: | ---: | ---: | ---: |
+| Performance | 78 / 72 / 74 (median **74**) | 88 / 89 / 89 (median **89**) | 100 | 100 |
+| Largest contentful paint | 3.8 s | 3.7–3.8 s | — | 0.8 s |
+| Total blocking time | 430–670 ms | 60–70 ms | — | 0 ms |
+| Cumulative layout shift | 0 | 0 | — | 0 |
+| Homepage CSS (gzip) | 16.9 KiB | 16.7 KiB | | |
+
+After the upgrade, accessibility, best practices and SEO all score 100 on both
+devices, and the console-errors audit passes.
+
+Lab variance between sessions on this machine is large: the baseline's blocking
+time was probably inflated by background load. The supported conclusion is that
+the upgrade did not lower the mobile score, not that it raised it by 15 points.
+
+How the new work stays off the critical path:
+
+- **The tour loads on click.** It is a dynamic import, prefetched on hover or
+  focus of the launcher. Its Tailwind CSS is a separate chunk that the home HTML
+  does not link.
+- **The shader and enhancers wait.** They load after `load`, on the first
+  interaction or after 3.5 s plus an idle callback. With reduced motion they are
+  never downloaded.
+- **Narration audio is fetched only when played.** MP3s are 64 kbps and the next
+  step is preloaded while the current one plays.
+- **Dead homepage CSS was pruned** to make room for the launcher, which adds
+  about 150 bytes.
+
 ## Reference and measurements
 
 The supplied [PageSpeed report](https://pagespeed.web.dev/analysis/https-www-priyanshbuilds-com/2rs0j6g7u4?form_factor=mobile)
@@ -93,9 +156,8 @@ $env:CHROME_PATH = 'C:\Program Files\Google\Chrome\Application\chrome.exe'
 npx --yes lighthouse@13.5.0 http://localhost:4173/ --chrome-flags="--headless=new" --only-categories=performance,accessibility,best-practices,seo
 ```
 
-Regenerate image sizes with `scripts/optimize-site-images.mjs` and
-`scripts/optimize-project-images.mjs` (run the latter for both `manifest.json`
-and `new-covers.json` in `output/imagegen/projects/`).
+Regenerate hero and logo sizes with `scripts/optimize-site-images.mjs`. Project
+covers are Remotion plates: `npm run plates`.
 
 After deployment, run a fresh PageSpeed analysis of the public URL on both
 devices. An existing saved report does not update when code changes. Field

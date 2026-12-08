@@ -139,15 +139,16 @@ If code shows behavior but not the reason for a choice, write “This separates�
 - If a screenshot contains private information, obtain a safe export or create a properly redacted copy with appropriate tools. Do not publish it unredacted.
 - Use one strong cover and, when helpful, two to four distinct screenshots that show different parts of the workflow. Do not duplicate the same screenshot just to fill a gallery.
 - Preserve real interface aspect ratios. Do not stretch screenshots or crop away important controls. Use a padded cover composition or `object-fit: contain` when appropriate.
-- For this portfolio's current cover renderer, provide AVIF and WebP files at **480×300, 800×500, and 1280×800**:
-  - `public/projects/<slug>-480.avif` and `.webp`
-  - `public/projects/<slug>-800.avif` and `.webp`
-  - `public/projects/<slug>-1280.avif` and `.webp`
-- Add the corresponding `projectArtwork` entry in `lib/project-art.ts`. Do not register artwork until all referenced files exist.
+- Project covers are **system plates** rendered with Remotion from the project's architecture, not hand-made images:
+  - Add the walkthrough architecture to `lib/narration.ts` first. Plate labels come only from those nodes, so they stay as honest as the evidence.
+  - Add a story to `remotion/stories.ts`: the focal node, a glyph (`chips`, `checks`, `wave`, `doc`, `gate`, `logo`, `samples`), at most four satellite nodes with floor positions, and the edges between them. Keep satellite labels short; the hero label is drawn at 46 px.
+  - Run `npm run plates` (or `npm run plates -- <slug>`). It renders a still at 480, 640, 800, 1280 and 1920 px wide (AVIF and WebP) and an 8-second muted loop to `public/projects/plates/`, and records a content hash in `lib/plates.json` so unchanged plates are skipped.
+  - Open `npx remotion studio remotion/index.ts` to preview a story before rendering. Check the still at 480 px: labels must stay readable.
+- `lib/project-art.ts` builds alt text from the architecture automatically. Do not register a cover by hand.
 - Store additional gallery images under `public/projects/<slug>/` with descriptive filenames, explicit dimensions, alt text, and captions. Add responsive sources where worthwhile. Lazy-load gallery images; prioritize only the detail-page cover.
 - Do not hotlink temporary URLs, use machine-local file paths in page markup, or ship full-resolution originals unnecessarily. Target a cover download below roughly 200 KB where clarity allows; measure actual output rather than promising a performance score.
 - Record asset provenance and whether an image is a screenshot, official image, or generated concept in the project evidence document. Keep private attribution details out of public files.
-- If no suitable image is available, do not silently use the current generic voice waveform fallback for an unrelated project. Use a neutral, intentional text/diagram treatment, report the missing asset, and ask for screenshots only if necessary. Follow the available image-generation skill when generation is requested; never pretend an unsuccessful image request produced an asset.
+- If no suitable image is available, the system plate is the cover. Do not invent screenshots to fill a gallery, report the missing asset, and ask for screenshots only if necessary. Follow the available image-generation skill when generation is requested; never pretend an unsuccessful image request produced an asset.
 
 ### 5. Implement changes in this portfolio
 
@@ -156,7 +157,8 @@ Inspect these files again before editing: the repository may have evolved since 
 | File | Current responsibility |
 | --- | --- |
 | `lib/content.ts` | `projects` array and skills/profile content |
-| `lib/project-art.ts` | Cover availability, alt text, background |
+| `lib/project-art.ts` | Plate lookup, alt text, background (from `lib/plates.json`) |
+| `remotion/stories.ts`, `remotion/SystemPlate.tsx` | Per-project plate layout and the shared plate renderer |
 | `components/project-showcase.tsx` | Homepage project cards and links |
 | `components/project-scroll.tsx` | Existing project scroll behavior |
 | `components/project-visual.tsx` | Responsive covers and legacy per-project fallbacks |
@@ -202,6 +204,12 @@ Implementation requirements:
 - Update matching metadata, Open Graph/X image references, JSON-LD, and `public/llms.txt`. Add only claims visible on the page to structured data.
 - Never enable `ALLOW_INDEXING`, change `SITE_URL`, or change Site audience merely because a project is added.
 - Do not touch SendGrid settings, personal contact details, or the source application's credentials.
+- Every project page has a narrated walkthrough. Add the project's entry to `architectures` in `lib/narration.ts`:
+  - nodes with a kind, column and row, plus edges;
+  - four steps of 20–55 words each, using only what the evidence file supports.
+
+  Then run `npm run voice` to pre-generate its clips. Only new or changed lines are synthesized, so it is cheap to rerun. Without clips the walkthrough falls back to the browser voice, so the page still works. Never put the ElevenLabs key anywhere except the git-ignored `.env.local`.
+- If the project has no cover artwork, add it to `scripts/architecture-social-cards.mjs` for an architecture share card instead of inventing a screenshot.
 
 ### 6. Validate the completed result
 

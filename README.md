@@ -27,7 +27,7 @@ The production build includes a Vercel-compatible Next.js route at `/api/contact
 
 - `lib/content.ts`: profile, project descriptions, technologies, expanded details, and skill groups. Add future projects to the `projects` array.
 - `app/page.tsx`: about text and experience timeline.
-- `components/project-visual.tsx`: project covers and conceptual architecture visuals. Generated covers are conceptual artwork rather than product screenshots.
+- `components/project-visual.tsx`: project covers. Each cover is a system plate rendered from the project's architecture (see "Project covers: system plates"). Plates are labeled as illustrations, not product screenshots.
 - `public/Priyansh_Resume.pdf`: original resume download.
 - `public/llms.txt`: factual plain-text summary; update it with future content edits.
 - `public/developer-sprites.webp`: optimized original character sprite (4 frames, 2172 × 724, ~334 KB). Generated with built-in imagegen. Source and prompt in `output/imagegen/`.
@@ -58,12 +58,64 @@ References: [Next.js static exports](https://nextjs.org/docs/app/guides/static-e
 ## Motion and performance
 
 - Server components render all portfolio content; only header preferences and effects use client code.
-- Native scrolling, IntersectionObserver reveals, word emphasis, hero parallax, and a scroll-reactive ticker. Scroll/pointer writes are batched with requestAnimationFrame, with no permanent animation loop.
-- The character animates a single decoded WebP with transform-based sprite frames and pauses when the hero leaves the viewport.
+- Native scrolling throughout. Scroll-linked effects use CSS scroll-driven animations (`animation-timeline: view()`) behind `@supports`; browsers without them show the finished state. The few JavaScript scroll effects batch writes with requestAnimationFrame and stop when their section is off screen.
+- The hero headline rises line by line through a mask. As the hero scrolls away the copy lifts and the character sinks back. Neither delays the LCP image.
 - View Transitions provides the circular day/night reveal; unsupported browsers switch directly. Theme choice persists with system theme fallback and an early script to prevent a theme flash.
-- Cursor halo runs only on fine pointers. Native cursor and keyboard focus remain available.
-- Reduced-motion is respected. The header pause button stops decorative animations; the preference persists.
-- No scroll hijacking, WebGL, autoplay video, tracking, external font requests, or heavyweight animation libraries.
+- Reduced motion is respected. The header pause button stops decorative animation; the preference persists.
+- No scroll hijacking, tracking, external font requests, or heavyweight animation libraries. Project cover loops are muted videos that load only when they play (see below). The one WebGL effect (the hero's blueprint shader) loads after first paint and is skipped with reduced motion; see "Living Blueprint" below.
+
+## Living Blueprint: shader hero and lazy motion
+
+`components/enhance/lazy-enhancements.tsx` is the only eager piece. After the `load` event it waits for the first pointer, key, wheel, touch or scroll, or for 3.5 s plus an idle callback. It then imports:
+
+- `components/enhance/hero-shader.ts`: a WebGL1 drafting grid behind the hero. A cursor lens magnifies and inks it; it inks in on start and drifts as the page scrolls. The copy side stays clear so the headline reads cleanly. The pixel ratio is capped (1.5 on fine pointers, 1 on touch). Touch devices render at 30 fps. It stops offscreen, in hidden tabs, and when paused. Colors follow `--accent` / `--ink`, so it follows the day/night theme.
+- `components/enhance/motion-enhancers.ts`:
+  - word-mask reveals on section headings that start below the fold;
+  - magnetic primary buttons on fine pointers.
+
+With `prefers-reduced-motion: reduce`, none of this is downloaded. The header's pause control stops it and fades the shader out.
+
+**Page transitions (View Transitions API).**
+- Project cards and the "All projects" link morph the cover art and title between the card and the project page (`components/project-link.tsx`).
+- Links with no shared element use `components/sheet-link.tsx`: the current page lifts away while the next sheet is drawn in from the bottom edge. These are the next-project link, a walkthrough's "Next" card and the tour's "Walk through Growstack".
+- The day/night switch uses a circular reveal (`components/header.tsx`).
+- With reduced motion, paused motion or no browser support, all three navigate or switch instantly.
+
+## Narrated tour and walkthroughs
+
+- **Play my portfolio** (hero button, `components/tour/`): a 9-step guided tour. The page scrolls section by section and the voice explains. Captions light up word by word, and the narrated section gets a dashed drafting frame. Project steps drive the sticky project stack through the `portfolio:show-project` event. The tour code loads only when the button is pressed; hovering or focusing the button prefetches it.
+- **Narrated walkthrough** on every project page (`components/architecture/`): an animated architecture diagram, "Fig. NN", drawn from that project's evidence. A walkthrough highlights each node and edge as it is explained. "Play from here" starts at any step. The end card links to the next project with `?play=1`, which starts its walkthrough automatically.
+- Keyboard: Space plays or pauses, the arrow keys move between steps, and Esc closes and returns focus. The bar offers speed and mute. Its controls are at least 44 px, and it sits full width at the bottom on phones.
+- Reduced motion keeps the tour and walkthroughs. They jump between sections instead of smooth-scrolling, and the diagram's flow animation is off.
+
+**Narration text** lives in `lib/narration.ts` (`homeTour` and `architectures`). Every line is taken from `docs/project-evidence/` and the existing case-study copy. Each step is 20–55 words. Do not add claims there that the evidence files do not support.
+
+**Voice** (fallback order: pre-generated clip → browser speech → captions only):
+
+- Cast in `lib/voice-config.json`: **Eric** voices the home tour; **Chris** voices the project walkthroughs. To audition and pick voices, run `npm run voice:samples`, then open `/voice-samples` in `npm run dev` (dev-only route).
+- `npm run voice` pre-generates MP3s and word timings into `public/narration/`, using ElevenLabs `with-timestamps`. Only the narration text and model are sent, with no style instructions.
+- Clips are content-addressed: the file name is a hash of voice, model, format and spoken text. Editing a line regenerates only that clip. `lib/narration-manifest.json` lists the existing clips and their durations, which also drive the "N min" labels.
+- Keys: `ELEVENLABS_API_KEY` (and optional `ELEVENLABS_API_KEY_2`) in the git-ignored `.env.local`. Only this script reads them, on your machine. The browser, the contact endpoint and the build never call ElevenLabs, and keys are never bundled.
+- Any line without a clip falls back to the browser's speech voice automatically, so the site works before every clip exists.
+
+## Tailwind setup
+
+The homepage ships no Tailwind, to keep its CSS under the 17 KiB gzip budget. The hero launcher's few rules are plain CSS in `app/globals.css`. Everything else new is Tailwind:
+
+- `tailwind.preset.cjs` holds the shared tokens: CSS-variable colors, a `dark:` variant on `[data-theme="dark"]`, a `paused:` variant on `[data-motion="paused"]`, the blueprint background and the tour/edge keyframes.
+- `app/projects/workspace.css` (via `tailwind.config.cjs`) covers project pages.
+- `components/lazy-tailwind.css` (via `tailwind.lazy.config.cjs`, scoped to `components/{tour,enhance}`) becomes a separate CSS chunk. It loads only with the tour or the enhancers.
+- Each Tailwind entry file must declare its own `@config`. Tailwind v3 otherwise reuses the last config it saw for later files.
+
+Architecture share cards for projects without artwork are rendered from the same diagram data with `node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/architecture-social-cards.mjs`.
+
+## Live product previews
+
+Each project page ends with a **live product preview**: the project's real interface (or an honest one designed for it where the project has no UI) rebuilt on invented sample data. A scripted cursor walks through the core journey with chapter captions; any click inside hands control to the visitor, and every control works. Nothing leaves the browser.
+
+- `components/demos/stage/`: the shared Stage (scaled desktop app, phone layout below 640 px, full screen, captions) and the autopilot.
+- `components/demos/apps/<slug>/`: one preview per project, lazy-loaded on its own page. The four n8n projects share an n8n-style canvas in `components/demos/apps/n8n/` (React Flow); its workflow data is built by `scripts/build-n8n-demos.mjs` with an allowlist, never from raw exports.
+- Details, sources and rules: `docs/demo-implementation-notes.md`.
 
 ## Validation
 
@@ -78,33 +130,42 @@ References: [Next.js static exports](https://nextjs.org/docs/app/guides/static-e
 - Current private review build correctly emits noindex and disallows crawling. Indexing remains a public-launch step.
 - The character uses a 334 KB WebP. Responsive project image byte sizes are recorded in `output/imagegen/projects/optimization.json`. These are asset measurements, not live Core Web Vitals scores.
 - Social card: `public/og.png`; generation prompt: `output/imagegen/social-card-prompt.txt`. Both image assets were generated using the built-in imagegen tool.
+- Narrated upgrade (December 2026): typecheck, build, `check:performance`, `check:seo` (14 pages) and `test:contact` pass. Lighthouse numbers are in `docs/PERFORMANCE-AUDIT.md`. Browser checks covered:
+  - the full 9-step home tour with ElevenLabs audio, through to its end card and the Growstack `?play=1` hand-off;
+  - all 13 project diagrams and walkthroughs, including the browser-voice fallback;
+  - all 13 live product previews on the production build: each walkthrough to its end, takeover, night theme,
+    reduced motion (no autoplay), 390 px phone without page overflow, full screen, and no console errors;
+  - 375 px mobile and night mode;
+  - the header pause control;
+  - reduced motion, emulated in headless Chrome;
+  - a clean console throughout.
 
-## Generated project artwork
+## Project covers: system plates
 
-Project covers are generated with built-in ImageGen. Full-resolution originals and the exact prompt set are in `output/imagegen/projects/`; `manifest.json` records each completed asset. Responsive AVIF and WebP exports at 480, 800, and 1280 pixels are in `public/projects/`. Homepage images load lazily; detail-page cover images use high priority. Dimensions are reserved to prevent layout shifts. Rebuild exports with `node scripts/optimize-project-images.mjs`.
+Every project cover is a **system plate**: a 3D blueprint close-up of that project's architecture, rendered with [Remotion](https://www.remotion.dev/) (`remotion/`). The focal node sits on a perspective drafting floor with up to four satellite stages; packets travel the real edges between them. Labels come only from the walkthrough architecture in `lib/narration.ts`, which is drawn from the project evidence, so a plate never shows a screen, metric or claim the evidence does not support. Each plate is captioned "Illustration · from the project architecture". The two real assets used are Zyberon's official logo and SketchAPaw's own style samples.
+
+- `remotion/stories.ts`: per-project layout (focal node, glyph, satellites, edges). `remotion/SystemPlate.tsx` draws every plate.
+- `npm run plates` renders stills (AVIF/WebP at 480–1920 px) and an 8-second seamless muted loop (H.264, 1280×800) per project into `public/projects/plates/`. `lib/plates.json` stores a content hash, so only changed plates re-render. `npm run plates -- <slug>` forces one.
+- The still is the image (and the LCP on project pages). The loop is a `<video preload="none">` that starts only when needed: in view on project pages and the featured stack, on hover or focus in the "More systems" rail. It never loads with reduced motion, paused motion, Save-Data or a hidden tab.
+- Alt text is generated from the architecture in `lib/project-art.ts`.
 
 ## Project pages and scroll sequence
 
-The homepage presents one full project card at a time. Native CSS sticky positioning handles the stack; a small requestAnimationFrame update scales the retiring card only while the section is in view. There is no wheel interception or scroll library. Pausing motion, reduced-motion preferences, or a viewport too short for a complete card switch the section to normal document flow. Keyboard focus brings the matching card into view.
+The homepage shows the three featured projects as a sticky stack: each scene rises through a rounded mask as the next card covers the last, which scales back and dims. The other ten follow in **More systems**, a pinned horizontal rail: vertical scrolling moves the track sideways, the card nearest the center comes into focus and a counter tracks progress. Both use native scrolling with no wheel interception. Keyboard focus and `/#slug` links bring the matching card into view. Narrow screens get a swipeable rail with scroll snap; short viewports, reduced motion and paused motion get normal document flow.
 
 Each `lib/content.ts` project ID is its stable slug: `/projects/growstack/`, `/projects/urecruits/`, `/projects/zyberon/`, and `/projects/voice-agent/`. The static detail pages reuse the existing summaries and verified technical points, with room for fuller case-study content later. Add or edit projects in the same data file. Each route has its own title, description, canonical, Open Graph/X fields, and structured data. Public-launch sitemap generation includes all project routes. Private indexing settings remain unchanged.
 
 Implementation: `components/project-showcase.tsx`, `components/project-scroll.tsx`, and `app/projects/[slug]/page.tsx`. Next.js references: [static route generation](https://nextjs.org/docs/app/api-reference/functions/generate-static-params) and [route metadata](https://nextjs.org/docs/app/api-reference/functions/generate-metadata).
 
-## Scroll animation sequence
+## Removed effects
 
-The continuous SVG path has been removed. The homepage adapts text reveals, zoom/parallax, scroll rotation, 3D card entrances, and horizontal scrolling from [Framer University's reference](https://framer.university/blog/10-scroll-animations-to-make-your-website-stand-out) using native scrolling and small viewport-aware animation updates.
+The December 2026 review removed motion that did not earn its place: the custom cursor halo, the looping specialty ticker and logo strip, the floating 3D technology tiles and aperture, the hero parallax and typing sprite, scroll-rotated SVG patterns, tilt and glare on covers, the drafting "sheet" indicator, the about and contact scroll zooms, the horizontal toolkit scroller and the project-page cover flip. The annotated review is in `tmp/review/` (not committed).
 
-`components/toolkit-scroll.tsx` provides the desktop horizontal full-stack toolkit. React/Next.js, Node.js/NestJS, Applied AI, and databases/Redis/cloud each have a dedicated card. Narrow or short viewports and reduced-motion/pause preferences use a readable grid. The existing project stack and detail routes remain in place. `components/effects.tsx` handles text emphasis, the continuously looping ticker, hero depth, and the contact zoom. No continuous homepage SVG overlay remains.
+## Navigation
+
+The floating sticky navbar highlights the current homepage section and includes direct Work, About, Stack, and contact navigation. Its mobile menu supports Escape, outside clicks, focus return, and dismissal on navigation. Technology SVGs are served locally from `public/tech`, with provenance in `SOURCES.txt`.
 
 The full-stack profile is reflected in the introduction, About copy, toolkit, metadata, structured data, and llms.txt. The documented job title and existing project claims are preserved.
-
-## Navigation and ambient motion
-
-The floating sticky navbar highlights the current homepage section and includes direct Work, About, Stack, and contact navigation. Its mobile menu supports Escape, outside clicks, focus return, and dismissal on navigation.
-
-Both the specialty ticker and technology logo strip loop continuously using CSS transforms on two identical groups. Six CSS 3D technology tiles float around the existing laptop character. Visibility observers pause ambient movement off-screen; hidden tabs, the global pause control, and reduced-motion preferences also suspend it. Technology SVGs are served locally from `public/tech`, with provenance in `SOURCES.txt`; there is no external icon service or 3D runtime dependency.
-
 
 ## Contact email
 The public pages are pre-rendered by Next.js and `app/api/contact/route.ts` provides the production contact endpoint. `npm run dev` runs Next.js with the same shared contact handler through a local service on 127.0.0.1:3001.

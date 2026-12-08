@@ -16,6 +16,7 @@
 - Applied AI: LangGraph, LangChain, CrewAI, RAG pipelines, embeddings, AI agents, multi-agent architecture, LLM observability, and LLM evaluation.
 
 ## Selected work
+Every project page has a narrated walkthrough of its architecture; the home page offers a narrated tour.
 - [Growstack AI](/projects/growstack/): Priyansh built the Python analytics backend for LangGraph filter extraction, ClickHouse querying, previews, and tracked exports.
 - [uRecruits](/projects/urecruits/): Priyansh built the NestJS multi-agent service, with supervisor routing to specialist job, workflow, assessment, interview-scheduling, and guidance agents.
 - [Zyberon AI](/projects/zyberon/): Priyansh built the Shopify automation platform from scratch, connecting a Next.js dashboard, Supabase, n8n, Gemini, Shopify, Meta, and Stripe workflows.
@@ -27,6 +28,8 @@
 - [EPulse Event Discovery](/projects/epulse-discovery/): Sourced event extraction, validation, deduplication, and Google Sheets review.
 - [Trading Strategy & Execution Engine](/projects/trading-engine/): Execution readiness gates, market-feed parity checks, durable state, and broker reconciliation.
 - [SketchAPaw](/projects/sketchapaw/): Guided pet-photo personalization, AI portrait preview jobs, Shopify checkout, and artwork review.
+- [Vehicle Wrap Quote Agent](/projects/wrap-quote-agent/): n8n sales agent with a router model, intent-filtered Supabase retrieval, deterministic catalog pricing in code, and one grounded reply.
+- [Autonomous Social Inbox Agent](/projects/social-autonomous-n8n/): n8n autonomous mode that pre-filters funnel replies, lets an AI choose one of six actions, writes CRM fields and tags, and logs every decision.
 
 ## Source
 - [Portfolio](/): Profile, selected work, toolkit, and experience.

@@ -1,5 +1,11 @@
 /* Product workspace utilities are only needed on project routes. */
 /* Preflight stays disabled; base initializes gradient, ring, and shadow vars. */
+/* Every Tailwind entry names its config: in Tailwind 3 one file's @config
+   otherwise replaces the PostCSS plugin's config for every later file. */
+@config "../../tailwind.config.cjs";
 @tailwind base;
+/* Live product previews are written against Tailwind's usual border defaults, which preflight would
+   provide. Scope just that part to the preview app layer, at zero specificity so utilities always win. */
+:where([data-stage-app]) :where(*, ::before, ::after) { border-width: 0; border-style: solid; border-color: #e5e7eb; }
 @tailwind components;
 @tailwind utilities;

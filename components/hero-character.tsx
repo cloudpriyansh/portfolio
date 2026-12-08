@@ -10,7 +10,7 @@ export function HeroCharacter() {
       <picture>
         <source type="image/avif" srcSet={sources('avif')} sizes={sizes}/>
         <img className="character-sprite" src="/hero/developer-2172.webp" srcSet={sources('webp')} sizes={sizes}
-          width={2172} height={724} alt="Animated developer character working on a laptop" fetchPriority="high" loading="eager" decoding="async"/>
+          width={2172} height={724} alt="Illustrated developer character working on a laptop" fetchPriority="high" loading="eager" decoding="async"/>
       </picture>
     </div>
   </>;

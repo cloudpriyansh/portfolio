@@ -14,7 +14,6 @@ export function ProjectScroll({ children }: { children: ReactNode }) {
     const root = document.documentElement;
     const reduced = matchMedia('(prefers-reduced-motion: reduce)');
     const steps = Array.from(stack.querySelectorAll<HTMLElement>('[data-project-step]'));
-    const artwork = steps.map(step => step.querySelector<HTMLElement>('.project-visual'));
     const cards = steps.map(step => step.querySelector<HTMLElement>('[data-project-card]')!);
     let frame = 0, measureFrame = 0, anchorFrame = 0, visible = false, enabled = false, top = 24;
     let offsets: number[] = [];
@@ -27,9 +26,7 @@ export function ProjectScroll({ children }: { children: ReactNode }) {
       cards.forEach((card, i) => {
         const progress = i === cards.length - 1 ? 0 : Math.max(0, Math.min(1,
           1 - (start + offsets[i + 1]) / Math.min(viewport * .65, 500)));
-        const entry = Math.max(0, Math.min(1, (start + offsets[i]) / viewport));
         card.style.setProperty('--covered', progress.toFixed(3));
-        artwork[i]?.style.setProperty('--art-entry', entry.toFixed(3));
       });
     };
     const schedule = () => { if (!frame && visible && enabled) frame = requestAnimationFrame(paint); };
@@ -37,9 +34,11 @@ export function ProjectScroll({ children }: { children: ReactNode }) {
       measureFrame = 0;
       const heights = cards.map(card => card.offsetHeight);
       const height = Math.max(...heights);
-      // Tall cards, short screens, and enlarged text retain ordinary scrolling.
-      enabled = !reduced.matches && root.dataset.motion !== 'paused' && height + 64 <= innerHeight;
-      top = Math.max(24, Math.round((innerHeight - height) / 2));
+      // Cards stack below the floating header (16 + 76 px, or 10 + 66 px on
+      // tablets) plus 12 px. Phones, short screens and enlarged text scroll normally.
+      const header = innerWidth > 900 ? 104 : 88;
+      enabled = !reduced.matches && root.dataset.motion !== 'paused' && innerWidth > 760 && height + header + 24 <= innerHeight;
+      top = Math.max(header, Math.round((innerHeight - height) / 2 + 30));
       stack.style.setProperty('--stack-top', `${top}px`);
       stack.dataset.stacked = String(enabled);
       const gap = parseFloat(getComputedStyle(stack).rowGap) || 0;
@@ -50,7 +49,6 @@ export function ProjectScroll({ children }: { children: ReactNode }) {
         return start;
       });
       cards.forEach(card => card.style.removeProperty('--covered'));
-      artwork.forEach(art => art?.style.removeProperty('--art-entry'));
       schedule();
     };
     // ResizeObserver and viewport changes can arrive together. Measure once,
@@ -58,13 +56,13 @@ export function ProjectScroll({ children }: { children: ReactNode }) {
     const scheduleMeasure = () => {
       if (!measureFrame) measureFrame = requestAnimationFrame(measure);
     };
-    const scrollToStep = (index: number) => {
+    const scrollToStep = (index: number, behavior: ScrollBehavior = 'instant') => {
       if (index < 0) return;
       if (measureFrame || !offsets.length) {
         cancelAnimationFrame(measureFrame);
         measure();
       }
-      window.scrollTo({ top: stack.getBoundingClientRect().top + scrollY + offsets[index] - (enabled ? top : 40), behavior: 'instant' });
+      window.scrollTo({ top: stack.getBoundingClientRect().top + scrollY + offsets[index] - (enabled ? top : 40), behavior });
       schedule();
     };
     const onFocus = (event: FocusEvent) => {
@@ -76,13 +74,19 @@ export function ProjectScroll({ children }: { children: ReactNode }) {
     const onHash = () => {
       const index = steps.findIndex(step => `#${step.id}` === window.location.hash);
       const anchor = document.getElementById(window.location.hash.slice(1));
-      if (!anchor) return;
+      // The "More systems" rail handles its own anchors (components/rail-scroll.tsx).
+      if (!anchor || anchor.closest('[data-rail]')) return;
       cancelAnimationFrame(anchorFrame);
       // Account for sticky spacing added after hydration, including return links.
       anchorFrame = requestAnimationFrame(() => {
         if (index >= 0) scrollToStep(index);
         else anchor.scrollIntoView({ block: 'start', behavior: 'instant' });
       });
+    };
+    // The narrated home tour asks for a card by index (see components/tour/home-tour.tsx).
+    const onShow = (event: Event) => {
+      const { index, behavior } = (event as CustomEvent<{ index: number; behavior?: ScrollBehavior }>).detail;
+      scrollToStep(index, behavior);
     };
     const visibility = new IntersectionObserver(([entry]) => {
       visible = entry.isIntersecting;
@@ -96,6 +100,7 @@ export function ProjectScroll({ children }: { children: ReactNode }) {
     window.addEventListener('scroll', schedule, { passive: true });
     window.addEventListener('resize', scheduleMeasure, { passive: true });
     window.addEventListener('hashchange', onHash);
+    window.addEventListener('portfolio:show-project', onShow);
     reduced.addEventListener('change', scheduleMeasure);
     stack.addEventListener('focusin', onFocus);
     scheduleMeasure();
@@ -108,6 +113,7 @@ export function ProjectScroll({ children }: { children: ReactNode }) {
       window.removeEventListener('scroll', schedule);
       window.removeEventListener('resize', scheduleMeasure);
       window.removeEventListener('hashchange', onHash);
+      window.removeEventListener('portfolio:show-project', onShow);
       reduced.removeEventListener('change', scheduleMeasure);
       stack.removeEventListener('focusin', onFocus);
     };

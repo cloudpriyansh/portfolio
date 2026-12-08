@@ -1,0 +1,47 @@
+{
+  "voices": {
+    "tour": {
+      "voiceId": "cjVigY5qzO86Huf0OWal",
+      "voiceName": "Eric",
+      "modelId": "eleven_v4",
+      "outputFormat": "mp3_44100_64"
+    },
+    "walkthrough": {
+      "voiceId": "iP95p4xoKVk53GoZ742B",
+      "voiceName": "Chris",
+      "modelId": "eleven_v3",
+      "outputFormat": "mp3_44100_64"
+    }
+  },
+  "clips": {
+    "1j95lknnxkq": 14.16,
+    "rztexn9im7": 13.12,
+    "jzf1wcxsqq": 15.28,
+    "paawmjkt1q": 13.12,
+    "2cdxli3m3x6": 13.44,
+    "ngd52gbgo4": 13.12,
+    "dr5i8zcfyf": 12.96,
+    "7l6i740e2a": 14.08,
+    "236kybuiqfo": 9.12,
+    "1rvjkv3ufia": 12.32,
+    "1etl2inzf38": 11.76,
+    "oryv7itlr4": 11.84,
+    "1h0pzqn0qyx": 10.64,
+    "4k35xhkyyd": 14.64,
+    "2ffp75zo1cl": 11.28,
+    "1vowi1nzbvn": 14.8,
+    "1t15ynsedfc": 10.56,
+    "xdq5xphz2l": 14.08,
+    "1y85zckqsv8": 13.76,
+    "fd0wv7k6fs": 14.48,
+    "1ryq0l5tqh9": 10.8,
+    "14ead9aapqx": 13.76,
+    "zgywejse5v": 13.52,
+    "2dqtnubywa8": 10.56,
+    "ef0pyndhmg": 10.24,
+    "43h7tnlwb1": 13.6,
+    "ay70agf9hd": 10.48,
+    "2g66lah9bss": 9.6,
+    "6tn43pmwaf": 9.76
+  }
+}

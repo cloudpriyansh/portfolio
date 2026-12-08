@@ -2,10 +2,11 @@
 
 ## Note — voice switch and quiet-machine check, 9 December 2026
 
-The narration now plays pre-generated Gemini TTS clips only. The browser speech fallback and the voice label in the
-tour bar were removed. The narrator lives in the tour chunk, which loads only when a tour starts, and the clips
-download only while a tour plays, so the home page's first load is unchanged. `check:performance` passes (9.8 KiB
-homepage CSS, gzip).
+The narration now plays pre-generated Gemini TTS clips only, with three voices taking turns (Charon, Puck, Fenrir).
+The browser speech fallback and the voice label in the tour bar were removed. The narrator lives in the tour chunk,
+which loads only when a tour starts, and the clips download only while a tour plays, so the home page's first load
+does not depend on the voices. `check:performance` passes (9.8 KiB homepage CSS, gzip). The runs below were taken
+with an earlier two-voice cast; the home page's code and bytes are the same.
 
 With other jobs on this computer stopped (CPU about 5% between runs), the pre-upgrade commit (`639d33c`, port 4174)
 and the final build (port 4173) were measured in 12 alternating pairs with mobile Lighthouse 13.5.0, default
@@ -16,15 +17,23 @@ run. Scores follow it closely:
 | --- | --- | --- |
 | Scores | 89 89 89 77 88 87 88 77 86 84 83 89 | 90 90 90 82 69 75 83 84 82 89 90 88 |
 | Median score | 87.5 | 86 |
-| Pairs where both runs had a benchmark index of 2100 or more | 89 89 89 89 | **90 90 90 88** |
 | Median LCP / FCP | 3.81 s / 1.22 s | 3.84 s / 1.22 s |
 | Median TBT | 121 ms | 153 ms |
+| Runs with a benchmark index of 2100 or more: median score / TBT | 89 / 81 ms (6 runs) | **90 / 63 ms** (6 runs) |
+| Runs with a benchmark index below 2100: median score | 85 (6 runs) | 82 (6 runs) |
 | Accessibility | 100 in every run | 100 in every run |
 
-The final build scored higher in 7 pairs and lower in 5. With a fast CPU it scores 88–90, level with the
-pre-upgrade build and well above the 74 recorded before the upgrade. 11 of its 12 runs reached 74 or more. The
-exception (69) ran the same scripts as the 90-point runs, each about twice as slow (the framework chunk took 636 ms
-against 313 ms, and main-thread work rose from 2.0 s to 4.5 s), so the CPU slowed during that run. The page itself was identical: same bytes, same requests, same final screenshot.
+Against the score recorded before the upgrade (74), the guardrail holds: 11 of the final build's 12 runs reached 74
+or more, and on a fast CPU it scores 88–90. Against the pre-upgrade build measured alongside it, the result is not a
+clear win. The final build scored higher in 7 pairs and lower in 5. Its median over all 12 pairs is 1.5 points
+lower (86 against 87.5), and its median TBT is 32 ms higher. On a fast CPU it is slightly ahead (90 against 89, TBT
+63 against 81 ms). In slower runs it is behind (82 against 85).
+
+The one run below 74 (69) ran the same scripts as the 90-point runs, each about twice as slow (the framework chunk
+took 636 ms against 313 ms, and main-thread work rose from 2.0 s to 4.5 s). The page itself was identical: same
+bytes, same requests, same final screenshot. The final build ships 2 KiB more JavaScript (152 against 150 KiB) and
+36 KiB less in total (449 against 485 KiB). Twelve pairs cannot separate a difference of 1–3 points from this
+machine's drift. An earlier 10-pair set on a heavily loaded machine went the other way (85 against 77.5, below).
 
 ## Note — live preview polish, 8 December 2026
 

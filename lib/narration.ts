@@ -288,9 +288,9 @@ export const homeTour: TourStep[] = [
 
 /** Every narrated line on the site, in a stable order (used by the voice scripts). */
 /** Every narrated line with its voice: the home tour first, then projects in site order. */
-export function allNarration(): { text: string; cast: Cast }[] {
+export function allNarration(): { text: string; cast: Cast; turn: number }[] {
   return [
-    ...homeTour.map(step => ({ text: step.text, cast: 'tour' as const })),
-    ...Object.values(architectures).flatMap(arch => arch.steps.map(step => ({ text: step.text, cast: 'walkthrough' as const }))),
+    ...homeTour.map((step, turn) => ({ text: step.text, cast: 'tour' as const, turn })),
+    ...Object.values(architectures).flatMap(arch => arch.steps.map((step, turn) => ({ text: step.text, cast: 'walkthrough' as const, turn }))),
   ];
 }

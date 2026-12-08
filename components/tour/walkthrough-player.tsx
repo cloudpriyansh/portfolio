@@ -30,7 +30,7 @@ export function WalkthroughPlayer({ name, figure, steps, request, next, onStep, 
   const [done, setDone] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const toggleRef = useRef<HTMLButtonElement>(null);
-  const line = useCallback((i: number) => ({ text: steps[i].text, cast: 'walkthrough' as const }), [steps]);
+  const line = useCallback((i: number) => ({ text: steps[i].text, cast: 'walkthrough' as const, turn: i }), [steps]);
 
   const play = useCallback((i: number) => {
     if (timer.current) clearTimeout(timer.current);

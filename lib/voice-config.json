@@ -1,16 +1,48 @@
 {
-  "tour": {
-    "provider": "gemini",
-    "voiceId": "Algieba",
-    "voiceName": "Algieba",
-    "modelId": "gemini-3.8-flash-tts",
-    "outputFormat": "mp3_24000_64"
-  },
-  "walkthrough": {
-    "provider": "gemini",
-    "voiceId": "Achird",
-    "voiceName": "Achird",
-    "modelId": "gemini-3.8-flash-tts",
-    "outputFormat": "mp3_24000_64"
-  }
+  "tour": [
+    {
+      "provider": "gemini",
+      "voiceId": "Charon",
+      "voiceName": "Charon",
+      "modelId": "gemini-3.8-flash-tts",
+      "outputFormat": "mp3_24000_64"
+    },
+    {
+      "provider": "gemini",
+      "voiceId": "Puck",
+      "voiceName": "Puck",
+      "modelId": "gemini-3.8-flash-tts",
+      "outputFormat": "mp3_24000_64"
+    },
+    {
+      "provider": "gemini",
+      "voiceId": "Fenrir",
+      "voiceName": "Fenrir",
+      "modelId": "gemini-3.8-flash-tts",
+      "outputFormat": "mp3_24000_64"
+    }
+  ],
+  "walkthrough": [
+    {
+      "provider": "gemini",
+      "voiceId": "Charon",
+      "voiceName": "Charon",
+      "modelId": "gemini-3.8-flash-tts",
+      "outputFormat": "mp3_24000_64"
+    },
+    {
+      "provider": "gemini",
+      "voiceId": "Puck",
+      "voiceName": "Puck",
+      "modelId": "gemini-3.8-flash-tts",
+      "outputFormat": "mp3_24000_64"
+    },
+    {
+      "provider": "gemini",
+      "voiceId": "Fenrir",
+      "voiceName": "Fenrir",
+      "modelId": "gemini-3.8-flash-tts",
+      "outputFormat": "mp3_24000_64"
+    }
+  ]
 }

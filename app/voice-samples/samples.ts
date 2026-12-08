@@ -16,6 +16,8 @@ export function readSamples(): SampleSet | null {
 export type Role = 'tour' | 'walkthrough';
 export type VoiceChoice = { provider?: string; voiceId: string; modelId: string; voiceName: string; outputFormat: string };
 
-export function readChoice(): Record<Role, VoiceChoice> {
-  return JSON.parse(fs.readFileSync(CONFIG_FILE, 'utf8'));
+/** Each role's voices as a list; several voices take turns step by step. */
+export function readChoice(): Record<Role, VoiceChoice[]> {
+  const config = JSON.parse(fs.readFileSync(CONFIG_FILE, 'utf8')) as Record<Role, VoiceChoice | VoiceChoice[]>;
+  return { tour: [config.tour].flat(), walkthrough: [config.walkthrough].flat() };
 }

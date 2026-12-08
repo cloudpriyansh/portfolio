@@ -14,7 +14,7 @@ import '../lazy-tailwind.css';
 const GAP_MS = 650;
 // A dashed drafting frame around whatever the narration is describing.
 const FOCUS = ['outline-dashed', 'outline-1', 'outline-accent', 'outline-offset-[6px]', 'sm:outline-offset-[14px]'];
-const line = (index: number) => ({ text: homeTour[index].text, cast: 'tour' as const });
+const line = (index: number) => ({ text: homeTour[index].text, cast: 'tour' as const, turn: index });
 
 export default function HomeTour({ onClose }: { onClose: () => void }) {
   const { narrator, state } = useNarrator();

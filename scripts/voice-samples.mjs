@@ -20,8 +20,8 @@ const TEXT = architectures.growstack.steps[0].text;
 const MODEL = { id: 'gemini-3.8-flash-tts', name: 'Gemini 3.8 Flash TTS' };
 // Google describes each prebuilt voice with one word; that word is shown as is.
 const SAMPLES = [
-  ['Algieba', 'Smooth'], ['Achird', 'Friendly'], ['Charon', 'Informative'], ['Iapetus', 'Clear'],
-  ['Sadaltager', 'Knowledgeable'], ['Kore', 'Firm'], ['Sulafat', 'Warm'], ['Despina', 'Smooth'],
+  ['Charon', 'Informative'], ['Puck', 'Upbeat'], ['Fenrir', 'Excitable'], ['Algieba', 'Smooth'],
+  ['Achird', 'Friendly'], ['Iapetus', 'Clear'], ['Kore', 'Firm'], ['Sulafat', 'Warm'],
 ].map(([voiceId, description]) => ({ provider: 'gemini', voiceId, voiceName: voiceId, description, modelId: MODEL.id, modelName: MODEL.name }));
 
 const key = geminiKey();

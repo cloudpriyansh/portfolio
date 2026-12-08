@@ -19,8 +19,8 @@ export default function VoiceSamplesPage() {
     {!set ? <p>No samples yet. Run <code>npm run voice:samples</code>, then reload.</p> : <>
       <p style={{ color: 'var(--muted)', lineHeight: 1.7 }}>Every sample reads the same real narration line, with no style instructions. The home tour voice reads {siteCharacters.tour.toLocaleString()} spoken characters and the walkthrough voice reads {siteCharacters.walkthrough.toLocaleString()}.{set.characters ? ` Characters left: ${set.characters}.` : ''}</p>
       <blockquote style={{ borderLeft: '3px solid var(--accent)', margin: '24px 0 32px', padding: '12px 18px', background: 'var(--card)', borderRadius: 8, lineHeight: 1.7 }}>{set.text}</blockquote>
-      <VoicePicker samples={set.samples} siteCharacters={siteCharacters} chosen={{ tour: `${choice.tour.voiceId}|${choice.tour.modelId}`, walkthrough: `${choice.walkthrough.voiceId}|${choice.walkthrough.modelId}` }}/>
-      <p style={{ color: 'var(--muted)', marginTop: 32, lineHeight: 1.7 }}>After choosing both voices, run <code>npm run voice -- --dry</code> to see what will be generated, then <code>npm run voice -- --prune</code> to generate every clip and remove the old ones.</p>
+      <VoicePicker samples={set.samples} siteCharacters={siteCharacters} chosen={{ tour: choice.tour.map(voice => `${voice.voiceId}|${voice.modelId}`), walkthrough: choice.walkthrough.map(voice => `${voice.voiceId}|${voice.modelId}`) }}/>
+      <p style={{ color: 'var(--muted)', marginTop: 32, lineHeight: 1.7 }}>A button adds a voice to that role or removes it; a role with several voices has them take turns, one per step. After choosing, run <code>npm run voice -- --dry</code> to see what will be generated, then <code>npm run voice -- --prune</code> to generate every clip and remove the old ones.</p>
     </>}
   </main>;
 }

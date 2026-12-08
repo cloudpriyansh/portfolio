@@ -6,11 +6,11 @@
 //      voice is never used.
 // Exposes the current word so captions can light up word by word.
 import { useEffect, useRef, useSyncExternalStore } from 'react';
-import { CLIP_BASE, captionWords, clipId, type Cast, type ClipTiming, type VoiceCast } from '@/lib/voice';
+import { CLIP_BASE, captionWords, clipId, voiceFor, type Cast, type ClipTiming, type VoiceCast } from '@/lib/voice';
 import manifest from '@/lib/narration-manifest.json';
 
-/** A line to read and who reads it (the home tour voice or the walkthrough voice). */
-export type Line = { text: string; cast: Cast };
+/** A line to read, its role (home tour or walkthrough) and its step index, which picks the voice in turn. */
+export type Line = { text: string; cast: Cast; turn: number };
 export type NarratorMode = 'audio' | 'silent' | null;
 export type NarratorState = { speaking: boolean; paused: boolean; word: number; progress: number; rate: number; muted: boolean; mode: NarratorMode };
 type Listener = () => void;
@@ -20,8 +20,8 @@ const clips = manifest.clips as Record<string, number>;
 const voices = manifest.voices as VoiceCast;
 const timingCache = new Map<string, Promise<ClipTiming | null>>();
 
-function clipFor({ text, cast }: Line) {
-  const id = clipId(text, voices[cast]);
+function clipFor({ text, cast, turn }: Line) {
+  const id = clipId(text, voiceFor(voices, cast, turn));
   return id in clips ? id : null;
 }
 

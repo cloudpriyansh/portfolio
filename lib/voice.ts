@@ -3,15 +3,23 @@
 //
 // A clip's id hashes the voice, model and spoken text, so a clip is reused
 // until its words (or the voice) change, and only changed lines regenerate.
-// Two voices share the narration: one for the home tour, one for project
-// walkthroughs. Both live in lib/voice-config.json (set on the samples page).
+// Each role (home tour, project walkthroughs) lists one or more voices in
+// lib/voice-config.json; consecutive steps take turns through that list.
 // No JSON import here: Node scripts load this file with type stripping.
 
 /** provider: "gemini" or "elevenlabs" (assumed when missing); only the voice scripts read it. */
 export type VoiceConfig = { provider?: string; voiceId: string; voiceName: string; modelId: string; outputFormat: string };
 /** Who reads a line: the home tour voice or the project walkthrough voice. */
 export type Cast = 'tour' | 'walkthrough';
-export type VoiceCast = Record<Cast, VoiceConfig>;
+/** One voice, or several that take turns step by step. */
+export type VoiceCast = Record<Cast, VoiceConfig | VoiceConfig[]>;
+
+/** The voice that reads step `turn` (0-based) of the home tour or a walkthrough. */
+export function voiceFor(cast: VoiceCast, role: Cast, turn: number): VoiceConfig {
+  const voices = cast[role];
+  if (!Array.isArray(voices)) return voices;
+  return voices[((turn % voices.length) + voices.length) % voices.length];
+}
 
 /** Public folder of generated clips: /narration/<id>.mp3 and /narration/<id>.json */
 export const CLIP_BASE = '/narration';

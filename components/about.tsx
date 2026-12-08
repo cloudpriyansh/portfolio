@@ -4,7 +4,7 @@ import { profile } from '@/lib/content';
 import styles from './profile-sections.module.css';
 
 export function About() {
-  return <section id="about" className={styles.about} aria-labelledby="about-title"><div className="container">
+  return <section id="about" className={`${styles.about} defer-render`} aria-labelledby="about-title"><div className="container">
     <div className={styles.sectionLabel}><span>02 / ABOUT ME</span><span>THE PERSON BEHIND THE BUILD</span></div>
     <div className={styles.aboutGrid}>
       <div className={styles.identity} data-reveal="rise"><div className={styles.nameMark}><BrandMark/></div><div><h3>Priyansh Dobariya</h3><p>Full-Stack & Applied AI Engineer</p></div><dl><div><dt>Currently</dt><dd>Applied AI at Bitontree</dd></div><div><dt>Based in</dt><dd>India · Building everywhere</dd></div></dl></div>

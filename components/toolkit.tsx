@@ -7,7 +7,7 @@ import styles from './profile-sections.module.css';
 const icons = [Braces, Server, Sparkles, Database];
 const logos = [['react','nextdotjs','typescript'],['nodedotjs','nestjs','python'],['python'],['redis','postgresql','docker']];
 export function Toolkit() {
-  return <><section id="toolkit" className={`section container ${styles.stack}`} aria-labelledby="skills-title">
+  return <><section id="toolkit" className={`section container ${styles.stack} defer-render`} aria-labelledby="skills-title">
     <header className={styles.stackIntro}><div className="eyebrow">03 / MY TOOLKIT</div><h2 id="skills-title">The whole stack.<br/><span>One builder.</span></h2><p>From what you see to everything that makes it work.</p><a href="#skill-frontend">Explore the layers <ArrowDown size={16}/></a>
       <div className={styles.model} aria-hidden="true">
         <div className={styles.assembly}>

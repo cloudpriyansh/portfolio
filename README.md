@@ -62,6 +62,9 @@ References: [Next.js static exports](https://nextjs.org/docs/app/guides/static-e
 - The hero headline rises line by line through a mask. As the hero scrolls away the copy lifts and the character sinks back. Neither delays the LCP image.
 - View Transitions provides the circular day/night reveal; unsupported browsers switch directly. Theme choice persists with system theme fallback and an early script to prevent a theme flash.
 - Reduced motion is respected. The header pause button stops decorative animation; the preference persists.
+- The home sections below the first screen (about, toolkit, experience, contact) use `content-visibility: auto` (`.defer-render` in `app/globals.css`). The first layout covers only what is on screen.
+  - A section's height is a placeholder until it renders. So the first in-page link (`components/effects.tsx`) and the narrated tour render them all before scrolling, and smooth jumps land exactly.
+  - Below-the-fold checks for reveals measure the section box, not elements inside a section that has not rendered yet (`components/enhance/below-fold.ts`).
 - No scroll hijacking, tracking, external font requests, or heavyweight animation libraries. Project cover loops are muted videos that load only when they play (see below). The one WebGL effect (the hero's blueprint shader) loads after first paint and is skipped with reduced motion; see "Living Blueprint" below.
 
 ## Living Blueprint: shader hero and lazy motion

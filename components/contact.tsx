@@ -19,7 +19,7 @@ export function Contact() {
     } catch(err) {setStatus('error');setError(err instanceof Error && err.name==='TimeoutError' ? 'The request timed out. Please email me directly if you do not receive a reply.' : err instanceof Error ? err.message : 'Please try again or email me directly.');}
     finally {busy.current=false;}
   }
-  return <section id="contact" className={styles.section} aria-labelledby="contact-title"><div className={`container ${styles.grid}`}>
+  return <section id="contact" className={`${styles.section} defer-render`} aria-labelledby="contact-title"><div className={`container ${styles.grid}`}>
     <div className={styles.intro}><div className="eyebrow">05 / LET’S TALK</div><h2 id="contact-title">Have an idea?<br/><span>Let’s build it.</span></h2><p>Tell me what you’re working on, what you need, and where you’d like to take it.</p><a className={styles.email} href={`mailto:${profile.email}`}><Mail size={19}/><span>{profile.email}</span></a><a className={styles.linkedin} href={profile.linkedin} target="_blank" rel="noopener noreferrer">Connect on LinkedIn <ArrowUpRight size={17}/></a></div>
     <form className={styles.form} onSubmit={submit} aria-busy={status==='sending'}>
       <div className={styles.row}><label>Your name <input name="name" autoComplete="name" required minLength={2} maxLength={100} placeholder="Alex Morgan"/></label><label>Email address <input name="email" type="email" inputMode="email" autoComplete="email" required maxLength={254} placeholder="alex@company.com"/></label></div>

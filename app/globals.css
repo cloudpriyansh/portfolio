@@ -75,4 +75,8 @@ h1{font:600 clamp(64px,6.5vw,94px)/1.05 var(--heading);letter-spacing:-5.5px;mar
 [data-motion=paused] h1 .line>span,[data-motion=paused] .hero-intro,[data-motion=paused] .hero-actions,[data-motion=paused] .hero-copy,[data-motion=paused] .hero-stage{animation:none!important;transform:none;opacity:1}
 [data-motion=paused] .will-reveal{opacity:1;transform:none;clip-path:none;transition:none}[data-motion=paused] .timeline::before{transform:none}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*:before,*:after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}.will-reveal{opacity:1;transform:none;clip-path:none}.timeline::before{transform:none}}
+/* Home sections below the first screen (about, toolkit, experience, contact) skip rendering until they come near it,
+   so the first layout covers only what is on screen. Until a section has rendered once, its height is a placeholder:
+   the first in-page link (components/effects.tsx) and the narrated tour render them all, so smooth jumps land exactly. */
+.defer-render{content-visibility:auto;contain-intrinsic-size:auto 1200px}:root[data-rendered] .defer-render,:root[data-tour] .defer-render{content-visibility:visible}
 @media print{.header-tools,.hero-stage,.reading-progress{display:none}.will-reveal{opacity:1!important;transform:none!important;clip-path:none!important}.hero,.experience-section{display:block}.container{width:100%}.section{padding:30px 0}body{background:white;color:black}.site-footer{padding:20px 0}a{color:inherit}.site-header{position:static;box-shadow:none;backdrop-filter:none}#main-navigation{display:none}}

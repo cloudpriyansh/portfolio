@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from 'react';
 import { usePathname } from 'next/navigation';
+import { belowFold } from './enhance/below-fold';
 
 type Connection = { saveData?: boolean };
 
@@ -27,8 +28,17 @@ export function Effects() {
       if (entry.isIntersecting) { entry.target.classList.add('revealed'); reveal.unobserve(entry.target); }
     }), { rootMargin: '0px 0px -6% 0px' });
     const toReveal = stopped() ? [] : Array.from(document.querySelectorAll<HTMLElement>('[data-reveal]'))
-      .filter(el => el.getBoundingClientRect().top > innerHeight * .92);
+      .filter(el => belowFold(el, .92));
     toReveal.forEach(el => { el.classList.add('will-reveal'); reveal.observe(el); });
+
+    // Sections that have not rendered yet (.defer-render) only have a placeholder
+    // height, so a smooth in-page jump past them would land in the wrong place.
+    // The first in-page link renders them all before the scroll starts.
+    const renderAll = (event: MouseEvent) => {
+      const link = event.target instanceof Element ? event.target.closest('a') : null;
+      if (link?.hash && link.pathname === location.pathname) root.dataset.rendered = 'all';
+    };
+    document.addEventListener('click', renderAll, true);
 
     const paintScroll = () => {
       scrollFrame = 0;
@@ -96,6 +106,7 @@ export function Effects() {
     onPageVisibility();
     onPreference();
     return () => {
+      document.removeEventListener('click', renderAll, true);
       document.removeEventListener('visibilitychange', onPageVisibility);
       reveal.disconnect(); inView.disconnect(); preferences.disconnect();
       hoverCleanups.forEach(cleanup => cleanup());

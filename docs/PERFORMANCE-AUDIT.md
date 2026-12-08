@@ -1,5 +1,63 @@
 # Performance audit — 8 October 2026
 
+## Note — sections below the fold render on demand, 9 December 2026
+
+The comparison below this note was within noise, so the home page's load was traced to find where its main-thread
+work goes. The deferred effects were not the cause: the shader and motion chunks never appeared in the network
+requests of any Lighthouse run. Most of the work was style and layout for the whole page at first paint, and a
+second full layout when the web fonts arrived.
+
+**Change:** the four sections below the first screen (about, toolkit, experience, contact) now use
+`content-visibility: auto` with a 1200 px placeholder (`.defer-render`, `app/globals.css`). The browser lays them
+out when they come near the viewport.
+- `#work` and the "More systems" rail are left alone, because their scripts measure card sizes on mount.
+- While a section has not rendered, its height is only a guess. A smooth jump past it landed in the wrong place in
+  testing (up to 790 px off), so the first in-page link (`components/effects.tsx`) and the narrated tour
+  (`data-tour`) switch rendering on for every section before scrolling.
+- Below-the-fold checks for reveals and heading masks measure the section box instead of elements inside an
+  unrendered section (`components/enhance/below-fold.ts`), so they do not force that layout early.
+
+**Checked in Chrome** (fresh visit, phone 412×823 and desktop 1440×900 and 1024×768):
+- Header links to every deferred section and the tour jumping ahead (+2, +7, +8 steps) all land at the 100 px
+  scroll padding.
+- Page height, section heights and the sticky toolkit and experience intros are identical with deferral on or off.
+- Screenshots of each section in both themes match, apart from sub-pixel text anti-aliasing, so nothing is clipped.
+- All 12 reveals still fire.
+- Keyboard path, tour keys, night theme, reduced motion, phone tap, and one full narrated tour (9 steps, right clip
+  per step) all pass with no console errors.
+- `check:performance` passes (9.9 KiB homepage CSS, gzip), as do `check:seo` and `test:contact`.
+
+**Main thread on first load.** These are fresh headless Chrome loads at Lighthouse's phone size, unthrottled, with
+the first 6 s traced. The figures are the median of 6 alternating rounds:
+
+| | `639d33c` (pre-upgrade) | Final build |
+| --- | --- | --- |
+| First layout | 258 ms | 121 ms |
+| Style recalculation | 119 ms | 63 ms |
+| Paint | 81 ms | 37 ms |
+| Long-task time over 50 ms | 358 ms | 147 ms |
+| First contentful paint | 1.01 s | 0.76 s |
+
+The final build's script time inside this window is higher (424 against 228 ms). About 130 ms of that is the
+deferred shader starting about 4.5 s in, which is after Lighthouse's window.
+
+**Lighthouse, mobile, 10 alternating pairs** (13.5.0, default settings, same method as the note below):
+
+| Home | `639d33c` (pre-upgrade) | Final build |
+| --- | --- | --- |
+| Scores | 88 89 89 81 87 79 85 89 85 88 | 89 90 90 87 90 89 88 89 89 88 |
+| Median score | 87.5 | **89** |
+| Median TBT | 139 ms | **85 ms** |
+| Median LCP | 3.79 s | **3.70 s** |
+| Median main-thread work | 2.61 s | **1.73 s** |
+| Median CPU benchmark index | 2042 | 1744 |
+| Best practices / console errors | — | 100 / 0 in every run |
+
+- The final build scored higher in 8 pairs and tied 2. It was lower in none.
+- Its lowest score was 87, against 79 for the pre-upgrade build.
+- It did this although its runs happened to get the slower CPU (median benchmark index 1744 against 2042).
+- Every run is well above the pre-upgrade score of 74, so mobile performance has not dropped.
+
 ## Note — voice switch and quiet-machine check, 9 December 2026
 
 The narration now plays pre-generated Gemini TTS clips only, with three voices taking turns (Charon, Puck, Fenrir).

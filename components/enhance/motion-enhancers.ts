@@ -2,6 +2,7 @@
 // and magnetic primary buttons. All of it stays off with reduced motion or
 // the header's pause control.
 import '../lazy-tailwind.css';
+import { belowFold } from './below-fold';
 
 type Cleanup = () => void;
 const SPLIT = '#work-title, #more-work-title, #skills-title, #experience-title, #contact-title';
@@ -40,7 +41,7 @@ function revealHeadings(): Cleanup {
   if (stopped()) return () => {};
   // Only headings still below the fold, so nothing visible ever disappears.
   const groups = Array.from(document.querySelectorAll<HTMLElement>(SPLIT))
-    .filter(heading => heading.getBoundingClientRect().top > innerHeight)
+    .filter(heading => belowFold(heading))
     .map(heading => ({ heading, words: maskWords(heading) }));
   const HIDDEN = { transform: 'translateY(105%)' };
   groups.forEach(({ words }) => words.forEach(word => Object.assign(word.style, HIDDEN)));

@@ -1,25 +1,27 @@
 'use client';
 
+import { previewNarration } from '@/lib/preview-narration';
 import { Stage } from '../../stage/stage';
-import { at, click, say, type, until, wait } from '../../stage/autopilot';
+import { at, click, narrate, type, until, wait } from '../../stage/autopilot';
 import WrapQuoteApp from './app';
 
 // A tint question with a truck photo runs the vision, router, retrieval and
 // pricing nodes and comes back with a quote; the pricing node's output shows
 // the arithmetic. A problem report then takes the escalation branch.
+const chapters = previewNarration['wrap-quote-agent'];
 const script = [
-  say('A customer asks for a tint price and attaches a photo of the truck.'),
+  narrate(chapters[0]),
   click(at('show-chat')),
   click(at('attach')),
   type(at('composer'), 'How much to tint all the windows on this?'),
   click(at('send')),
-  say('The photo is profiled, a router picks tint, and only tint chunks are kept.'),
+  narrate(chapters[1]),
   until(at('runs-1'), 25000), wait(500),
-  say('The price is computed in code from the catalog sheets, not by the model.'),
+  narrate(chapters[2]),
   click(at('log-new-compute-pricing')), wait(2000),
   click(at('ndv-close')),
   click(at('show-chat')), wait(1500),
-  say('A problem report gets no quote: the reply sets the staff escalation flag.'),
+  narrate(chapters[3]),
   type(at('composer'), 'My wrap is peeling at the edges after two weeks'),
   click(at('send')),
   until(at('runs-2'), 25000), wait(500),

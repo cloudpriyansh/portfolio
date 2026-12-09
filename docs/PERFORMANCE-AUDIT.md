@@ -1,5 +1,27 @@
 # Performance audit — 8 October 2026
 
+## Note — narrated live previews on every project page, 9 December 2026
+
+Project pages lost the cover illustration and the architecture-diagram walkthrough. Each page now explains the project
+inside its live preview: the autopilot drives the real interface chapter by chapter, with a voice, a spotlight
+(Growstack) and an "Under the hood" tag. The preview stage still loads lazily: once the reader is about a screen away
+**and** the page has settled (load, then the first interaction or 3.5 s plus idle), unless a chapter or `?play=1`
+asks for it. The chapter list is server-rendered text.
+
+**Lighthouse, mobile, Growstack page**, against `d03ba39` (cover + diagram walkthrough), alternating pairs. Two of the
+first six pairs ran while the machine slowed (benchmark index ~1100–1300 against ~2100–2700) and were re-run; the six
+comparable pairs:
+
+| Growstack | `d03ba39` | Narrated preview |
+| --- | --- | --- |
+| Scores | 94 90 91 94 93 93 | 95 91 91 95 95 91 |
+| Median score | 93 | 93 |
+| Median TBT | 116 ms | **82 ms** |
+| Median LCP | 3.04 s | 3.09 s |
+
+The current build scored higher in 4 pairs, tied 1, lower 1. LCP is within noise; TBT is lower without the diagram.
+`npm run check:performance` and `check:seo` pass.
+
 ## Note — real-photo hero, 9 December 2026
 
 The cartoon developer was replaced with a cut-out of the real photo (`components/hero-portrait.tsx`).

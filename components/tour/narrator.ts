@@ -118,7 +118,11 @@ class Narrator {
     audio.onended = finish;
     audio.onerror = fail;
     this.set({ mode: 'audio' });
-    audio.play().then(() => this.tickAudio(token)).catch(fail);
+    // Pausing before the clip starts rejects play() with an AbortError: that is a pause, not a failure.
+    audio.play().then(() => this.tickAudio(token)).catch((error: unknown) => {
+      if (token === this.token && this.state.paused && error instanceof DOMException && error.name === 'AbortError') return;
+      fail();
+    });
   }
 
   private tickAudio(token: number) {

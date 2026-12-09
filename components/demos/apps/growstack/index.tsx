@@ -1,39 +1,58 @@
 'use client';
 
 import { Stage } from '../../stage/stage';
-import { at, click, move, say, type, until, wait } from '../../stage/autopilot';
+import { at, click, move, narrate, spot, tap, type, until, wait } from '../../stage/autopilot';
+import { previewNarration } from '@/lib/preview-narration';
 import GrowstackApp from './app';
 
-// The prospecting loop the Python service sits behind: a plain-English question
+// The narrated walkthrough of the Python service: a plain-English question
 // becomes structured filters, Apply runs them, a people question returns linked
-// contacts, and exports are tracked so Net New and Saved stay separate.
-// Captions describe only that service (Priyansh built it, not the screen around it).
-// `rest` is an empty spot the cursor parks on, so it never sits on a label.
+// contacts, and exports are tracked so Net New and Saved stay separate. Each
+// chapter's line (lib/preview-narration.ts) is read while its steps run; the
+// spotlight follows what the line is about. Lines describe only that service
+// (Priyansh built it, not the screen around it).
+// `rest` is an empty spot the cursor parks on, so it never sits on a label. It
+// only exists in the phone layout's results view, so it is used after results.
+// The backend panel is a tab on phones: spots fall back to what is on screen.
+const [question, filters, sql, people, exports] = previewNarration.growstack;
+
 const script = [
-  say('A plain-English question goes to the Python backend.'),
+  narrate(question),
+  spot('search'),
   type(at('search'), 'Software companies in the United States with 51-200 employees'),
   click(at('send')),
-  say('The backend classifies it and builds a structured filter object.'),
-  until(at('filters-ready')), wait(1500),
-  say('Apply runs those filters through the backend’s preview query.'),
+  spot('backend', 'pills'),
+  until(at('filters-ready')),
+
+  narrate(filters),
+  spot('backend', 'pills'),
+  wait(5200),
+  spot('pills'),
+
+  narrate(sql),
   click(at('apply')),
-  until(at('results-ready')), move(at('rest')), wait(1400),
-  say('A people question adds people filters, so it returns linked contacts.'),
+  until(at('results-ready')), spot('results'), move(at('rest')), wait(2400),
+  tap(at('show-query')), spot('backend', 'results'),
+
+  narrate(people),
+  spot('search'),
   type(at('search'), 'Marketing VPs and directors at US software companies, 51-200 employees'),
   click(at('send')),
-  until(at('filters-ready')), wait(1300),
+  until(at('filters-ready')), spot('pills'), wait(1300),
   click(at('apply')),
-  until(at('results-ready')), move(at('rest')), wait(1300),
-  say('The backend tracks exports, so saved records stay apart from net-new ones.'),
+  until(at('results-ready')), spot('results'), move(at('rest')),
+
+  narrate(exports),
+  spot('counts'),
   click(at('row-check-1')), wait(200),
   click(at('row-check-2')), wait(400),
   click(at('export')),
-  until(at('export-confirm')), wait(600),
+  until(at('export-confirm')), spot('export'), wait(600),
   click(at('export-confirm')),
   until(at('export-done')), wait(1600),
   click(at('export-close')),
+  spot('counts'),
   move(at('rest')),
-  wait(1800),
 ];
 
 export default function GrowstackDemo() {

@@ -15,6 +15,7 @@ import {
 import { useStageLayout, useStagePaused } from '../../stage/stage';
 import { AGREEMENT, HANDBOOK, SCANNED, docSpec, type DocSpec, type DocStatus } from './data';
 import { FALLBACK, PROCESSING, PROMPTS, SCANNED_ERROR, answer, chunkCount, progressOf, segments, statusLabel, titleFrom, tokens } from './engine';
+import { fastForward } from '../../stage/autopilot';
 
 const FONT = "font-['Inter','Segoe_UI',system-ui,sans-serif]";
 const SANS = "font-['Inter','Segoe_UI',system-ui,sans-serif]";
@@ -24,7 +25,7 @@ const PANEL_SHADOW = 'shadow-[0_18px_45px_rgba(23,33,43,0.08)]';
 const EYEBROW = 'text-[12px] font-semibold uppercase tracking-[0.16em] text-[#2068f8]';
 const BUTTON_PRIMARY = `inline-flex min-h-10 cursor-pointer items-center justify-center gap-2 rounded-md border-0 px-4 text-sm font-semibold text-white shadow-sm transition hover:shadow-[0_12px_24px_rgba(32,104,248,0.22)] ${GRADIENT}`;
 const BUTTON_OUTLINE = 'inline-flex min-h-10 cursor-pointer items-center justify-center gap-2 rounded-md border border-solid border-[#dbe8ff] bg-white px-3.5 text-sm font-semibold text-[#17212b] transition hover:border-[#2068f8] hover:bg-[#eef4ff]';
-const reducedMotion = () => typeof window !== 'undefined' && (matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.dataset.motion === 'paused');
+const reducedMotion = () => typeof window !== 'undefined' && (fastForward.on || matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.dataset.motion === 'paused');
 
 type Doc = { id: string; name: string; size: string; pages: number; status: DocStatus; folder: string | null; added: string };
 type Msg = { id: string; role: 'user' | 'assistant'; text: string; status?: 'thinking' | 'streaming' | 'done' | 'stopped'; stop?: boolean; mode?: Mode };

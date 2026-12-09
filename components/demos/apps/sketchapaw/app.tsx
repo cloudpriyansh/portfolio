@@ -10,8 +10,9 @@ import { IMG, PREMIUM_PRICE, SAMPLES, STEPS, backgroundOf, checkPhoto, money, pr
   type BackgroundId, type FontId, type FrameId, type Order, type PetType, type Placement, type ProductId, type RoomId, type SampleId, type SizeId, type StepId, type StyleId } from './engine';
 import { Portrait } from './portrait';
 import { FormatPreview, FormatStep, POPPINS, PersonalizeStep, PhotoStep, PreviewStep, ReviewStep, StyleStep, backBtn, backIconBtn, continueBtn, ring } from './steps';
+import { fastForward } from '../../stage/autopilot';
 
-const reduced = () => typeof window !== 'undefined' && (matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.dataset.motion === 'paused');
+const reduced = () => typeof window !== 'undefined' && (fastForward.on || matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.dataset.motion === 'paused');
 const ORDER: StepId[] = ['photo', 'style', 'personalize', 'preview', 'format', 'review'];
 
 /** Timers that hold while the walkthrough is paused and carry on from where they stopped. */

@@ -8,6 +8,8 @@
  *   npm run voice -- --prune   # delete clips no longer used
  *   npm run voice -- --limit 3 # generate at most three clips
  *
+ * Lines: the home tour and project walkthroughs (lib/narration.ts), then the
+ * narrated live previews (lib/preview-narration.ts).
  * Voices: lib/voice-config.json lists the "tour" voices (home tour) and the
  * "walkthrough" voices (project walkthroughs). With several voices in a list,
  * consecutive steps take turns. Set them at /voice-samples/ in dev.
@@ -21,6 +23,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { allNarration } from '../lib/narration.ts';
+import { previewLines } from '../lib/preview-narration.ts';
 import { captionWords, clipId, spokenPlan, voiceFor } from '../lib/voice.ts';
 import { createSynth, loadKeys, models, quotas, wordTimings } from './lib/elevenlabs.mjs';
 import { QuotaError, geminiClip, geminiKey } from './lib/gemini.mjs';
@@ -34,7 +37,7 @@ const cast = JSON.parse(fs.readFileSync(path.join(process.cwd(), 'lib', 'voice-c
 const provider = voice => voice.provider ?? 'elevenlabs';
 
 const seen = new Set();
-const plan = allNarration().map(({ text, cast: role, turn }) => { const voice = voiceFor(cast, role, turn); return { text, role, voice, id: clipId(text, voice), words: captionWords(text), ...spokenPlan(text) }; })
+const plan = [...allNarration(), ...previewLines()].map(({ text, cast: role, turn }) => { const voice = voiceFor(cast, role, turn); return { text, role, voice, id: clipId(text, voice), words: captionWords(text), ...spokenPlan(text) }; })
   .filter(item => !seen.has(item.id) && seen.add(item.id));
 fs.mkdirSync(OUT, { recursive: true });
 

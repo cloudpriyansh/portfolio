@@ -11,12 +11,13 @@ import { usePausableTimers } from './clock';
 import { Badge, Card, CardHead, ProductThumb, Progress, Spinner, Tabs, btn, field, label } from './ui';
 import { CreativeView, RATIO, downloadCreative } from './creative';
 import { FORMAT_LABEL, IMG, PRODUCTS, QUALITY_PRICE, STORE, findProduct, productPath, productUrl, type Creative, type Format, type Job, type JobRequest, type Product, type Quality, type Usage } from './engine';
+import { fastForward } from '../../stage/autopilot';
 
 export type AdTab = 'generate' | 'all' | 'inspired' | 'deep';
 export const FORMAT_SHORT: Record<Format, string> = { '1:1': '1:1 · Square', '4:5': '4:5 · Feed post', '3:4': '3:4 · Vertical', '9:16': '9:16 · Reels' };
 const FORMATS: Format[] = ['1:1', '4:5', '3:4', '9:16'];
 const SHIMMER = 'animate-shimmer bg-[linear-gradient(100deg,#f3f3f3_30%,#e8e8e8_50%,#f3f3f3_70%)] bg-[length:200%_100%]';
-const reduced = () => typeof window !== 'undefined' && (matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.dataset.motion === 'paused');
+const reduced = () => typeof window !== 'undefined' && (fastForward.on || matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.dataset.motion === 'paused');
 
 type Props = {
   compact: boolean; tab: AdTab; setTab: (tab: AdTab) => void; jobs: Job[]; usage: Usage; expanded: Record<string, boolean>;

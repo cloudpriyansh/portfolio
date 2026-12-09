@@ -15,6 +15,7 @@ import {
   callMatches, callView, campaignName, chipKeys, clockFrom, daily, dateOf, fmtDate, fmtDay, fmtDayTime, fmtDayTimeShort, fmtDuration, fmtTime, fmtTimeShort, importLeft, importSample, initialRecords, metrics, periods, queueFor, recordCall, relDay, relShort, scriptFor, timeline,
   type Analysis, type CallRecord, type CallScript, type CallStatus, type ChipKey, type Clock, type DayStats, type Filter, type Period, type Prospect, type Records, type SeriesKey, type Status, type Timeline,
 } from './engine';
+import { fastForward } from '../../stage/autopilot';
 
 type View = 'home' | 'analysis' | 'users' | 'campaigns';
 type Live = { id: string; script: CallScript; plan: Timeline; elapsed: number; recorded: boolean; prev: Status; attempt: number; campaign: string };
@@ -29,7 +30,7 @@ const NAV: { key: View; label: string; icon: LucideIcon }[] = [
 ];
 const TITLE: Record<View, string> = { home: 'Dashboard', analysis: 'Analysis', users: 'Users', campaigns: 'Campaigns' };
 const PAGE = 25;
-const reducedMotion = () => typeof window !== 'undefined' && (matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.dataset.motion === 'paused');
+const reducedMotion = () => typeof window !== 'undefined' && (fastForward.on || matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.dataset.motion === 'paused');
 const initials = (name: string) => name.split(' ').map(word => word[0]).join('').slice(0, 2).toUpperCase();
 const firstName = (name: string) => name.split(' ')[0];
 
@@ -421,7 +422,8 @@ export default function VoiceAgentApp() {
     if (!busy) return;
     let last = performance.now();
     const tick = window.setInterval(() => {
-      const now = performance.now(), dt = Math.min(250, now - last);
+      // A chapter jump fast-forwards the calls it skips past.
+      const now = performance.now(), dt = Math.min(250, now - last) * (fastForward.on ? 12 : 1);
       last = now;
       if (hold.current.paused) return;
       const state = dial.current;

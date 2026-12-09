@@ -16,6 +16,7 @@ import {
   INDUSTRIES, STATE_LABEL, advance, agentDef, agentsOf, createJob, decide, fmtMs, initialJobs, keywordIn, nextId, settle, ticks, tree,
   type AgentDef, type Decision, type Ev, type Industry, type Job, type JobState, type Json, type Kind, type Span,
 } from './engine';
+import { fastForward } from '../../stage/autopilot';
 
 type Filter = 'all' | 'attention' | 'done' | 'failed';
 type Tab = 'trace' | 'output' | 'logs';
@@ -27,7 +28,7 @@ const B = 'border border-solid';
 const ROOT = '[:where(&)_:is(h1,h2,h3,h4)]:m-0 [:where(&)_:is(h1,h2,h3,h4)]:tracking-normal [:where(&)_:is(h1,h2,h3,h4)]:[font-family:inherit] [:where(&)_p]:m-0 [:where(&)_pre]:m-0 [:where(&)_dl]:m-0 [:where(&)_dd]:m-0';
 // A soft top edge for auto-scrolled panes, so a line scrolled half out of view fades instead of looking cut.
 const FADE_TOP = '[-webkit-mask-image:linear-gradient(to_bottom,transparent,#000_14px)] [mask-image:linear-gradient(to_bottom,transparent,#000_14px)]';
-const reducedMotion = () => typeof window !== 'undefined' && (matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.dataset.motion === 'paused');
+const reducedMotion = () => typeof window !== 'undefined' && (fastForward.on || matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.dataset.motion === 'paused');
 
 const KIND: Record<Kind, { icon: LucideIcon; tone: string; bar: string; label: string }> = {
   run: { icon: Workflow, tone: 'bg-slate-800 text-white', bar: 'bg-slate-300', label: 'run' },

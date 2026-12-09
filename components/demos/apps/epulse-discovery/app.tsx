@@ -16,9 +16,10 @@ import {
   SCORING_RULES, STATES, STATUSES, initialCategories, initialRuns, initialSheet, isUnknown, isoDay, planRun,
   type Category, type Confidence, type DiscoveryRun, type EventRow, type Outcome, type Run, type Status,
 } from './engine';
+import { fastForward } from '../../stage/autopilot';
 
 const FONT = "font-['Inter','Segoe_UI',system-ui,sans-serif]";
-const reducedMotion = () => typeof window !== 'undefined' && (matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.dataset.motion === 'paused');
+const reducedMotion = () => typeof window !== 'undefined' && (fastForward.on || matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.dataset.motion === 'paused');
 
 // Today's date, read on the client only so the server render never disagrees with it.
 const subscribe = () => () => {};

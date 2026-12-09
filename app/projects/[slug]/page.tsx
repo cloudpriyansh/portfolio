@@ -6,10 +6,8 @@ import { ProjectLink } from '@/components/project-link';
 import { SheetLink } from '@/components/sheet-link';
 import { Header } from '@/components/header';
 import { Effects } from '@/components/effects';
-import { ProjectVisual } from '@/components/project-visual';
 import { DemoLauncher } from '@/components/demos/demo-launcher';
-import { ProjectWalkthrough } from '@/components/architecture/project-walkthrough';
-import { architectures } from '@/lib/narration';
+import { previewNarration } from '@/lib/preview-narration';
 import { narrationMinutes } from '@/lib/narration-duration';
 import { profile, projects } from '@/lib/content';
 import { plateSrc, projectPlate } from '@/lib/project-art';
@@ -59,7 +57,8 @@ export default async function ProjectPage({ params }: Props) {
   if (index < 0) notFound();
   const project = projects[index];
   const next = projects[(index + 1) % projects.length];
-  const architecture = architectures[project.id];
+  // Each project explains itself in its narrated live preview.
+  const chapters = previewNarration[project.id];
   const url = `${siteUrl}/projects/${project.id}/`;
   const schema = { '@context': 'https://schema.org', '@graph': [
     { '@type': 'WebPage', '@id': `${url}#page`, url, name: project.name, description: project.description, inLanguage: 'en', isPartOf: { '@id': `${siteUrl}/#website` }, mainEntity: { '@id': `${url}#project` }, author: { '@type': 'Person', '@id': `${siteUrl}/#priyansh`, name: profile.name, sameAs: [profile.linkedin] } },
@@ -85,10 +84,8 @@ export default async function ProjectPage({ params }: Props) {
         <p className={styles.tagline}>{project.title}</p>
         <p className={styles.description}>{project.description}</p>
       </header>
-      <div className={styles.cover} data-cover-art><ProjectVisual id={project.id} priority motion="view" sizes="(max-width: 760px) calc(100vw - 40px), (max-width: 1100px) calc(100vw - 64px), (max-width: 1416px) calc(100vw - 112px), 1304px"/></div>
-      {architecture && <ProjectWalkthrough name={project.name} architecture={architecture} figure={String(index + 1).padStart(2, '0')}
-        minutes={narrationMinutes(architecture.steps, 'walkthrough')} next={{ id: next.id, name: next.name }}/>}
-      <DemoLauncher slug={project.id} name={project.id === 'urecruits' ? 'uR Agent' : project.name}/>
+      <DemoLauncher slug={project.id} name={project.id === 'urecruits' ? 'uR Agent' : project.name}
+        chapters={chapters} minutes={chapters && narrationMinutes(chapters, 'walkthrough')} next={{ id: next.id, name: next.name }}/>
       {project.id === 'zyberon' && <section className={styles.productContext} aria-labelledby="product-title">
         <div className="eyebrow">THE PRODUCT</div><h2 id="product-title">One workspace. A connected AI workforce.</h2>
         <p>Zyberon brings Shopify workflows together across marketing, customer service, and business operations.</p>

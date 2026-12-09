@@ -1,34 +1,36 @@
 'use client';
 
+import { previewNarration } from '@/lib/preview-narration';
 import { Stage } from '../../stage/stage';
-import { at, click, say, type, until, wait } from '../../stage/autopilot';
+import { at, click, narrate, type, until, wait } from '../../stage/autopilot';
 import SketchAPawApp from './app';
 
 // A pet owner's path through the build flow: a checked photo, a style and a premium
 // scene, a name, the preview, then format, size and frame on a sample wall, and the cart.
+const chapters = previewNarration['sketchapaw'];
 const script = [
-  say('Start with a pet photo. It is checked before any artwork job starts.'),
+  narrate(chapters[0]),
   click(at('sample-puppy')),
   until(at('photo-checked')), wait(1500),
   click(at('continue')),
-  say('Pick an art style. The preview swaps in that style’s pre-rendered sample.'),
+  narrate(chapters[1]),
   click(at('style-watercolor')),
   until(at('style-ready')), wait(700),
-  say('Premium scenes add $15 to the order.'),
+  narrate(chapters[2]),
   click(at('bg-holiday-seasonal')),
   until(at('premium-note')), wait(1000),
   click(at('continue')),
-  say('Add a name, then approve the preview.'),
+  narrate(chapters[3]),
   type(at('pet-name'), 'Biscuit'),
   click(at('font-script')), wait(300),
   click(at('continue')),
   until(at('preview-ready'), 9000), wait(400),
   click(at('approve')),
-  say('Choose a format, size and frame, then see it on a sample wall.'),
+  narrate(chapters[4]),
   click(at('format-framed-canvas')),
   click(at('frame-natural')),
   click(at('view-room')), wait(1600),
-  say('Add to cart: the summary lists every line. Checkout is off in this preview.'),
+  narrate(chapters[5]),
   click(at('add-to-cart')),
   until(at('order-summary')), wait(3000),
 ];

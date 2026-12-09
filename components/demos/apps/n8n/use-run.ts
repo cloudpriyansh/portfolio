@@ -6,6 +6,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { buildPlan } from './plan';
 import type { LogEntry, Scenario, Status, Step, Workflow } from './types';
+import { fastForward } from '../../stage/autopilot';
 
 export type ExecState = 'running' | 'success' | 'error' | 'canceled';
 export type Exec = {
@@ -20,7 +21,7 @@ export type Exec = {
   state: ExecState;
 };
 
-export const reducedMotion = () => typeof window !== 'undefined' && (matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.dataset.motion === 'paused');
+export const reducedMotion = () => typeof window !== 'undefined' && (fastForward.on || matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.dataset.motion === 'paused');
 const clock = () => new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
 export const totalMs = (exec: Exec) => exec.steps.slice(0, Math.max(exec.progress, 0)).reduce((sum, step) => sum + step.ms, 0);
 

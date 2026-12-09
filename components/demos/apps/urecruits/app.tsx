@@ -9,11 +9,12 @@ import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNod
 import { Bell, Bot, Briefcase, CalendarDays, Check, ClipboardCheck, GitBranch, LayoutGrid, MapPin, Settings, Users } from 'lucide-react';
 import { useStageLayout, useStagePaused } from '../../stage/stage';
 import { GREETING, PLACEHOLDERS, ROUTE_LABEL, STARTERS, TABS, initialRecords, respond, type Chip, type Pending, type Records, type Specialist, type Tab } from './engine';
+import { fastForward } from '../../stage/autopilot';
 
 type Message = { id: number; role: 'sent' | 'received'; text: string; shown: number; loading?: boolean; route?: Specialist; chips?: Chip[]; sources?: string[] };
 
 const FONT = "font-['Inter','Segoe_UI',system-ui,sans-serif]";
-const reducedMotion = () => typeof window !== 'undefined' && (matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.dataset.motion === 'paused');
+const reducedMotion = () => typeof window !== 'undefined' && (fastForward.on || matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.dataset.motion === 'paused');
 
 /** The source renders markdown; the demo needs bold, lines and bullets only. */
 function Rich({ text }: { text: string }) {

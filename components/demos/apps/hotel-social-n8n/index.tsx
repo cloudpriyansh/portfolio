@@ -1,27 +1,29 @@
 'use client';
 
+import { previewNarration } from '@/lib/preview-narration';
 import { Stage } from '../../stage/stage';
-import { at, click, say, type, until, wait } from '../../stage/autopilot';
+import { at, click, narrate, type, until, wait } from '../../stage/autopilot';
 import HotelSocialApp from './app';
 
 // A guest's question runs the rules, then the model, and lands in Slack as
 // three drafts. A reviewer's click is a second webhook and a second execution
 // that delivers the reply. Spam is then caught by the rules with no model call.
+const chapters = previewNarration['hotel-social-n8n'];
 const script = [
-  say('A guest DMs the hotel on Instagram. The CRM webhook starts the workflow.'),
+  narrate(chapters[0]),
   click(at('show-chat')),
   type(at('composer'), 'Hi! Do you have a sea-view room for two nights from Friday?'),
   click(at('send')),
-  say('Rules run first; no rule decides this one, so the model drafts replies.'),
+  narrate(chapters[1]),
   until(at('runs-1'), 20000), wait(800),
-  say('Nothing is sent yet: three drafts wait for a person in Slack.'),
+  narrate(chapters[2]),
   click(at('show-chat')),
   click(at('tab-slack')), wait(1600),
   click(at('send-2')),
-  say('The approval click calls a second webhook, which starts its own execution.'),
+  narrate(chapters[3]),
   until(at('runs-2'), 15000), wait(500),
   click(at('show-chat')), wait(1800),
-  say('Spam is decided by the rules alone, without a model call.'),
+  narrate(chapters[4]),
   type(at('composer'), 'Earn $500 a day from home, DM me now!!'),
   click(at('send')),
   until(at('runs-3'), 20000),

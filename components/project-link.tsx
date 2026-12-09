@@ -12,11 +12,12 @@ type Props = Omit<ComponentProps<typeof Link>, 'href' | 'onNavigate'> & {
 function markProject(container: Element | null) {
   const art = container?.querySelector<HTMLElement>('[data-cover-art]');
   const title = container?.querySelector<HTMLElement>('h1, h3');
-  if (!art || !title) return;
-  art.style.viewTransitionName = 'project-art';
+  // Project pages have no cover art, so only the name is shared between the two views.
+  if (!title) return;
+  if (art) art.style.viewTransitionName = 'project-art';
   title.style.viewTransitionName = 'project-name';
   return () => {
-    art.style.removeProperty('view-transition-name');
+    art?.style.removeProperty('view-transition-name');
     title.style.removeProperty('view-transition-name');
   };
 }

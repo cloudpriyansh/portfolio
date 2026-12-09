@@ -95,19 +95,20 @@ With `prefers-reduced-motion: reduce`, none of this is downloaded. The header's 
 ## Narrated tour and walkthroughs
 
 - **Play my portfolio** (hero button, `components/tour/`): a 9-step guided tour. The page scrolls section by section and the voice explains. Captions light up word by word, and the narrated section gets a dashed drafting frame. Project steps drive the sticky project stack through the `portfolio:show-project` event. The tour code loads only when the button is pressed; hovering or focusing the button prefetches it.
-- **Narrated walkthrough** on every project page (`components/architecture/`): an animated architecture diagram, "Fig. NN", drawn from that project's evidence. A walkthrough highlights each node and edge as it is explained. "Play from here" starts at any step. The end card links to the next project with `?play=1`, which starts its walkthrough automatically.
+- **Narrated live preview** on every project page: the live product preview is the walkthrough. Project pages show no cover art and no architecture diagram. The voice reads each chapter while the autopilot does that part in the real interface. A spotlight rings what the line is about, an "Under the hood" tag names what runs underneath, and the caption lights up word by word. The preview autoplays with the voice off (captions at reading pace). "Turn on voice", the section's "Watch with voice" button or `?play=1` turns it on. The chapter list under the preview is server-rendered text; clicking a chapter fast-forwards the earlier ones and plays from there. Chapters live in `lib/preview-narration.ts`; scripts mark them with `narrate`, `spot` and `tap` (`components/demos/stage/autopilot.ts`).
+- Each preview's end card links to the next project with `?play=1`, which starts its narrated preview with the voice on.
 - Keyboard: Space plays or pauses, the arrow keys move between steps, and Esc closes and returns focus. The bar offers speed and mute. Its controls are at least 44 px, and it sits full width at the bottom on phones.
-- Reduced motion keeps the tour and walkthroughs. They jump between sections instead of smooth-scrolling, and the diagram's flow animation is off.
+- Reduced motion keeps the tour and the previews. They jump between sections instead of smooth-scrolling, and the previews skip their typing and fade animations.
 
-**Narration text** lives in `lib/narration.ts` (`homeTour` and `architectures`). Every line is taken from `docs/project-evidence/` and the existing case-study copy. Each step is 20–55 words. Do not add claims there that the evidence files do not support.
+**Narration text** lives in `lib/narration.ts` (`homeTour`) and `lib/preview-narration.ts` (narrated previews). `architectures` in `lib/narration.ts` now only feeds the cover plates and share cards. Every line is taken from `docs/project-evidence/` and the existing case-study copy. Each step is 20–55 words. Do not add claims there that the evidence files do not support.
 
 **Voice** (fallback order: pre-generated clip → captions only). The site never uses the browser's own speech voice, and the player does not name the voice or the service behind it.
 
-- Cast in `lib/voice-config.json`: three male Gemini TTS (`gemini-3.8-flash-tts`) voices take turns, one per step: **Charon**, then **Puck**, then **Fenrir**, in the home tour and in every walkthrough. Each role lists its voices, and step N uses voice N mod 3 (`voiceFor` in `lib/voice.ts`). To audition and change voices, run `npm run voice:samples`, then open `/voice-samples` in `npm run dev` (dev-only route); each button adds a voice to that role or removes it.
+- Cast in `lib/voice-config.json`: three male Gemini TTS (`gemini-3.8-flash-tts`) voices take turns, one per step: **Charon**, then **Puck**, then **Fenrir**, in the home tour and in every narrated preview. Each role lists its voices, and step N uses voice N mod 3 (`voiceFor` in `lib/voice.ts`). To audition and change voices, run `npm run voice:samples`, then open `/voice-samples` in `npm run dev` (dev-only route); each button adds a voice to that role or removes it.
 - `npm run voice` pre-generates MP3s and word timings into `public/narration/`. Only the narration text and the voice name are sent, with no style instructions. Gemini returns audio without timestamps, so the script trims and levels each take, finds its pauses and places every caption word between them, preferring sentence and comma breaks. A take that is implausibly fast or slow for its text is requested again. Encoding needs ffmpeg (on PATH, or set `FFMPEG` to its full path). A voice with `"provider": "elevenlabs"` uses ElevenLabs `with-timestamps` instead.
 - Clips are content-addressed: the file name is a hash of voice, model, format and spoken text. Editing a line regenerates only that clip, and `npm run voice -- --prune` removes clips no longer used. `lib/narration-manifest.json` lists the existing clips and their durations, which also drive the "N min" labels.
 - Keys: `GEMINI_API_KEY` (and `ELEVENLABS_API_KEY`, optional `_2` and `_3`, only for ElevenLabs voices) in the git-ignored `.env.local`. Only these scripts read them, on your machine. The browser, the contact endpoint and the build never call a voice service, and keys are never bundled.
-- All 61 narrated lines currently have clips (about 12 minutes, 5.7 MB). A line without a clip plays as captions only, so run `npm run voice` after editing narration.
+- Every tour and preview line has a clip. The architecture lines in `lib/narration.ts` keep their older clips for the plates and share cards; `npm run voice -- --prune` would remove them. A line without a clip plays as captions only, so run `npm run voice` after editing narration.
 
 ## Tailwind setup
 
@@ -122,10 +123,10 @@ Architecture share cards for projects without artwork are rendered from the same
 
 ## Live product previews
 
-Each project page ends with a **live product preview**: the project's real interface (or an honest one designed for it where the project has no UI) rebuilt on invented sample data. A scripted cursor walks through the core journey with chapter captions; any click inside hands control to the visitor, and every control works. Nothing leaves the browser.
+Each project page has a **live product preview**: the project's real interface (or an honest one designed for it where the project has no UI) rebuilt on invented sample data. A scripted cursor walks through the core journey with chapter captions; any click inside hands control to the visitor, and every control works. Nothing leaves the browser.
 
 - `components/demos/stage/`: the shared Stage (scaled desktop app, phone layout below 640 px, full screen, captions) and the autopilot.
-- `components/demos/apps/<slug>/`: one preview per project, lazy-loaded on its own page. The four n8n projects share an n8n-style canvas in `components/demos/apps/n8n/` (React Flow); its workflow data is built by `scripts/build-n8n-demos.mjs` with an allowlist, never from raw exports.
+- `components/demos/apps/<slug>/`: one preview per project, lazy-loaded on its own page once the page has loaded and the reader interacts (or a few idle seconds pass) and the preview is about a screen away. The four n8n projects share an n8n-style canvas in `components/demos/apps/n8n/` (React Flow); its workflow data is built by `scripts/build-n8n-demos.mjs` with an allowlist, never from raw exports.
 - Details, sources and rules: `docs/demo-implementation-notes.md`.
 
 ## Validation
@@ -155,7 +156,7 @@ Each project page ends with a **live product preview**: the project's real inter
 
 ## Project covers: system plates
 
-Every project cover is a **system plate**: a 3D blueprint close-up of that project's architecture, rendered with [Remotion](https://www.remotion.dev/) (`remotion/`). The focal node sits on a perspective drafting floor with up to four satellite stages; packets travel the real edges between them. Labels come only from the walkthrough architecture in `lib/narration.ts`, which is drawn from the project evidence, so a plate never shows a screen, metric or claim the evidence does not support. Each plate is captioned "Illustration · from the project architecture". The two real assets used are Zyberon's official logo and SketchAPaw's own style samples.
+Every project cover on the home page (and each project's share image) is a **system plate**: a 3D blueprint close-up of that project's architecture, rendered with [Remotion](https://www.remotion.dev/) (`remotion/`). The focal node sits on a perspective drafting floor with up to four satellite stages; packets travel the real edges between them. Labels come only from the walkthrough architecture in `lib/narration.ts`, which is drawn from the project evidence, so a plate never shows a screen, metric or claim the evidence does not support. Each plate is captioned "Illustration · from the project architecture". The two real assets used are Zyberon's official logo and SketchAPaw's own style samples.
 
 - `remotion/stories.ts`: per-project layout (focal node, glyph, satellites, edges). `remotion/SystemPlate.tsx` draws every plate.
 - `npm run plates` renders stills (AVIF/WebP at 480–1920 px) and an 8-second seamless muted loop (H.264, 1280×800) per project into `public/projects/plates/`. `lib/plates.json` stores a content hash, so only changed plates re-render. `npm run plates -- <slug>` forces one.

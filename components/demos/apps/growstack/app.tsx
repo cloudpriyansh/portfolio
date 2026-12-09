@@ -15,6 +15,7 @@ import {
   House, Info, ListFilter, Loader2, MessageSquareText, Minus, Phone, Plus, Search, Send, SlidersHorizontal, Sparkles, Users, Workflow, X,
 } from 'lucide-react';
 import { useStageLayout, useStagePaused } from '../../stage/stage';
+import { fastForward } from '../../stage/autopilot';
 import { COUNTRIES, INITIAL_SAVED, initials, logoTone, type Company } from './data';
 import {
   FILTER_KEYS, FILTER_META, PANEL_KEYS, STARTERS, activeKeys, extract, extractedToast, filterObject, prettyJson, preview, relaxations, resolveType, shown, sqlPreview, toCsv,
@@ -24,7 +25,8 @@ import {
 const FONT = '[font-family:Poppins,var(--sans),system-ui,sans-serif]';
 // Zero-specificity margin reset, so mt-*/mb-* on p/h3/h4 still win.
 const RESET = '[:where(&)_p]:m-0 [:where(&)_h3]:m-0 [:where(&)_h4]:m-0';
-const reducedMotion = () => typeof window !== 'undefined' && (matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.dataset.motion === 'paused');
+// Fast-forwarding to a chapter counts as reduced motion, so the app's own timers finish at once.
+const reducedMotion = () => typeof window !== 'undefined' && (fastForward.on || matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.dataset.motion === 'paused');
 
 type Phase = 'idle' | 'extracting' | 'extracted' | 'rejected' | 'nofilters' | 'loading' | 'results';
 type Step = { id: string; node: string; title: string; detail?: string; code?: string; tone?: 'ok' | 'warn' | 'reject' };
@@ -93,7 +95,7 @@ type Preset = { text: string; n: number };
 const SearchBar = memo(function SearchBar({ compact, busy, extracting, preset, onSend }: { compact: boolean; busy: boolean; extracting: boolean; preset: Preset; onSend: (text: string) => void }) {
   const [value, setValue] = useState('');
   useEffect(() => { if (preset.n) setValue(preset.text); }, [preset]);
-  return <form onSubmit={event => { event.preventDefault(); onSend(value); }} className={`flex items-center rounded-[10px] border border-[#E8E8E8] bg-white py-1.5 pr-1.5 shadow-[0_2.8px_2.2px_rgba(0,0,0,.02),0_6.7px_5.3px_rgba(0,0,0,.028),0_12.5px_10px_rgba(0,0,0,.035),0_22.3px_17.9px_rgba(0,0,0,.042),0_41.8px_33.4px_rgba(0,0,0,.05),0_100px_80px_rgba(0,0,0,.07)] ${compact ? 'h-[50px] pl-3.5' : 'h-[58px] pl-5'}`}>
+  return <form data-spot="search" onSubmit={event => { event.preventDefault(); onSend(value); }} className={`flex items-center rounded-[10px] border border-[#E8E8E8] bg-white py-1.5 pr-1.5 shadow-[0_2.8px_2.2px_rgba(0,0,0,.02),0_6.7px_5.3px_rgba(0,0,0,.028),0_12.5px_10px_rgba(0,0,0,.035),0_22.3px_17.9px_rgba(0,0,0,.042),0_41.8px_33.4px_rgba(0,0,0,.05),0_100px_80px_rgba(0,0,0,.07)] ${compact ? 'h-[50px] pl-3.5' : 'h-[58px] pl-5'}`}>
     <Sparkles size={compact ? 20 : 24} className="shrink-0 text-[#2DA771]" fill="#2DA77133" aria-hidden="true"/>
     <label htmlFor="gs-search" className="sr-only">Ask Growstack a question</label>
     <input id="gs-search" data-demo="search" value={value} onChange={event => setValue(event.target.value.slice(0, 200))} disabled={busy} autoComplete="off"
@@ -400,7 +402,7 @@ export default function GrowstackApp() {
     </button>; })}
   </div>;
 
-  const pills = <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2" data-demo={pillsReady ? 'filters-ready' : undefined}>
+  const pills = <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2" data-demo={pillsReady ? 'filters-ready' : undefined} data-spot={filterCount ? 'pills' : undefined}>
     {activeKeys(filters).map(key => <div key={key} className={`flex animate-demo-in flex-wrap items-center gap-1.5 rounded-full border border-[#E2E5E9] bg-white py-1 pl-3 pr-1.5 ${compact ? 'text-[12px]' : 'text-[12.5px]'}`}>
       <span className="font-medium text-[#5B5D60]">{FILTER_META[key].label}:</span>
       {filters[key]!.map(value => <span key={value} className="inline-flex items-center gap-1 rounded-md bg-[#F2F4F5] py-0.5 pl-2 pr-1 text-[#14171B]">{shown(key, value)}
@@ -432,7 +434,7 @@ export default function GrowstackApp() {
     <div className="mt-4 flex justify-end"><button type="button" onClick={() => setPanel(null)} className="cursor-pointer rounded-lg border-0 bg-[#2DA771] px-4 py-2 text-[12.5px] font-medium text-white hover:bg-[#259660]">Done</button></div>
   </div>;
 
-  const counts = <div className="flex">
+  const counts = <div className="flex" data-spot="counts">
     {([['total', 'Total', result?.total], ['new', 'Net New', result?.netNew], ['saved', 'Saved', result?.saved]] as const).map(([key, label, value], index) =>
       <button key={key} type="button" data-demo={`count-${key}`} disabled={!result} onClick={() => { setView(key); setPage(0); }}
         className={`cursor-pointer text-left font-medium leading-[16px] transition-colors disabled:cursor-default ${compact ? 'flex-1 px-3 py-1.5 text-[12px]' : 'min-w-[92px] px-4 py-1 text-[12.5px]'} ${index === 0 ? 'rounded-l-lg' : index === 2 ? 'rounded-r-lg' : ''} ${index ? '-ml-px' : ''} ${view === key && result ? 'relative border border-[#2DA771]/25 bg-[#2da7710d] text-[#2DA771]' : 'border border-[#E2E5E9] bg-white text-gray-700 hover:text-[#2DA771]'}`}>
@@ -513,11 +515,11 @@ export default function GrowstackApp() {
     {/* Filters picked by hand have no output step to swap, so the query gets its own card. */}
     {sqlOn && !hasCode && <div className="mt-3 animate-demo-in">{codeCard(prettyJson(filterObject(sqlFilters, sqlType), CODE_WIDTH))}</div>}
   </>;
-  const sqlToggle = <button type="button" onClick={() => setShowSql(open => !open)} disabled={!sqlReady} aria-pressed={sqlOn}
+  const sqlToggle = <button type="button" data-demo="show-query" onClick={() => setShowSql(open => !open)} disabled={!sqlReady} aria-pressed={sqlOn}
     className="inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-md border border-[#E2E5E9] bg-white px-2.5 text-[12px] font-medium text-[#14171B] transition hover:border-[#2DA771] disabled:cursor-not-allowed disabled:opacity-45"><Database size={13} className="text-[#2DA771]" aria-hidden="true"/>{sqlOn ? 'Hide query' : 'Show query'}</button>;
 
   // ------- table (desktop) and cards (phone) -------
-  const table = <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg border border-[#E2E5E9] bg-white">
+  const table = <div data-spot="results" className="relative flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg border border-[#E2E5E9] bg-white">
     <div ref={scroller} className="min-h-0 flex-1 overflow-auto [scrollbar-width:thin]" data-demo={phase === 'results' ? 'results-ready' : undefined}>
       <table className="w-full table-fixed border-separate border-spacing-0 text-[13px]">
         <thead><tr className="[&>th]:sticky [&>th]:top-0 [&>th]:z-[5] [&>th]:border-b [&>th]:border-[#DDEFE4] [&>th]:bg-[#f0fdf4] [&>th]:px-3 [&>th]:py-2 [&>th]:text-left [&>th]:text-[12.5px] [&>th]:font-bold [&>th]:uppercase [&>th]:leading-[18px] [&>th]:tracking-[.06em] [&>th]:text-black">
@@ -552,7 +554,7 @@ export default function GrowstackApp() {
     </div>}
   </div>;
 
-  const cards = <div className="relative min-h-[200px]" data-demo={phase === 'results' ? 'results-ready' : undefined}>
+  const cards = <div className="relative min-h-[200px]" data-demo={phase === 'results' ? 'results-ready' : undefined} data-spot="results">
     {pageRows.length > 0 && <ul className="m-0 flex list-none flex-col gap-2 p-0">
       {pageRows.map((row, index) => <li key={row.id} className={`flex items-center gap-3 rounded-[12px] border px-3 py-2.5 transition-colors ${selected.has(row.id) ? 'border-[#2DA771]/50 bg-[#2DA771]/10' : 'border-[#E2E5E9] bg-white'}`}>
         <input type="checkbox" data-demo={`row-check-${index}`} checked={selected.has(row.id)} onChange={() => toggleRow(row.id)} aria-label={`Select ${row.kind === 'contact' ? row.contact.name : row.company.name}`} className="m-0 size-4 shrink-0 cursor-pointer accent-[#2DA771]"/>
@@ -583,7 +585,7 @@ export default function GrowstackApp() {
       </form>
     </div>}
     {exporting && <div className={overlay} onClick={() => exporting.stage !== 'working' && setExporting(null)}>
-      <div onClick={event => event.stopPropagation()} className="w-full max-w-[420px] animate-demo-pop rounded-xl border border-[#E2E5E9] bg-white shadow-2xl" role="dialog" aria-modal="true" aria-label="Export data">
+      <div data-spot="export" onClick={event => event.stopPropagation()} className="w-full max-w-[420px] animate-demo-pop rounded-xl border border-[#E2E5E9] bg-white shadow-2xl" role="dialog" aria-modal="true" aria-label="Export data">
         <div className="flex items-center justify-between border-b border-[#E2E5E9] px-4 py-3.5"><h4 className="text-[14px] font-semibold text-gray-900">Export {exporting.type}</h4><button type="button" onClick={() => setExporting(null)} disabled={exporting.stage === 'working'} aria-label="Close" className="grid size-7 cursor-pointer place-items-center rounded-md border-0 bg-transparent text-gray-500 hover:bg-gray-100"><X size={16} aria-hidden="true"/></button></div>
         {exporting.stage === 'done' ? <div className="p-5 text-center" data-demo="export-done">
           <CircleCheck size={40} className="mx-auto text-[#2DA771]" aria-hidden="true"/>
@@ -631,7 +633,7 @@ export default function GrowstackApp() {
       <div className="relative z-10 mx-3 mt-2.5 flex shrink-0 gap-1 rounded-[10px] bg-[#F1F3F5] p-1" role="tablist" aria-label="Growstack view">
         {segment('results', `Results${result ? ` · ${result.total}` : ''}`)}{segment('filters', `Filters${filterCount ? ` · ${filterCount}` : ''}`)}{segment('backend', 'Backend')}
       </div>
-      <main ref={phoneMain} className={`relative z-10 min-h-0 flex-1 overflow-y-auto px-3 pb-3 pt-3 [scrollbar-width:thin] ${mview === 'backend' ? '[mask-image:linear-gradient(to_bottom,transparent,#000_12px)]' : ''}`}>
+      <main ref={phoneMain} data-spot={mview === 'backend' ? 'backend' : undefined} className={`relative z-10 min-h-0 flex-1 overflow-y-auto px-3 pb-3 pt-3 [scrollbar-width:thin] ${mview === 'backend' ? '[mask-image:linear-gradient(to_bottom,transparent,#000_12px)]' : ''}`}>
         {mview === 'results' && <>
           {counts}
           <div className="mt-2.5 flex items-center gap-1.5"><span data-demo="rest" className="h-[34px] flex-1" aria-hidden="true"/>{actions}</div>
@@ -747,7 +749,7 @@ export default function GrowstackApp() {
         {table}
       </main>
 
-      <aside className="flex min-h-0 flex-col overflow-hidden rounded-[16px] border border-[#E2E5E9] bg-white shadow-[0_12px_32px_rgba(20,23,27,.07)]" aria-label="What the backend understood (demo annotation)">
+      <aside data-spot="backend" className="flex min-h-0 flex-col overflow-hidden rounded-[16px] border border-[#E2E5E9] bg-white shadow-[0_12px_32px_rgba(20,23,27,.07)]" aria-label="What the backend understood (demo annotation)">
         <header className="border-b border-[#EAEAEA] px-4 py-3">
           <h3 className="flex items-center gap-2 text-[14px] font-semibold"><span className="size-2 rounded-full bg-[#2DA771] shadow-[0_0_0_3px_rgba(45,167,113,.15)]"/>What the backend understood</h3>
           <p className="mt-0.5 text-[12px] text-[#918EA4]">Python · FastAPI · LangGraph · ClickHouse</p>

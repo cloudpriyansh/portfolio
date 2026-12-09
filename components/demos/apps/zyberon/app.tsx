@@ -17,6 +17,7 @@ import { CreativeView, RATIO, downloadCreative } from './creative';
 import { usePausableTimers } from './clock';
 import { Badge, Card, CardHead, ProductThumb, Progress, btn } from './ui';
 import { COUNTRIES, FORMAT_LABEL, IMG, MODULES, PRODUCTS, STORE, TARGETING, campaignCreatives, checkLimit, initialCampaigns, initialIntegrations, initialJobs, initialUsage, newCampaign, planJob, productPath, totalBudget, type Campaign, type Creative, type Format, type Integration, type Job, type JobRequest, type ModuleId, type Product } from './engine';
+import { fastForward } from '../../stage/autopilot';
 
 type View = { page: 'dashboard' } | { page: 'admaker'; tab: AdTab } | { page: 'meta'; tab: MetaTab } | { page: 'module'; id: ModuleId } | { page: 'settings' };
 type Toast = { id: number; title: string; text: string; tone?: 'error'; action?: { label: string; run: () => void } };
@@ -34,7 +35,7 @@ const SUB: Partial<Record<ModuleId, { label: string; view: View }[]>> = {
   'meta-ads': [{ label: 'Generate Campaign', view: { page: 'meta', tab: 'new' } }, { label: 'Campaigns', view: { page: 'meta', tab: 'campaigns' } }],
 };
 const PREVIEW_ONLY = MODULES.filter(m => m.id !== 'ad-maker' && m.id !== 'meta-ads');
-const reduced = () => typeof window !== 'undefined' && (matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.dataset.motion === 'paused');
+const reduced = () => typeof window !== 'undefined' && (fastForward.on || matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.dataset.motion === 'paused');
 const moduleOf = (view: View): ModuleId | null => view.page === 'admaker' ? 'ad-maker' : view.page === 'meta' ? 'meta-ads' : view.page === 'module' ? view.id : null;
 const sameView = (a: View, b: View) => JSON.stringify(a) === JSON.stringify(b);
 const crumbOf = (view: View): [string | null, string] => {

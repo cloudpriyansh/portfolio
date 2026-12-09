@@ -19,6 +19,7 @@ import {
   priceNow, signedInr, summary, unrealized, visibleCandles,
   type Ctx, type FeedKind, type GateKey, type GateStatus, type Replay, type ScenarioId, type Signal, type Status, type StrategyType,
 } from './engine';
+import { fastForward } from '../../stage/autopilot';
 
 type View = 'live' | 'positions' | 'accounts' | 'strategies';
 type BadgeVariant = 'buy' | 'sell' | 'tp' | 'sl' | 'time' | 'manual' | 'open' | 'neutral';
@@ -45,7 +46,7 @@ const STRATEGY_META: Record<StrategyType, { short: string; accent: string; tint:
     behavior: 'Enters after three bars at three times the 20-day average volume. Sample parameters: +1.2% target, −0.6% stop, 09:59 time exit.' },
 };
 const STRATEGY_TYPES = Object.keys(STRATEGY_META) as StrategyType[];
-const reducedMotion = () => typeof window !== 'undefined' && (matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.dataset.motion === 'paused');
+const reducedMotion = () => typeof window !== 'undefined' && (fastForward.on || matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.dataset.motion === 'paused');
 
 const BADGE: Record<BadgeVariant, string> = {
   buy: 'bg-[#00E676]/10 text-[#00E676] border-[#00E676]/25', sell: 'bg-[#FF5252]/10 text-[#FF5252] border-[#FF5252]/25',

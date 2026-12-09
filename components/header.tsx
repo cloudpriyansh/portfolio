@@ -2,30 +2,58 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { BrandMark } from './brand-mark';
 import { usePathname } from 'next/navigation';
-import { ArrowUpRight, Moon, Sun, Menu, X, Pause, Play } from 'lucide-react';
-import { DUR, EASE } from './motion-tokens';
+import { ArrowUpRight, Moon, Sun, Pause, Play } from 'lucide-react';
+import { DUR, EASE, springEase } from './motion-tokens';
 
-// The header is the drawing's title block: on the home page the brand line rolls
-// over to the current section ("02 / 05 · About", the page's one section counter)
-// and one pill slides between the nav links. A project page shows the project's
-// place in the set instead ("No. 07 / 12 · Hotel Social Media Agent", read from
-// <main data-sheet-no data-sheet-of data-sheet-name>; the plain subtitle without
-// them) and no pill. Its bottom edge is a ruler that fills as you read. The ruler fill
-// and the header tightening on scroll are CSS scroll timelines.
+// The header is the drawing's title block. On the home page the brand line rolls over to the current section
+// ("02 / 05 · About": the number turns like a counter and the name is plotted in by a pen sweep). A project page
+// shows the project's place in the set instead ("No. 07 / 12 · Hotel Social Media Agent", read from
+// <main data-sheet-no data-sheet-of data-sheet-name>; the plain subtitle without them).
+// The links work like pencil and ink: hovering draws a dashed construction outline that springs from link to link,
+// and the solid "inked" pill springs to the current section (FLIP on transform, from geometry measured once per resize).
+// The bottom edge is a ruler: graduations and one station per section resolve as the header tightens on scroll,
+// the fill runs as you read and inks each station it passes. Ruler fill and tightening are CSS scroll timelines.
+// On the first load of a document the parts settle in once, and a pen stroke registers the ruler.
 const links = [{ label: 'Work', id: 'work' }, { label: 'About', id: 'about' }, { label: 'Stack', id: 'toolkit' }, { label: 'Experience', id: 'experience' }];
 const sheets = [...links, { label: 'Contact', id: 'contact' }];
 const pad = (n: number) => String(n).padStart(2, '0');
-type Roll = CSSProperties & { '--n': number };
+type Vars = CSSProperties & Record<`--${string}`, number>;
+type Box = { left: number; width: number };
+const v = (vars: Record<`--${string}`, number>) => vars as Vars;
+// The section band (components/header.tsx IntersectionObserver): a section becomes current when its top passes 35% of the viewport.
+const BAND = .35;
+// The entrance plays once per document, not again when a client-side navigation mounts a new header.
+let entered = false;
+
+const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.dataset.motion === 'paused';
+/** Moves a pill-shaped marker onto `next`; FLIPs from `from` with a spring when given. */
+function glide(element: HTMLElement, from: Box | null, next: Box) {
+  element.style.width = `${next.width}px`;
+  element.style.transform = `translateX(${next.left}px)`;
+  if (from && (from.left !== next.left || from.width !== next.width) && !still()) {
+    element.animate([{ transform: `translateX(${from.left}px) scaleX(${from.width / next.width})` }, { transform: `translateX(${next.left}px)` }], { duration: DUR.enter, easing: springEase() });
+  }
+}
+const Arrow = ({ size }: { size: number }) => <span className="cta-arrow" aria-hidden="true"><ArrowUpRight size={size}/><ArrowUpRight size={size}/></span>;
 
 export function Header() {
   const pathname = usePathname();
   const home = pathname === '/' ? '' : '/';
   const [active, setActive] = useState('');
   const [project, setProject] = useState<{ no: string; of: string; name: string } | null>(null);
+  const [stops, setStops] = useState<number[]>([]);
+  const [entering, setEntering] = useState(!entered);
   const header = useRef<HTMLElement>(null);
   const nav = useRef<HTMLElement>(null);
   const pill = useRef<HTMLSpanElement>(null);
-  const pillAt = useRef<{ left: number; width: number } | null>(null);
+  const ghost = useRef<HTMLSpanElement>(null);
+  const geometry = useRef<Record<string, Box>>({});
+  const pillAt = useRef<Box | null>(null);
+  const ghostAt = useRef<Box | null>(null);
+  // A clicked link holds the pill on its target while the page scrolls there, so it glides once instead of visiting every section.
+  const lock = useRef<string | null>(null);
+  const unhold = useRef<(() => void) | null>(null);
+  const seen = useRef('');
   const [theme, setTheme] = useState('light');
   const [menu, setMenu] = useState(false);
   const [paused, setPaused] = useState(false);
@@ -34,11 +62,13 @@ export function Header() {
   const sheet = sheets.findIndex(item => item.id === active);
 
   useEffect(() => {
+    entered = true;
+    const done = setTimeout(() => setEntering(false), DUR.hero + DUR.base);
     const root = document.documentElement; setTheme(root.dataset.theme || 'light');
     const mq = matchMedia('(prefers-color-scheme: dark)');
     const onSystem = () => { try { if (localStorage.getItem('portfolio-theme')) return; } catch {} const next = mq.matches ? 'dark' : 'light'; root.dataset.theme = next; setTheme(next); };
     try { const saved = localStorage.getItem('portfolio-motion') === 'paused'; setPaused(saved); root.dataset.motion = saved ? 'paused' : 'running'; } catch {}
-    mq.addEventListener('change', onSystem); return () => mq.removeEventListener('change', onSystem);
+    mq.addEventListener('change', onSystem); return () => { clearTimeout(done); mq.removeEventListener('change', onSystem); };
   }, []);
   useEffect(() => { if (menu) document.querySelector<HTMLAnchorElement>('#main-navigation a')?.focus(); const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape' && menu) { setMenu(false); menuButton.current?.focus(); } }; document.addEventListener('keydown', onKey); return () => document.removeEventListener('keydown', onKey); }, [menu]);
 
@@ -57,36 +87,73 @@ export function Header() {
     const observer = new IntersectionObserver(entries => {
       entries.forEach(entry => { if (entry.isIntersecting) inBand.add(entry.target); else inBand.delete(entry.target); });
       const current = sections.filter(section => inBand.has(section)).pop();
-      if (current) setActive(current.id);
-    }, { rootMargin: '-18% 0px -65% 0px', threshold: 0 });
+      if (current) seen.current = current.id;
+      if (current && !lock.current) setActive(current.id);
+    }, { rootMargin: `-18% 0px -${100 - BAND * 100}% 0px`, threshold: 0 });
     sections.forEach(section => observer.observe(section));
     return () => observer.disconnect();
   }, [pathname]);
 
-  // One pill slides between the links (FLIP on transform), so no link ever shifts.
+  // Ruler stations: where each section becomes current, as a fraction of the page's scroll range (the ruler fill's own scale).
+  // Measured on resize and when the page height changes (deferred sections render), never while scrolling.
+  useEffect(() => {
+    if (pathname !== '/') { setStops([]); return; }
+    let frame = 0;
+    const measure = () => {
+      frame = 0;
+      const range = document.documentElement.scrollHeight - innerHeight;
+      if (range <= 0) return;
+      const next = sheets.map(({ id }) => { const section = document.getElementById(id); return section ? Math.min(1, Math.max(0, Math.round((section.getBoundingClientRect().top + scrollY - innerHeight * BAND) / range * 1e4) / 1e4)) : 0; });
+      setStops(previous => previous.join() === next.join() ? previous : next);
+    };
+    const queue = () => { if (!frame) frame = requestAnimationFrame(measure); };
+    const resize = new ResizeObserver(queue);
+    resize.observe(document.body); addEventListener('resize', queue);
+    return () => { cancelAnimationFrame(frame); resize.disconnect(); removeEventListener('resize', queue); };
+  }, [pathname]);
+
+  // Link geometry, read once per layout change and cached for the pill and the hover outline.
+  const measure = useCallback(() => {
+    const list = nav.current; if (!list) return;
+    list.querySelectorAll<HTMLElement>('a[data-section]').forEach(link => { geometry.current[link.dataset.section!] = { left: link.offsetLeft, width: link.offsetWidth }; });
+  }, []);
   const placePill = useCallback((animate: boolean) => {
-    const element = pill.current, list = nav.current;
-    if (!element || !list) return;
-    const link = active ? list.querySelector<HTMLElement>(`a[data-section="${active}"]`) : null;
-    if (!link || innerWidth <= 900) { element.style.opacity = '0'; pillAt.current = null; return; }
-    const next = { left: link.offsetLeft, width: link.offsetWidth };
-    const previous = pillAt.current;
-    element.style.width = `${next.width}px`;
-    element.style.transform = `translateX(${next.left}px)`;
+    const element = pill.current; if (!element) return;
+    const next = active && innerWidth > 900 ? geometry.current[active] : undefined;
+    if (!next) { element.style.opacity = '0'; pillAt.current = null; return; }
+    glide(element, animate ? pillAt.current : null, next);
     element.style.opacity = '1';
     pillAt.current = next;
-    const still = matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.dataset.motion === 'paused';
-    if (animate && previous && !still && (previous.left !== next.left || previous.width !== next.width)) {
-      element.animate([{ transform: `translateX(${previous.left}px) scaleX(${previous.width / next.width})` }, { transform: `translateX(${next.left}px)` }], { duration: DUR.base, easing: EASE.inout });
-    }
   }, [active]);
-  useLayoutEffect(() => { placePill(true); }, [placePill]);
+  useLayoutEffect(() => { if (!Object.keys(geometry.current).length) measure(); placePill(true); }, [placePill, measure]);
   useEffect(() => {
-    const onResize = () => placePill(false);
+    const onResize = () => { measure(); placePill(false); };
     addEventListener('resize', onResize);
     void document.fonts?.ready.then(onResize);
     return () => removeEventListener('resize', onResize);
-  }, [placePill]);
+  }, [placePill, measure]);
+
+  // The construction outline follows a mouse between the links (touch and keyboard rely on the focus ring and the pill).
+  function trace(event: React.PointerEvent<HTMLAnchorElement>) {
+    const element = ghost.current, next = geometry.current[event.currentTarget.dataset.section!];
+    if (event.pointerType !== 'mouse' || !element || !next || innerWidth <= 900) return;
+    glide(element, ghostAt.current, next);
+    element.style.opacity = '1';
+    ghostAt.current = next;
+  }
+  function untrace() { if (ghost.current) ghost.current.style.opacity = '0'; ghostAt.current = null; }
+  function go(id: string) {
+    setMenu(false);
+    if (pathname !== '/') return;
+    unhold.current?.();
+    lock.current = id; setActive(id);
+    let arm = 0, timer = 0;
+    const release = () => { clearTimeout(arm); clearTimeout(timer); removeEventListener('scrollend', release); unhold.current = null; lock.current = null; if (seen.current) setActive(seen.current); };
+    unhold.current = release;
+    // scrollend ends the hold; the timer covers browsers without it and clicks that don't scroll.
+    arm = window.setTimeout(() => addEventListener('scrollend', release), DUR.instant);
+    timer = window.setTimeout(release, DUR.scene + DUR.base);
+  }
 
   useEffect(() => {
     if (!menu) return;
@@ -122,16 +189,21 @@ export function Header() {
   }
   function toggleMotion() { const next = !paused; setPaused(next); document.documentElement.dataset.motion = next ? 'paused' : 'running'; try { localStorage.setItem('portfolio-motion', next ? 'paused' : 'running'); } catch {} }
 
-  return <><div id="top" className="top-anchor" aria-hidden="true"/><header ref={header} className="site-header" onBlur={e => { if (menu && e.relatedTarget && !e.currentTarget.contains(e.relatedTarget as Node)) setMenu(false); }}>
+  const shown = sheets[Math.max(0, sheet)];
+  return <><div id="top" className="top-anchor" aria-hidden="true"/><header ref={header} className={`site-header${entering ? ' is-entering' : ''}`} onBlur={e => { if (menu && e.relatedTarget && !e.currentTarget.contains(e.relatedTarget as Node)) setMenu(false); }}>
     <a className="nav-brand" href={`${home}#top`} aria-label="Priyansh Full-stack &amp; AI, home"><BrandMark/><span className="nav-brand-copy">Priyansh
       <span className="brand-sub"><span className={`brand-roll${sheet >= 0 || project ? ' is-sheet' : ''}`}>
         <span>Full-stack &amp; AI</span>
-        {project ? <span className="sheet-line" aria-hidden="true">No. {project.no} / {project.of} · <span className="sheet-name sheet-project">{project.name}</span></span>
-        : <span className="sheet-line" aria-hidden="true">0<span className="sheet-roll"><span style={{ '--n': Math.max(0, sheet) } as Roll}>{sheets.map((item, i) => <span key={item.id}>{i + 1}</span>)}</span></span> / {pad(sheets.length)} · <span className="sheet-roll sheet-name"><span style={{ '--n': Math.max(0, sheet) } as Roll}>{sheets.map(item => <span key={item.id}>{item.label}</span>)}</span></span></span>}
+        {project ? <span className="sheet-line" aria-hidden="true">No. {project.no} / {project.of} · <span className="sheet-name sheet-project">{project.name}<i className="sheet-plot"/></span></span>
+        : <span className="sheet-line" aria-hidden="true">0<span className="sheet-roll"><span style={v({ '--n': Math.max(0, sheet) })}>{sheets.map((item, i) => <span key={item.id}>{i + 1}</span>)}</span></span> / {pad(sheets.length)} · <span key={shown.id + (sheet < 0 ? '-' : '')} className="sheet-name">{shown.label}<i className="sheet-plot"/></span></span>}
       </span></span>
     </span></a>
-    <nav ref={nav} id="main-navigation" className={menu ? 'is-open' : ''} aria-label="Main navigation"><span ref={pill} className="nav-pill" aria-hidden="true"/>{links.map(link => <a key={link.id} data-section={link.id} href={`${home}#${link.id}`} aria-current={active === link.id ? 'location' : undefined} onClick={() => setMenu(false)}><span className="nav-indicator"/>{link.label}</a>)}<a className="mobile-nav-contact" href={`${home}#contact`} onClick={() => setMenu(false)}>Let’s talk <ArrowUpRight size={17}/></a></nav>
-    <div className="header-tools"><div className="nav-preferences"><button className="icon-button motion-toggle" onClick={toggleMotion} aria-label={paused ? 'Resume animations' : 'Pause animations'} aria-pressed={paused} title={paused ? 'Resume animations' : 'Pause animations'}>{paused ? <Play size={15}/> : <Pause size={15}/>}</button><button className="theme-toggle" onClick={toggleTheme} aria-label={`Switch to ${theme === 'light' ? 'night' : 'day'} mode`} title={`Switch to ${theme === 'light' ? 'night' : 'day'} mode`}><span className="theme-track"><span className="theme-sun"><Sun size={14}/></span><span className="theme-moon"><Moon size={13}/></span><span className="theme-knob"/></span></button></div><a className="nav-contact" href={`${home}#contact`}>Let’s talk <ArrowUpRight size={16}/></a><button ref={menuButton} className="icon-button menu-toggle" aria-expanded={menu} aria-controls="main-navigation" aria-label={menu ? 'Close menu' : 'Open menu'} onClick={() => setMenu(!menu)}>{menu ? <X size={21}/> : <Menu size={21}/>}</button></div>
-    <div className="header-ruler" aria-hidden="true"><span className="ruler-fill"/></div>
+    <nav ref={nav} id="main-navigation" className={menu ? 'is-open' : ''} aria-label="Main navigation" onPointerLeave={untrace}>
+      <span ref={pill} className="nav-pill" aria-hidden="true"/><span ref={ghost} className="nav-ghost" aria-hidden="true"/>
+      {links.map((link, i) => <a key={link.id} data-section={link.id} href={`${home}#${link.id}`} style={v({ '--i': i + 1 })} aria-current={active === link.id ? 'location' : undefined} onPointerEnter={trace} onClick={() => go(link.id)}><span className="nav-no" aria-hidden="true">{pad(i + 1)}</span><span className="nav-indicator"/>{link.label}</a>)}
+      <a className="mobile-nav-contact" href={`${home}#contact`} style={v({ '--i': links.length + 1 })} onClick={() => go('contact')}>Let’s talk <Arrow size={17}/></a>
+    </nav>
+    <div className="header-tools"><div className="nav-preferences" style={v({ '--i': 5 })}><button className="icon-button motion-toggle" onClick={toggleMotion} aria-label={paused ? 'Resume animations' : 'Pause animations'} aria-pressed={paused} title={paused ? 'Resume animations' : 'Pause animations'}>{paused ? <Play size={15}/> : <Pause size={15}/>}</button><button className="theme-toggle" onClick={toggleTheme} aria-label={`Switch to ${theme === 'light' ? 'night' : 'day'} mode`} title={`Switch to ${theme === 'light' ? 'night' : 'day'} mode`}><span className="theme-track"><span className="theme-sun"><Sun size={14}/></span><span className="theme-moon"><Moon size={13}/></span><span className="theme-knob"/></span></button></div><a className="nav-contact" href={`${home}#contact`} style={v({ '--i': 6 })}>Let’s talk <Arrow size={16}/></a><button ref={menuButton} className="icon-button menu-toggle" style={v({ '--i': 6 })} aria-expanded={menu} aria-controls="main-navigation" aria-label={menu ? 'Close menu' : 'Open menu'} onClick={() => setMenu(!menu)}><span className="menu-icon" aria-hidden="true"><i/><i/><i/></span></button></div>
+    <div className="header-ruler" aria-hidden="true"><span className="ruler-fill"/>{stops.length > 0 && <span className="ruler-stops">{stops.map((at, i) => <i key={sheets[i].id} className={i <= sheet ? 'is-inked' : undefined} style={v({ '--at': at })}/>)}</span>}</div>
   </header><div className={`menu-scrim${menu ? ' is-open' : ''}`} aria-hidden="true"/></>;
 }

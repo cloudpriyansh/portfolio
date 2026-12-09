@@ -1,13 +1,19 @@
+import type { CSSProperties } from 'react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { ArrowLeft, ArrowRight, ArrowUpRight } from 'lucide-react';
+import { ArrowLeft, ArrowUpRight, Play } from 'lucide-react';
 import { ProjectLink } from '@/components/project-link';
 import { ProjectVisual } from '@/components/project-visual';
-import { SheetLink } from '@/components/sheet-link';
 import { Header } from '@/components/header';
 import { Effects } from '@/components/effects';
+import { SiteFooter } from '@/components/site-footer';
+import { ArchDrawing } from '@/components/arch-drawing';
 import { DemoLauncher } from '@/components/demos/demo-launcher';
+import { SpecSection } from '@/components/project-sheet/spec-section';
+import { SheetClose } from '@/components/project-sheet/sheet-close';
+import { HERO_SIZES, lastWordSerif, numbered, shortName } from '@/components/project-sheet/meta';
+import spec from '@/components/project-sheet/sheet.module.css';
 import { previewNarration } from '@/lib/preview-narration';
 import { narrationMinutes } from '@/lib/narration-duration';
 import { profile, projects } from '@/lib/content';
@@ -39,15 +45,28 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   };
 }
 
+const cell = (i: number) => ({ '--i': i }) as CSSProperties;
+
+/*
+ * A project page is one numbered drawing of the set ("No. 07" of 12; its figures "Fig. 07.1", "Fig. 07.2"…):
+ * a title-block hero (the plate the home card morphs into, beside the title and its labelled cells), the
+ * narrated stage, one spec-sheet grid for the case study, then the sheet close (the set's index, the previous
+ * and next drawings) and the home page's title block filled in with this project's fields.
+ */
 export default async function ProjectPage({ params }: Props) {
   const { slug } = await params;
-  const index = projects.findIndex(project => project.id === slug);
-  if (index < 0) notFound();
-  const project = projects[index];
-  const next = projects[(index + 1) % projects.length];
-  const sheet = String(index + 1).padStart(2, '0');
+  const set = numbered(slug);
+  if (!set) notFound();
+  const { current: { project, no }, prev, next, of } = set;
   // Each project explains itself in its narrated live preview.
   const chapters = previewNarration[project.id];
+  const minutes = chapters && narrationMinutes(chapters, 'walkthrough');
+  const caseStudy = project.caseStudy;
+  // Figures 1 and 2 are the plate and the stage; the spec sheet's sections number on from 3.
+  let figure = 2;
+  const ref = () => `${no}.${++figure}`;
+  let archRef = '';
+  const tagline = lastWordSerif(project.title);
   const url = `${siteUrl}/projects/${project.id}/`;
   const schema = { '@context': 'https://schema.org', '@graph': [
     { '@type': 'WebPage', '@id': `${url}#page`, url, name: project.name, description: project.description, inLanguage: 'en', isPartOf: { '@id': `${siteUrl}/#website` }, mainEntity: { '@id': `${url}#project` }, author: { '@type': 'Person', '@id': `${siteUrl}/#priyansh`, name: profile.name, sameAs: [profile.linkedin] } },
@@ -64,51 +83,79 @@ export default async function ProjectPage({ params }: Props) {
   return <>
     <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(schema).replace(/</g, '\\u003c') }}/>
     <a className="skip-link" href="#main">Skip to content</a><Effects/><Header/>
-    <main data-project-detail={project.id} id="main" className={`container ${styles.page}`}>
+    <main data-project-detail={project.id} data-sheet-no={no} data-sheet-of={of} data-sheet-name={shortName(project)} id="main" className={`container ${styles.page}`}>
       <ProjectLink slug={project.id} returning className={styles.back}><ArrowLeft size={17}/> All projects</ProjectLink>
-      {/* The hero sheet: the home card's cover grows into it (components/project-link.tsx). */}
-      <div className={styles.hero}>
-        <span className="absolute left-[22px] top-[18px] hidden font-heading text-[10px] font-semibold uppercase leading-none tracking-[1.6px] text-muted min-[761px]:block">
-          Fig. {sheet} · {previews[project.id] ? 'Live preview' : 'Architecture'}</span>
-        <div className={styles.heroMount}><ProjectVisual id={project.id} priority sizes="(max-width: 760px) 120vw, (max-width: 1100px) 86vw, 960px"/></div>
-      </div>
-      <header className={styles.intro}>
-        <div className="eyebrow">SHEET {sheet} / {String(projects.length).padStart(2, '0')} · {project.category}</div>
-        <h1 data-project-name>{project.name}<span className="accent">.</span></h1>
-        <p className={styles.description}>Engineering case study by <Link href="/#about">{profile.name}</Link> · {project.technologies.join(" · ")}</p>
-        {/* System plates print this headline on the hero already (remotion/SystemPlate.tsx): say it once. */}
-        {previews[project.id] && <p className={styles.tagline}>{project.title}</p>}
-        <p className={styles.description}>{project.description}</p>
-      </header>
-      <DemoLauncher slug={project.id} name={project.id === 'urecruits' ? 'uR Agent' : project.name}
-        chapters={chapters} minutes={chapters && narrationMinutes(chapters, 'walkthrough')} next={{ id: next.id, name: next.name }}/>
-      {project.id === 'zyberon' && <section className={styles.productContext} aria-labelledby="product-title">
-        <div className="eyebrow">THE PRODUCT</div><h2 id="product-title">One workspace. A connected AI workforce.</h2>
-        <p>Zyberon brings Shopify workflows together across marketing, customer service, and business operations.</p>
-        <div className={styles.capabilities}>
-          <article><h3>Creative & campaigns</h3><p>Generate image and video ads, build Meta campaigns from product links, and plan social content.</p></article>
-          <article><h3>Store experiences</h3><p>Create pages, quiz funnels, and lifecycle emails, with customer support informed by Shopify order context.</p></article>
-          <article><h3>Business intelligence</h3><p>Research products, track profit, and coordinate tasks across the store’s AI tools.</p></article>
+
+      {/* The title block. The plate is the home card cover's view-transition target (components/project-link.tsx). */}
+      <section className={styles.hero} aria-labelledby="project-title">
+        <div className={`${styles.cell} ${styles.plate}`} style={cell(0)}>
+          <span className={styles.label}>Fig. {no}.1 · Plate</span>
+          <div className={styles.heroMount}><ProjectVisual id={project.id} priority sizes={HERO_SIZES}/></div>
         </div>
-        <a href="https://zyberon.ai/" target="_blank" rel="noopener noreferrer" className={styles.source}>Explore Zyberon <ArrowUpRight size={16}/></a>
-        <small>Product overview and brand logo sourced from Zyberon’s official website.</small>
-      </section>}
-      <section className={`${styles.overview} project-overview`} aria-labelledby="overview-title">
-        <div><div className="eyebrow">{project.id === 'zyberon' ? 'MY CONTRIBUTIONS' : 'PROJECT OVERVIEW'}</div><h2 id="overview-title">Behind the <span className="serif">build.</span></h2></div>
-        <div className={styles.content}><ul className={styles.details}>{project.details.map((detail, i) => <li key={detail} data-reveal="slide"><span aria-hidden="true">0{i + 1}</span><p>{detail}</p></li>)}</ul>
-          <h3 className={styles.stackTitle}>Tools & technologies</h3><ul className={`tech-tags ${styles.tags}`}>{project.technologies.map(tech => <li key={tech}>{tech}</li>)}</ul>
+        <div className={styles.titleCol}>
+          <div className={`${styles.cell} ${styles.head}`} style={cell(1)}>
+            <span className={styles.label}>No. {no} / {of}</span>
+            <h1 id="project-title" data-project-name className={project.name.length > 24 ? styles.long : undefined}>{project.name}<span className="accent">.</span></h1>
+            {/* System plates print this headline on the plate already (remotion/SystemPlate.tsx): say it once. */}
+            {previews[project.id] && <p className={styles.tagline}>{project.title}</p>}
+            <p className={styles.summary}>{project.description}</p>
+          </div>
+          <div className={styles.cells}>
+            <div className={styles.cell} style={cell(2)}><span className={styles.label}>Discipline</span><span className={styles.value}>{project.category}</span></div>
+            <div className={styles.cell} style={cell(3)}><span className={styles.label}>Drawn by</span><span className={styles.value}><Link href="/#about" className={styles.byline}>{profile.name}</Link></span></div>
+            <div className={`${styles.cell} ${styles.stack}`} style={cell(4)}><span className={styles.label}>Stack</span><span className={styles.value}>{project.technologies.join(' · ')}</span></div>
+            <a href={chapters ? '#walkthrough' : '#interactive-workspace'} className={`${styles.cell} ${styles.walk}`} style={cell(5)}>
+              <span className={styles.label}>Fig. {no}.2 · {chapters ? 'Narrated walkthrough' : 'Live preview'}</span>
+              <span className={styles.walkRow}>
+                <span>{chapters ? 'Watch it work, with voice' : 'Try it on sample data'}</span>
+                <span className={styles.walkMeta}>{minutes ? <span className={styles.minutes}>{minutes} min</span> : null}<span className={styles.play} aria-hidden="true"><Play size={12} fill="currentColor"/></span></span>
+              </span>
+            </a>
+          </div>
         </div>
       </section>
-      {project.caseStudy && <div className={styles.caseStudy}>
-        {project.caseStudy.role && <section aria-labelledby="role-title"><div className="eyebrow">MY CONTRIBUTION</div><h2 id="role-title">What I built</h2><p>{project.caseStudy.role}</p></section>}
-        <section aria-labelledby="problem-title"><div className="eyebrow">THE PROBLEM</div><h2 id="problem-title">What this solves</h2><p>{project.caseStudy.problem}</p></section>
-        <section aria-labelledby="architecture-title"><div className="eyebrow">ARCHITECTURE</div><h2 id="architecture-title">How it works</h2><p>{project.caseStudy.architecture}</p></section>
-        <section aria-labelledby="workflow-title"><div className="eyebrow">ONE WORKFLOW</div><h2 id="workflow-title">From input to outcome</h2><p>{project.caseStudy.workflow}</p></section>
-        <section aria-labelledby="decisions-title"><div className="eyebrow">ENGINEERING</div><h2 id="decisions-title">Decisions visible in the code</h2><ul>{project.caseStudy.decisions.map(item => <li key={item}>{item}</li>)}</ul></section>
-        <section aria-labelledby="benefit-title"><div className="eyebrow">BENEFIT & EVIDENCE</div><h2 id="benefit-title">What the workflow enables</h2><p>{project.caseStudy.benefit}</p>{project.caseStudy.boundary && <p className={styles.boundary}>{project.caseStudy.boundary}</p>}</section>
-      </div>}
-      <SheetLink slug={next.id} className={styles.next} data-reveal="rise" aria-label={`Next project: ${next.name}`}><div><span>EXPLORE NEXT</span><h2>{next.name}</h2></div><ArrowRight size={36} strokeWidth={1.3}/></SheetLink>
+
+      <DemoLauncher slug={project.id} name={project.id === 'urecruits' ? 'uR Agent' : project.name}
+        chapters={chapters} minutes={minutes} next={{ id: next.project.id, name: next.project.name }}/>
+
+      {/* The spec sheet: one grid for the whole case study, the label column beside the body column. */}
+      <div className={spec.sheet}>
+        {project.id === 'zyberon' && <SpecSection id="product-title" refNo={ref()} eyebrow="THE PRODUCT" title="One workspace. A connected AI workforce.">
+          <p>Zyberon brings Shopify workflows together across marketing, customer service, and business operations.</p>
+          <div className={spec.capabilities}>
+            <article><h3>Creative & campaigns</h3><p>Generate image and video ads, build Meta campaigns from product links, and plan social content.</p></article>
+            <article><h3>Store experiences</h3><p>Create pages, quiz funnels, and lifecycle emails, with customer support informed by Shopify order context.</p></article>
+            <article><h3>Business intelligence</h3><p>Research products, track profit, and coordinate tasks across the store’s AI tools.</p></article>
+          </div>
+          <a href="https://zyberon.ai/" target="_blank" rel="noopener noreferrer" className={spec.source}>Explore Zyberon <ArrowUpRight size={16}/></a>
+          <small className={spec.credit}>Product overview and brand logo sourced from Zyberon’s official website.</small>
+        </SpecSection>}
+        <SpecSection id="overview-title" refNo={ref()} sticky eyebrow={caseStudy?.role ? 'MY CONTRIBUTION' : 'PROJECT OVERVIEW'}
+          title={<>Behind the <span className="accent-serif">build.</span></>} className="project-overview">
+          {caseStudy?.role && <p className={spec.lede}>{caseStudy.role}</p>}
+          <ol className={spec.details}>{project.details.map((detail, i) => <li key={detail}><span aria-hidden="true">{String(i + 1).padStart(2, '0')}</span><p>{detail}</p></li>)}</ol>
+        </SpecSection>
+        {caseStudy && <>
+          <SpecSection id="problem-title" refNo={ref()} eyebrow="THE PROBLEM" title="What this solves"><p>{caseStudy.problem}</p></SpecSection>
+          {/* The system drawing is figured under its section's number and runs wider than the body column: it takes the row under the paragraph. */}
+          <SpecSection id="architecture-title" refNo={archRef = ref()} eyebrow="ARCHITECTURE" title="How it works" figure={<ArchDrawing slug={project.id} figure={archRef}/>}>
+            <p>{caseStudy.architecture}</p>
+          </SpecSection>
+          <SpecSection id="workflow-title" refNo={ref()} eyebrow="ONE WORKFLOW" title="From input to outcome"><p>{caseStudy.workflow}</p></SpecSection>
+          <SpecSection id="decisions-title" refNo={ref()} eyebrow="ENGINEERING" title="Decisions visible in the code">
+            <ul className={spec.decisions}>{caseStudy.decisions.map(item => <li key={item}>{item}</li>)}</ul>
+          </SpecSection>
+          <SpecSection id="benefit-title" refNo={ref()} eyebrow="BENEFIT & EVIDENCE" title="What the workflow enables">
+            <p>{caseStudy.benefit}</p>{caseStudy.boundary && <p className={spec.boundary}>{caseStudy.boundary}</p>}
+          </SpecSection>
+        </>}
+      </div>
+
+      <SheetClose current={set.current} prev={prev} next={next} of={of}/>
     </main>
-    <footer className={`container ${styles.footer}`}><Link href="/">© {new Date().getFullYear()} {profile.name}</Link><Link href="/#contact">Let’s build something <ArrowUpRight size={16}/></Link></footer>
+    <SiteFooter close={{ label: `No. ${no} · ${project.name}`, line: <>{tagline.lead} <span className="accent-serif">{tagline.last}</span></> }}
+      discipline={project.category} number={{ label: 'No.', value: `${no} / ${of}` }}
+      back={{ label: 'Return to the set', value: 'All projects', icon: <ArrowLeft size={18}/>,
+        render: ({ className, style, children }) => <ProjectLink slug={project.id} returning className={className} style={style}>{children}</ProjectLink> }}/>
   </>;
 }

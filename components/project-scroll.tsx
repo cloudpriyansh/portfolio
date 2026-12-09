@@ -10,7 +10,9 @@ const CARD = [480, 600];     // card height range where the sheets stack
 /**
  * The featured sheets. On wide, tall-enough screens they stack: each sheet pins
  * one tab lower than the last, so covered sheets keep a labelled tab that
- * scrolls back to them. Everything that moves is CSS (scroll-driven, see the
+ * scrolls back to them. The last sheet dwells on a spacer, and every sheet's
+ * margin box ends on the same line, so the stack leaves as one with its tabs
+ * intact (see the module). Everything that moves is CSS (scroll-driven, see the
  * module); this only measures on layout changes, marks covered sheets for the
  * plate loops (an IntersectionObserver, never per frame), and falls back to an
  * IntersectionObserver "drafted, then built" reveal where scroll timelines are
@@ -47,7 +49,7 @@ export function ProjectScroll({ children }: { children: ReactNode }) {
       let offset = 0;
       offsets = steps.map(step => {
         const start = offset;
-        offset += step.offsetHeight + gap;
+        offset += step.offsetHeight + (parseFloat(getComputedStyle(step).marginBottom) || 0) + gap;
         return start;
       });
       markCovered();

@@ -1,24 +1,53 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import dynamic from 'next/dynamic';
 import { Play } from 'lucide-react';
 import type { PreviewChapter } from '@/lib/preview-narration';
 import { scrollBehavior } from '@/components/tour/motion';
 import { NarrationLink, type NarrationLinkValue, type NarrationRequest } from './stage/narration-link';
+import { STAGE_WIDTH, fitStage, type Fit } from './stage/fit';
+import { BAR, COUNTER, CaptionStack, HEAD, PROGRESS, TOOLS } from './stage/caption';
 
 const pad = (value: number) => String(value).padStart(2, '0');
+const useBeforePaint = typeof window === 'undefined' ? useEffect : useLayoutEffect;
 
-/** Holds the stage's place (window, app area and caption bar) until its code arrives. */
+/** Project numbers, in the order of `projects` in lib/content.ts (the page's "NO. 07"): the stage is figure 2 of
+ *  its sheet. Listed here so the page bundle does not carry the project copy. */
+const SHEETS = ['growstack', 'urecruits', 'zyberon', 'voice-agent', 'mychatpdf', 'workforce-engine', 'hotel-social-n8n', 'epulse-discovery', 'trading-engine', 'sketchapaw', 'wrap-quote-agent', 'social-autonomous-n8n'];
+const IDLE = ['Press Watch with voice to hear how it works, or just start clicking.', 'Your turn. Every control works, with sample data.'];
+
+/** Holds the stage's place (window, app area and caption bar) until its code arrives. It is sized like the stage
+ *  (stage/fit.ts, stage/caption.tsx), so nothing moves when the stage mounts. */
 function StageSkeleton() {
-  const shimmer = <span className="absolute inset-0 animate-shimmer bg-[linear-gradient(100deg,transparent_30%,rgba(255,255,255,.06)_50%,transparent_70%)] bg-[length:200%_100%] paused:animate-none"/>;
-  return <div role="status" className="mx-auto w-full max-w-[max(560px,calc((100svh-230px)*1.6))]">
-    <div className="relative overflow-hidden rounded-[16px] bg-[#0b1016] shadow-[0_0_0_1px_rgba(255,255,255,.08)] sm:rounded-[20px]">
-      <div className="h-9 border-b border-white/[.07] sm:h-11"/>
-      <div className="aspect-[420/680] sm:aspect-[1280/800]"/>
-      {shimmer}
+  const outer = useRef<HTMLDivElement>(null);
+  const [fit, setFit] = useState<Fit | null>(null);
+  const lines = useContext(NarrationLink)?.lines ?? [];
+  useBeforePaint(() => {
+    const element = outer.current;
+    if (!element) return;
+    const update = () => { if (element.clientWidth) setFit(fitStage(element.clientWidth, innerHeight)); };
+    update();
+    const size = new ResizeObserver(update);
+    size.observe(element);
+    addEventListener('resize', update);
+    return () => { size.disconnect(); removeEventListener('resize', update); };
+  }, []);
+  const shimmer = <span className="absolute inset-0 animate-shimmer bg-[linear-gradient(100deg,transparent_30%,rgba(255,255,255,.06)_50%,transparent_70%)] bg-[length:200%_100%] motion-reduce:animate-none paused:animate-none"/>;
+  return <div ref={outer} role="status" className={`mx-auto w-full ${STAGE_WIDTH}`}>
+    <div className="mx-auto" style={fit?.compact ? { width: Math.round(fit.appWidth * fit.scale) } : undefined}>
+      <div className="relative overflow-hidden rounded-[12px] bg-[#0b1016] shadow-[0_0_0_1px_rgba(255,255,255,.08),0_30px_60px_-32px_rgba(11,26,20,.7)] sm:rounded-[16px]">
+        <div className="h-9 border-0 border-b border-solid border-white/[.07] sm:h-11"/>
+        <div className={fit ? undefined : 'aspect-[420/680] sm:aspect-[1280/800]'} style={fit ? { height: fit.appHeight * fit.scale } : undefined}/>
+        {shimmer}
+      </div>
+      <div className={BAR} aria-hidden="true">
+        <div className={HEAD}><span className={COUNTER}>{lines.length ? `01/${pad(lines.length)}` : ''}</span></div>
+        <div className={TOOLS}><span className="h-9 w-[152px] rounded-full bg-line opacity-60"/></div>
+        <CaptionStack lines={[...lines, ...IDLE]}/>
+        <div className={PROGRESS}>{lines.map((_, i) => <span key={i} className="h-[3px] flex-1 rounded-full bg-line"/>)}</div>
+      </div>
     </div>
-    <div className="mt-3 h-[96px] rounded-2xl bg-[#0b1016] shadow-[0_0_0_1px_rgba(255,255,255,.07)] sm:h-[60px]"/>
     <span className="sr-only">Loading the live preview…</span>
   </div>;
 }
@@ -59,6 +88,17 @@ function NearView({ children, force = false }: { children: ReactNode; force?: bo
     return () => io.disconnect();
   }, [near]);
   return <div ref={holder}>{force || (near && settled) ? children : <StageSkeleton/>}</div>;
+}
+
+/** The drawing sheet the stage sits on: the hero's 28px grid, crop marks and a figure label instead of a glow.
+ *  With a chapter index below (`open`), the index's top rule closes the sheet. */
+function Sheet({ label, open, children }: { label: string; open?: boolean; children: ReactNode }) {
+  // Phones: edge to edge like the hero sheet, so the app keeps every pixel of width.
+  return <div className={`relative -mx-5 border-0 border-y border-solid border-line bg-bg bg-blueprint bg-[length:28px_28px] bg-center px-2.5 pb-3.5 pt-[38px] [--fine:transparent] [--rule:color-mix(in_srgb,var(--accent)_9%,transparent)] sm:mx-0 sm:border-x sm:px-6 sm:pb-8 sm:pt-12 lg:px-10 ${open ? 'border-b-0 sm:rounded-t-[14px]' : 'sm:rounded-[14px]'}`}>
+    <span className="absolute left-3 top-[13px] max-w-[calc(100%-24px)] truncate font-heading text-[9.5px] font-semibold uppercase leading-none tracking-[1.4px] text-muted sm:left-[18px] sm:top-[17px] sm:text-[10px] sm:tracking-[1.6px]">{label}</span>
+    <span aria-hidden="true" className="pointer-events-none absolute inset-x-1 bottom-1.5 top-[30px] border border-solid border-[color-mix(in_srgb,var(--accent)_55%,transparent)] [mask:conic-gradient(at_14px_14px,#0000_75%,#000_0)_0_0/calc(100%_-_14px)_calc(100%_-_14px)] sm:inset-x-3 sm:bottom-3 sm:top-9 lg:inset-x-5 lg:bottom-4"/>
+    {children}
+  </div>;
 }
 
 // Rebuilt product previews: the real interface on sample data, driven by an autopilot.
@@ -104,7 +144,10 @@ export function DemoLauncher({ slug, name, chapters, minutes = 1, next }: Props)
     if (finished) setVisited(Array.from({ length: total }, (_, i) => i));
     else if (chapter >= 0) setVisited(list => list.includes(chapter) ? list : [...list, chapter]);
   }, [total]);
-  const link = useMemo<NarrationLinkValue>(() => ({ request, onChapter, next }), [request, onChapter, next]);
+  const lines = useMemo(() => chapters?.map(chapter => chapter.text), [chapters]);
+  const link = useMemo<NarrationLinkValue>(() => ({ request, onChapter, next, lines }), [request, onChapter, next, lines]);
+  const sheet = SHEETS.indexOf(slug);
+  const figure = sheet < 0 ? '' : `Fig. ${pad(sheet + 1)}.2 · `;
 
   // Arriving from the home tour or the previous walkthrough with ?play=1.
   useEffect(() => {
@@ -124,24 +167,38 @@ export function DemoLauncher({ slug, name, chapters, minutes = 1, next }: Props)
         <h2 id="walkthrough-title" className="my-3 text-[clamp(32px,4.6vw,56px)] leading-[1.02] tracking-[-.045em]">How {name} works<span className="text-accent">.</span></h2>
         <p className="m-0 leading-relaxed text-muted">The real interface, rebuilt on sample data, runs itself while a voice explains each step and what runs underneath. Click inside any time to take over. Nothing leaves your browser.</p>
       </div>
-      <button type="button" className="inline-flex min-h-[50px] w-full cursor-pointer items-center justify-center gap-3 rounded-full border border-accent bg-accent py-0 pl-3 pr-[22px] text-sm font-medium text-bg transition-transform hover:-translate-y-0.5 focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-4 focus-visible:outline-accent motion-reduce:transition-none md:w-auto" onClick={() => start(0)}>
+      <button type="button" className="inline-flex min-h-[50px] w-full cursor-pointer items-center justify-center gap-3 rounded-full border border-solid border-accent bg-accent py-0 pl-3 pr-[22px] text-sm font-medium text-bg transition-transform hover:-translate-y-0.5 focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-4 focus-visible:outline-accent motion-reduce:transition-none md:w-auto" onClick={() => start(0)}>
         <span className="grid size-[30px] place-items-center rounded-full bg-bg text-accent" aria-hidden="true"><Play size={13} fill="currentColor"/></span>
         {request ? 'Restart with voice' : 'Watch with voice'}<span className="font-mono text-[11px] font-medium tracking-[.6px] opacity-75">{minutes} min</span>
       </button>
     </div>
-    <div ref={stageBox}><NarrationLink.Provider value={link}><NearView force={!!request}><Live/></NearView></NarrationLink.Provider></div>
-    <ol className="m-0 mt-6 grid list-none grid-cols-1 gap-3 p-0 lg:grid-cols-2" aria-label="Chapters">
-      {chapters.map((chapter, index) => <li key={chapter.title} className="group/step lg:[&:last-child:nth-child(odd)]:col-span-2" data-state={index === current ? 'active' : visited.includes(index) ? 'visited' : undefined}>
-        <button type="button" className="grid size-full cursor-pointer grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-3.5 rounded-xl border border-line bg-surface py-[18px] pl-4 pr-[18px] text-left text-ink transition-colors hover:border-accent group-data-[state=active]/step:border-accent group-data-[state=active]/step:bg-[color-mix(in_srgb,var(--accent-soft)_60%,var(--surface))] motion-reduce:transition-none" onClick={() => start(index)} aria-current={index === current ? 'step' : undefined}>
-          <span className="pt-[3px] font-mono text-xs font-semibold text-accent">{pad(index + 1)}</span>
-          <span className="grid gap-1.5">
-            <strong className="font-heading text-base font-semibold leading-[1.35]"><span className="sr-only">Play from here: </span>{chapter.title}</strong>
-            <span className="font-mono text-[11px] tracking-[.04em] text-accent">{chapter.tag}</span>
-            <span className="text-[14.5px] leading-[1.65] text-muted">{chapter.text}</span>
-          </span>
-          <span className="grid size-[34px] place-items-center rounded-full border border-line text-accent group-data-[state=visited]/step:bg-accent-soft" aria-hidden="true"><Play size={12} fill="currentColor"/></span>
-        </button>
-      </li>)}
+    <Sheet label={`${figure}Narrated walkthrough · Sample data`} open>
+      <div ref={stageBox}><NarrationLink.Provider value={link}><NearView force={!!request}><Live/></NearView></NarrationLink.Provider></div>
+    </Sheet>
+    {/* The drawing index: one ruled row per chapter. The line itself is read in the caption bar above. */}
+    <ol className="m-0 -mx-5 list-none overflow-hidden border-0 border-b border-solid border-line bg-bg p-0 sm:mx-0 sm:rounded-b-[14px] sm:border-x" aria-label="Chapters">
+      {chapters.map((chapter, index) => {
+        const state = index === current ? 'active' : visited.includes(index) ? 'visited' : undefined;
+        return <li key={chapter.title} className="group/step border-0 border-t border-solid border-line" data-state={state}>
+          <button type="button" className="relative grid w-full cursor-pointer grid-cols-[34px_minmax(0,1fr)] items-center gap-x-3 gap-y-1.5 border-0 bg-transparent px-4 py-3.5 text-left text-ink transition-colors duration-200 hover:bg-[color-mix(in_srgb,var(--accent)_4%,transparent)] group-data-[state=active]/step:bg-[color-mix(in_srgb,var(--accent)_6%,transparent)] motion-reduce:transition-none sm:grid-cols-[64px_minmax(0,1fr)_auto] sm:gap-x-4 sm:gap-y-0 sm:px-5 sm:py-[15px]"
+            onClick={() => start(index)} aria-current={state === 'active' ? 'step' : undefined}>
+            {/* The active row is inked: a 2px rule draws in along its top edge. */}
+            <span aria-hidden="true" className="absolute inset-x-0 -top-px h-0.5 origin-left scale-x-0 bg-accent transition-transform duration-[640ms] ease-[cubic-bezier(.2,.75,.2,1)] group-data-[state=active]/step:scale-x-100 motion-reduce:transition-none paused:transition-none"/>
+            <span className="font-mono text-[11.5px] font-semibold tabular-nums text-muted group-data-[state=active]/step:text-accent group-data-[state=visited]/step:text-accent">{pad(index + 1)}</span>
+            <span className="flex min-w-0 flex-wrap items-baseline gap-x-[18px] gap-y-1">
+              <strong className="font-heading text-[16px] font-medium leading-[1.35] tracking-[-.02em] sm:text-[17px]"><span className="sr-only">Play from here: </span>{chapter.title}</strong>
+              <span className="font-mono text-[11px] tracking-[.04em] text-accent">{chapter.tag}</span>
+            </span>
+            {/* Phones: under the title (only when there is a state). Wider: a column of its own. */}
+            <span aria-hidden="true" className={`col-start-2 font-heading text-[9.5px] font-semibold uppercase tracking-[1.4px] text-muted sm:col-start-auto sm:block sm:text-right sm:text-[10px] sm:tracking-[1.5px] ${state ? '' : 'hidden'}`}>
+              {state === 'active' ? <span className="text-accent">Now playing</span>
+                : state === 'visited' ? 'Seen'
+                : <span className="opacity-0 transition-opacity duration-200 group-hover/step:opacity-100 group-focus-within/step:opacity-100 motion-reduce:transition-none">Play from here</span>}
+            </span>
+            {state === 'visited' && <span className="sr-only"> (seen)</span>}
+          </button>
+        </li>;
+      })}
     </ol>
   </section>;
   return <section id="interactive-workspace" aria-labelledby="interactive-workspace-title" className="relative mb-24 mt-10 sm:mt-16">
@@ -152,6 +209,6 @@ export function DemoLauncher({ slug, name, chapters, minutes = 1, next }: Props)
         <p className="m-0 leading-relaxed text-muted">The real interface, rebuilt on sample data. It runs itself; click anywhere inside to take over. Nothing leaves your browser.</p>
       </div>
     </div>
-    <NearView><Live/></NearView>
+    <Sheet label={`${figure}Live preview · Sample data`}><NearView><Live/></NearView></Sheet>
   </section>;
 }

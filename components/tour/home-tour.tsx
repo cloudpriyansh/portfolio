@@ -47,7 +47,7 @@ export default function HomeTour({ onClose }: { onClose: () => void }) {
     narrator.stop();
     setIndex(i); setDone(false); setPlaying(true); setTravelling(true);
     if (homeTour[i + 1]) preloadLine(line(i + 1));
-    await camera.current?.aim(homeTour[i], i, homeTour.length);
+    await camera.current?.aim(homeTour[i]);
     if (token !== run.current) return;
     setTravelling(false);
     if (hold.current) return;

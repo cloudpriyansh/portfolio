@@ -66,7 +66,7 @@ export function Contact() {
   }
 
   return <section id="contact" className={`${styles.section} defer-render`} aria-labelledby="contact-title"><div className={`container ${styles.grid}`}>
-    <SheetHead sheet={5} title="NEW BRIEF"/>
+    <SheetHead title="NEW BRIEF"/>
     <div className={styles.intro}>
       <div className="eyebrow" data-reveal>05 / LET’S TALK</div>
       <h2 id="contact-title">Have an idea?<br/><span className="accent-serif">Let’s build it.</span></h2>
@@ -78,8 +78,8 @@ export function Contact() {
       <span ref={lamp} className={styles.lamp} aria-hidden="true"/>
       <svg className={styles.outline} aria-hidden="true"><rect pathLength={1}/></svg>
       <div className={styles.row}>
-        <Field n={1} label="Your name" hint="Please enter at least 2 characters." hintId="contact-name-hint"><input name="name" autoComplete="name" required minLength={2} maxLength={100} placeholder="Alex Morgan" aria-describedby="contact-name-hint"/></Field>
-        <Field n={2} label="Email address" hint="Please enter an email address like name@company.com." hintId="contact-email-hint"><input name="email" type="email" inputMode="email" autoComplete="email" required maxLength={254} placeholder="alex@company.com" aria-describedby="contact-email-hint"/></Field>
+        <Field n={1} label="Your name" hint="Enter at least 2 characters." hintId="contact-name-hint"><input name="name" autoComplete="name" required minLength={2} maxLength={100} placeholder="Alex Morgan" aria-describedby="contact-name-hint"/></Field>
+        <Field n={2} label="Email address" hint="Enter a valid email address." hintId="contact-email-hint"><input name="email" type="email" inputMode="email" autoComplete="email" required maxLength={254} placeholder="alex@company.com" aria-describedby="contact-email-hint"/></Field>
       </div>
       <Field n={3} label="Company or team" optional><input name="company" autoComplete="organization" maxLength={120} placeholder="Your company, startup, or team"/></Field>
       <Field n={4} label="What can I help with?" optional><select name="projectType" defaultValue=""><option value="" disabled>Select a project type</option><option>Full-stack development</option><option>AI agents & RAG</option><option>Automation & integrations</option><option>Something else</option></select><ChevronDown className={styles.chevron} size={18} aria-hidden="true"/></Field>

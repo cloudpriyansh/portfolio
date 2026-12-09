@@ -8,7 +8,7 @@ const principles = [['01', 'Think in systems', 'Understand how the pieces fit.']
 
 export function About() {
   return <section id="about" className={`${styles.about} defer-render`} aria-labelledby="about-title"><div className="container">
-    <SheetHead sheet={2} title="THE PERSON BEHIND THE BUILD"/>
+    <SheetHead title="THE PERSON BEHIND THE BUILD"/>
     <div className={styles.aboutGrid}>
       <aside className={styles.identity} data-reveal aria-label="Profile summary">
         <Monogram year={new Date().getFullYear()}/>

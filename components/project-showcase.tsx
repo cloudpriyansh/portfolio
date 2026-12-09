@@ -24,7 +24,7 @@ function PlateOutline({ id }: { id: string }) {
   </svg>;
 }
 
-/** A 12-tick index ruler; `ticks` counts the projects. */
+/** The rail meter's scale: one tick per project. */
 const Ticks = ({ className }: { className: string }) =>
   <span className={className}>{projects.map(project => <i key={project.id}/>)}</span>;
 
@@ -32,25 +32,18 @@ export function ProjectShowcase() {
   const featured = projects.slice(0, FEATURED), more = projects.slice(FEATURED);
   return <>
     <ProjectScroll>
-      {/* Index ruler: rides beside the stack on wide screens, then turns into the rail meter. */}
-      <div className={styles.ruler} aria-hidden="true">
-        <div className={styles.rulerInner}>
-          <span className={styles.rulerCount}><span className={styles.roll}><span>{featured.map((_, i) => <b key={i}>{pad(i + 1)}</b>)}</span></span><small>/ {TOTAL}</small></span>
-          <span className={styles.rulerScale}><Ticks className={styles.ticks}/><span className={styles.mark}><i/></span></span>
-        </div>
-      </div>
       {featured.map((project, index) =>
         <article id={project.id} key={project.id} className={styles.step} data-project-step aria-labelledby={`${project.id}-title`}
-          style={{ '--i': index } as React.CSSProperties}>
-          <div className={styles.sheet} data-project-card>
+          style={{ '--i': index, '--rest': featured.length - 1 - index } as React.CSSProperties}>
+          {/* The lamp tilts the whole sheet (tab and border included), so the card never overhangs it. */}
+          <div className={styles.sheet} data-project-card data-lamp-frame>
             {/* The cross-page pen hooks onto [data-ink-sheet]. */}
             <svg className={styles.ink} data-ink-sheet aria-hidden="true" focusable="false"><rect width="100%" height="100%" rx="20" pathLength={1}/></svg>
             <div className={styles.tab} data-sheet-tab={index} aria-hidden="true" title={`Back to ${project.name}`}>
-              <span>Sheet {pad(index + 1)} / {TOTAL}</span><b>{project.name}</b><span>{project.category}</span>
+              <span>No. {pad(index + 1)}</span><b>{project.name}</b><span>{project.category}</span>
             </div>
             <ProjectLink slug={project.id} className={`${styles.card} project`} data-lamp aria-labelledby={`${project.id}-title ${project.id}-cta`}>
               <div className={styles.art}>
-                <span className={styles.fig}>Fig. {pad(index + 1)} · {previews[project.id] ? 'Live preview' : 'Architecture'}</span>
                 <div className={styles.mount} data-lamp-shift>
                   <ProjectVisual id={project.id} sizes="(max-width: 760px) 120vw, (max-width: 1416px) 50vw, 680px"/>
                   <PlateOutline id={project.id}/>
@@ -92,7 +85,8 @@ export function ProjectShowcase() {
           </div>
           <span className={styles.lampClip} aria-hidden="true"><span className={styles.lamp} data-lamp-light/></span>
         </ProjectLink>
-        <div className={styles.dim} aria-hidden="true"><span>Sheet {pad(index + FEATURED + 1)} · {project.name}</span></div>
+        {/* The name wraps away (and the number stays) when the line is too short for it. */}
+        <div className={styles.dim} aria-hidden="true"><span><b>No. {pad(index + FEATURED + 1)}</b><i>· {project.name}</i></span></div>
       </li>;
     })}</RailScroll>
   </>;

@@ -1,62 +1,113 @@
 'use client';
 
-// Page-to-page View Transition for links that have no shared element to morph
-// (next project, tour hand-offs). The current page lifts away like a drawing
-// slid off the table while the next sheet is drawn in from the bottom edge.
-// Project cards and the "All projects" link keep their shared-element morph in
-// project-link.tsx. Paused motion, reduced motion and browsers without View
+// Page-to-page View Transition between project drawings (the sheet close's index, previous and next links,
+// and the tour hand-offs). A link that carries the destination's plate (img[data-next-plate], the "Next"
+// cell) morphs that plate into the next page's hero, as a home card does (project-link.tsx). Without one,
+// the current page lifts away like a drawing slid off the table while the next is drawn in from the bottom
+// edge. Either way the header holds still (its own `site-header` layer) and the arriving hero plate is
+// decoded before the new view is captured. Hover, focus or coming into view prefetches the route and
+// decodes its plate ahead of the click. Paused motion, reduced motion and browsers without View
 // Transitions navigate normally.
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useRef, type ComponentProps } from 'react';
+import { useEffect, useRef, type ComponentProps } from 'react';
+import type { PlateWarm } from './project-sheet/meta';
+import { BUDGET, GIVE_UP, animateMorph, animateSheets, decodeHeroPlate, heroPlate, warmPlate, within } from './project-sheet/transition';
 
 type Props = Omit<ComponentProps<typeof Link>, 'href' | 'onNavigate'> & {
   /** Destination project slug; the transition waits for its page to mount. */
   slug: string;
   /** Query string to append, e.g. "?play=1". */
   query?: string;
+  /** The destination's hero plate: fetched and decoded on hover, focus or when the link comes into view. */
+  warm?: PlateWarm;
 };
 
-const EASE = 'cubic-bezier(.2,.75,.2,1)';
+const onScreen = (element: Element) => {
+  const { top, bottom, width } = element.getBoundingClientRect();
+  return width > 0 && top < innerHeight && bottom > 0;
+};
 
-function animateSheets() {
-  const root = document.documentElement;
-  root.animate({ opacity: [1, .25], transform: ['none', 'translateY(-32px) scale(.985)'] },
-    { duration: 440, easing: EASE, fill: 'both', pseudoElement: '::view-transition-old(root)' });
-  root.animate({ clipPath: ['inset(100% 0 0 0)', 'inset(0 0 0 0)'] },
-    { duration: 600, easing: EASE, fill: 'both', pseudoElement: '::view-transition-new(root)' });
-}
-
-export function SheetLink({ slug, query = '', ...props }: Props) {
+export function SheetLink({ slug, query = '', warm, onPointerEnter, onFocus, ...props }: Props) {
   const router = useRouter();
   const navigating = useRef(false);
+  const link = useRef<HTMLAnchorElement>(null);
   const href = `/projects/${slug}/${query}`;
 
-  return <Link {...props} href={href} onNavigate={event => {
-    if (!document.startViewTransition || document.documentElement.dataset.motion === 'paused' ||
-        matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    event.preventDefault();
-    if (navigating.current) return;
-    navigating.current = true;
-    const arrived = () => document.querySelector(`main[data-project-detail="${slug}"]`);
-    const transition = document.startViewTransition(() => new Promise<void>(resolve => {
-      // The router commits asynchronously: capture the new view once it exists.
-      const observer = new MutationObserver(() => {
-        if (!arrived()) return;
-        window.clearTimeout(timeout);
-        observer.disconnect();
-        resolve();
+  // Coming into view (with a margin) warms the destination once; no scroll handlers.
+  useEffect(() => {
+    const element = link.current;
+    if (!warm || !element) return;
+    const observer = new IntersectionObserver(([entry]) => {
+      if (!entry?.isIntersecting) return;
+      observer.disconnect();
+      router.prefetch(href);
+      warmPlate(warm);
+    }, { rootMargin: '0px 0px 300px 0px' });
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [warm, href, router]);
+
+  const prepare = () => { router.prefetch(href); warmPlate(warm); };
+
+  return <Link {...props} ref={link} href={href}
+    onPointerEnter={event => { prepare(); onPointerEnter?.(event); }}
+    onFocus={event => { prepare(); onFocus?.(event); }}
+    onNavigate={event => {
+      if (!document.startViewTransition || document.documentElement.dataset.motion === 'paused' ||
+          matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      event.preventDefault();
+      if (navigating.current) return;
+      navigating.current = true;
+      const named: HTMLElement[] = [];
+      const name = (element: HTMLElement | null, value: string) => {
+        if (!element) return;
+        element.style.viewTransitionName = value;
+        named.push(element);
+      };
+      const unname = (element: HTMLElement | null) => element?.style.removeProperty('view-transition-name');
+      // The plate this link carries flies into the next hero, but only if it is on screen to fly from.
+      const plate = link.current?.querySelector<HTMLElement>('img[data-next-plate]') ?? null;
+      const morph = !!plate && onScreen(plate);
+      if (morph) name(plate, 'project-art');
+      // The header is the same on both pages: keep it still instead of letting it ride away with the old page.
+      name(document.querySelector<HTMLElement>('.site-header'), 'site-header');
+
+      const transition = document.startViewTransition(() => new Promise<void>(resolve => {
+        const started = performance.now();
+        let arrived = false;
+        const arrive = async (target: Element) => {
+          arrived = true;
+          observer.disconnect();
+          await within(BUDGET - (performance.now() - started), decodeHeroPlate(target));
+          if (morph) {
+            // One element per name: the old plate gives the name up if it is somehow still mounted.
+            unname(plate);
+            name(heroPlate(target), 'project-art');
+            name(target.querySelector<HTMLElement>('[data-project-name]'), 'project-name');
+          }
+          name(document.querySelector<HTMLElement>('.site-header'), 'site-header');
+          window.clearTimeout(timeout);
+          resolve();
+        };
+        // The router commits asynchronously: capture the new view once its page exists.
+        const observer = new MutationObserver(() => {
+          const target = !arrived && document.querySelector(`main[data-project-detail="${slug}"]`);
+          if (target) void arrive(target);
+        });
+        observer.observe(document.body, { childList: true, subtree: true });
+        // A slow route should never leave the current screen frozen.
+        const timeout = window.setTimeout(() => {
+          observer.disconnect();
+          transition.skipTransition();
+          resolve();
+        }, GIVE_UP);
+        router.push(href);
+      }));
+      transition.ready.then(morph ? animateMorph : animateSheets, () => {});
+      void transition.finished.finally(() => {
+        named.forEach(unname);
+        navigating.current = false;
       });
-      observer.observe(document.body, { childList: true, subtree: true });
-      // A slow route should never leave the current screen frozen.
-      const timeout = window.setTimeout(() => {
-        observer.disconnect();
-        transition.skipTransition();
-        resolve();
-      }, 700);
-      router.push(href);
-    }));
-    transition.ready.then(animateSheets, () => {});
-    void transition.finished.finally(() => { navigating.current = false; });
-  }} />;
+    }} />;
 }

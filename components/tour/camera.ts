@@ -1,11 +1,15 @@
 // The tour camera: while the portfolio tour talks, the page outside one rounded
-// window dims to about .55, crop marks sit on the window's corners with a
-// "SHEET 02 · HOW" tag, and the exact words the voice is talking about get an
-// ink underline on the page (found with Range.getClientRects), with a dashed
-// leader from the spoken word in the caption bar. Between steps the camera lifts,
-// the page travels (a quick fade for long jumps, so it never races), and the
-// window lands on the next frame with a FLIP morph. Transforms and opacity only.
-// Everything is instant with reduced motion or while motion is paused.
+// window dims to about .55, crop marks sit on the window's corners, and the exact
+// words the voice is talking about get an ink underline on the page (found with
+// Range.getClientRects), with a dashed leader from the spoken word in the caption
+// bar. The caption bar says which step this is; the camera carries no label.
+// A frame taller than the room between the header and the bar is cropped: the
+// window's edges fall between text blocks (never through a line, a tag or a
+// button) and the phrases the voice underlines stay inside it.
+// Between steps the camera lifts, the page travels (a quick fade for long jumps,
+// so it never races), and the window lands on the next frame with a FLIP morph.
+// Transforms and opacity only. Everything is instant with reduced motion or while
+// motion is paused.
 import type { TourStep } from '@/lib/narration';
 import { captionWords } from '@/lib/voice';
 import { DUR, EASE } from '../motion-tokens';
@@ -39,7 +43,6 @@ const MARKS: Record<string, [said: string, page: string][]> = {
 
 const norm = (text: string) => text.replace(/[‐‑‒]/g, '-').replace(/ /g, ' ').toLowerCase();
 const wordKey = (word: string) => norm(word).replace(/[^a-z0-9-]/g, '');
-const pad = (value: number) => String(value).padStart(2, '0');
 const phone = () => innerWidth <= 760;
 
 /** A Range for the first occurrence of `phrase` in the text of `roots`. */
@@ -73,6 +76,38 @@ function union(elements: HTMLElement[]): Rect | null {
   return { x, y, w: Math.max(...boxes.map(box => box.right)) - x, h: Math.max(...boxes.map(box => box.bottom)) - y };
 }
 
+/** Text blocks a window edge must not cut through: headline lines, paragraphs, tags, links, buttons. */
+const BLOCKS = 'h1 .line, h2, h3, h4, p, li, a, button, dt, dd, label, input, textarea, select, [class*="eyebrow"]';
+
+/** The innermost text blocks inside `frames` (a block that holds another non-inline block yields to it), as viewport boxes. */
+function blocks(frames: HTMLElement[]) {
+  const all = frames.flatMap(frame => Array.from(frame.querySelectorAll<HTMLElement>(BLOCKS)));
+  return all
+    .filter(element => !all.some(other => other !== element && element.contains(other) && getComputedStyle(other).display !== 'inline'))
+    .map(element => element.getBoundingClientRect())
+    .filter(box => box.width > 1 && box.height > 1);
+}
+
+/** The vertical span the window shows, relative to the frame box's top, when the padded frame is taller than `room`. */
+type Crop = { top: number; bottom: number };
+function cropFrame(frames: HTMLElement[], box: Rect, room: number, padding: number, focus: { top: number; bottom: number } | null): Crop | null {
+  const list = blocks(frames).filter(b => b.bottom > box.y && b.top < box.y + box.h);
+  // Each block offers an edge `padding` above and below it, pulled in to its neighbour when they sit closer
+  // (headline lines touch); an edge that crosses any block (in either column) is no edge.
+  const crosses = (edge: number) => list.some(b => b.top < edge - .5 && b.bottom > edge + .5);
+  const tops = [box.y - padding, ...list.map(b => Math.max(b.top - padding, ...list.filter(o => o.bottom <= b.top + .5).map(o => o.bottom)))]
+    .filter(edge => !crosses(edge)).sort((a, b) => a - b);
+  const bottoms = [box.y + box.h + padding, ...list.map(b => Math.min(b.bottom + padding, ...list.filter(o => o.top >= b.bottom - .5).map(o => o.top)))]
+    .filter(edge => !crosses(edge)).sort((a, b) => b - a);
+  for (const top of tops) {
+    if (focus && top > focus.top) break;
+    const bottom = bottoms.find(edge => edge > top && edge - top <= room);
+    if (bottom === undefined || (focus && bottom < focus.bottom)) continue;
+    return { top: top - box.y, bottom: bottom - box.y };
+  }
+  return null;
+}
+
 /** Resolves on `scrollend`, soon if nothing scrolls at all, and at the latest after `max` ms. */
 function settle(max: number) {
   return new Promise<void>(resolve => {
@@ -102,11 +137,14 @@ export class TourCamera {
   private root = document.createElement('div');
   private window: HTMLElement;
   private corners: HTMLElement[];
-  private tag: HTMLElement;
   private ink: HTMLElement;
   private leader: HTMLElement | null = null;
   private rect: Rect | null = null;
   private frames: HTMLElement[] = [];
+  /** The part of the frame the window shows (null: all of it), and the step it was worked out for. */
+  private crop: Crop | null = null;
+  private step: TourStep | null = null;
+  private cropSize = '';
   private marks: Mark[] = [];
   private travelling = false;
   private token = 0;
@@ -125,7 +163,6 @@ export class TourCamera {
       el(`${corner} -mt-[18px] border-b-[1.5px] border-l-[1.5px]`, this.root),
       el(`${corner} -ml-[18px] -mt-[18px] border-b-[1.5px] border-r-[1.5px]`, this.root),
     ];
-    this.tag = el('absolute bottom-[calc(100%+7px)] left-0 whitespace-nowrap rounded-[4px] bg-accent px-2 py-[4px] font-mono text-[10px] font-semibold uppercase leading-none tracking-[1.2px] text-bg', this.corners[0], 'span');
     this.ink = el('absolute inset-0', this.root);
     document.body.append(this.root);
     addEventListener('scroll', this.schedule, { passive: true });
@@ -133,7 +170,7 @@ export class TourCamera {
   }
 
   /** Travels to `step` and lands the window on it. Resolves when the narration can start. */
-  async aim(step: TourStep, index: number, total: number) {
+  async aim(step: TourStep) {
     const token = ++this.token;
     const still = motionReduced();
     this.clearMarks();
@@ -145,15 +182,18 @@ export class TourCamera {
     if (!this.frames.length) this.frames = [target];
     // The landing never replays an entrance: whatever waits to reveal in the target shows now.
     target.querySelectorAll('.will-reveal:not(.revealed)').forEach(item => item.classList.add('revealed'));
-    this.tag.textContent = `Sheet ${pad(index + 1)} / ${pad(total)} · ${step.sheet}`;
+    this.step = step;
 
     const { top: availTop, bottom: availBottom } = this.area();
     document.documentElement.style.scrollPaddingBottom = `${innerHeight - availBottom + 10}px`;
     const box = union(this.frames) ?? union([target])!;
     const room = availBottom - availTop;
+    this.crop = step.project !== undefined ? null : this.cropFor(step, box);
+    // The window's own top and height: the frame (padded) or its crop, centred in the room when it is shorter.
+    const view = this.crop ?? { top: -this.padding(), bottom: box.h + this.padding() };
     const destination = step.project !== undefined
       ? target.getBoundingClientRect().top + scrollY - availTop
-      : box.y + scrollY - availTop - Math.max(0, (room - box.h) / 2);
+      : box.y + view.top + scrollY - availTop - Math.max(0, (room - (view.bottom - view.top)) / 2);
     const far = Math.abs(destination - scrollY) > innerHeight * 1.5;
     const behavior: ScrollBehavior = still || far ? 'instant' : scrollBehavior();
     const go = () => {
@@ -186,21 +226,39 @@ export class TourCamera {
     if (!still) await new Promise(resolve => setTimeout(resolve, DUR.base));
   }
 
-  /** The visible area between the header and the caption bar. */
+  /** The visible area between the header and the caption bar (the crop marks stand 8px outside the window). */
   private area() {
     const header = document.querySelector('.site-header')?.getBoundingClientRect().bottom ?? 0;
     const bar = document.querySelector<HTMLElement>('[data-tour-bar]');
     const barTop = bar ? bar.offsetTop : innerHeight;
-    return { top: header + (phone() ? 36 : 50), bottom: barTop - (phone() ? 12 : 18) };
+    return { top: header + (phone() ? 18 : 24), bottom: barTop - (phone() ? 12 : 18) };
   }
 
-  /** The window rect: the frame, padded, clamped to the visible area. */
+  private padding() { return phone() ? 10 : 18; }
+
+  /** How much of the frame fits (see cropFrame), keeping the step's underlined phrases in view. */
+  private cropFor(step: TourStep, box: Rect) {
+    this.cropSize = `${innerWidth}x${innerHeight}`;
+    const { top, bottom } = this.area(), padding = this.padding();
+    // A frame that fits needs no crop; one a screen tall (a pinned scene, like the project rail) fills the area as it is.
+    if (box.h + padding * 2 <= bottom - top || box.h >= innerHeight) return null;
+    const phrases = (MARKS[step.id] ?? []).map(([, phrase]) => findPhrase(this.frames, phrase)?.getBoundingClientRect())
+      .filter(rect => rect && rect.height && rect.right > 0 && rect.left < innerWidth) as DOMRect[];
+    const focus = phrases.length ? { top: Math.min(...phrases.map(rect => rect.top)), bottom: Math.max(...phrases.map(rect => rect.bottom)) } : null;
+    const crop = cropFrame(this.frames, box, bottom - top, padding, focus);
+    // A sliver is worse than an edge through the page: keep crops of at least half the room.
+    return crop && crop.bottom - crop.top >= (bottom - top) / 2 ? crop : null;
+  }
+
+  /** The window rect: the frame (or its crop), padded, clamped to the visible area. */
   private measure(): Rect | null {
     const box = union(this.frames);
     if (!box) return null;
-    const padding = phone() ? 10 : 18, { top: availTop, bottom: availBottom } = this.area();
-    const x = Math.max(box.x - padding, phone() ? 8 : 14), y = Math.max(box.y - padding, availTop);
-    const right = Math.min(box.x + box.w + padding, innerWidth - (phone() ? 8 : 14)), bottom = Math.min(box.y + box.h + padding, availBottom);
+    if (this.step && this.step.project === undefined && this.cropSize !== `${innerWidth}x${innerHeight}`) this.crop = this.cropFor(this.step, box);
+    const padding = this.padding(), { top: availTop, bottom: availBottom } = this.area();
+    const view = this.crop ?? { top: -padding, bottom: box.h + padding };
+    const x = Math.max(box.x - padding, phone() ? 8 : 14), y = Math.max(box.y + view.top, availTop);
+    const right = Math.min(box.x + box.w + padding, innerWidth - (phone() ? 8 : 14)), bottom = Math.min(box.y + view.bottom, availBottom);
     return right - x > 40 && bottom - y > 40 ? { x, y, w: right - x, h: bottom - y } : null;
   }
 

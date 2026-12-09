@@ -7,13 +7,14 @@
 // Rings, glow and tags are CSS; the blueprint plate behind the arch (decorative
 // line art drawn by ChatGPT, see scripts/blueprint-plate.py), the depth
 // parallax and the drafting crosshair load later (components/enhance/portrait-fx.ts).
-// Each ring turns on a wrapper div because Chrome runs a rotating <svg> on the
-// main thread instead of the compositor. The draft SVGs use the portrait's own
-// units: 1 = 1% of the portrait width (the box is 100 × 133.33).
+// The orbit and dotted rings turn on a wrapper div because Chrome runs a rotating
+// <svg> on the main thread instead of the compositor. The dial does not turn: its
+// lettering runs on the upper arc only (215° to 355°, clear of the tags beside it).
+// The draft SVGs use the portrait's own units: 1 = 1% of the portrait width (the box is 100 × 133.33).
 // The photo is 112% of the portrait box, which is 280/310/330/400/440px wide by breakpoint.
 const sizes = '(max-width: 380px) 314px, (max-width: 760px) 347px, (max-width: 1100px) 370px, (min-width: 1500px) 493px, 448px';
 const sources = (format: 'avif' | 'webp') => [480, 720, 960].map(width => `/hero/portrait-${width}.${format} ${width}w`).join(', ');
-const ring = 'PRIYANSH DOBARIYA · FULL-STACK & APPLIED AI ENGINEER · ';
+const ring = 'PRIYANSH DOBARIYA · FULL-STACK & APPLIED AI ENGINEER';
 const RINGS = [45, 54, 62.4];
 
 export function HeroPortrait() {
@@ -24,11 +25,12 @@ export function HeroPortrait() {
       <div className="portrait-plate" aria-hidden="true"><div className="plate-reveal"><div className="plate-art"/></div></div>
       <div className="portrait-arch" aria-hidden="true"/>
       <i className="draft-cx" aria-hidden="true"/><i className="draft-cy" aria-hidden="true"/>
-      <div className="portrait-dial" aria-hidden="true"><div className="ring-spin"><svg viewBox="-100 -100 200 200">
+      <div className="portrait-dial" aria-hidden="true"><svg viewBox="-100 -100 200 200">
         <circle r="99" className="ring-ticks"/>
-        <path id="portrait-ring-path" d="M0,-88a88,88 0 1,1 0,176a88,88 0 1,1 0,-176" fill="none" stroke="none"/>
-        <text className="ring-text"><textPath href="#portrait-ring-path" textLength="552" lengthAdjust="spacing">{ring.repeat(3)}</textPath></text>
-      </svg></div></div>
+        {/* From the left (180°) clockwise; the lettering starts 35° along and spans 140° (2π·88 = 553 per turn). */}
+        <path id="portrait-ring-path" d="M-88,0a88,88 0 1,1 176,0a88,88 0 1,1 -176,0" fill="none" stroke="none"/>
+        <text className="ring-text"><textPath href="#portrait-ring-path" startOffset="53.8" textLength="215" lengthAdjust="spacing">{ring}</textPath></text>
+      </svg></div>
       <div className="portrait-ring ring-orbit" aria-hidden="true"><div className="ring-spin"><svg viewBox="-100 -100 200 200">
         <circle r="99" className="ring-line"/>
         <path d="M0,-103v8M103,0h-8M0,103v-8M-103,0h8" className="ring-line"/>
@@ -49,10 +51,8 @@ export function HeroPortrait() {
         {RINGS.map(r => <circle key={r} pathLength={1} cx="50" cy="63" r={r} transform="rotate(-90 50 63)"/>)}
       </svg></div>
       <div className="draft-notes" aria-hidden="true"><svg viewBox="0 0 100 133.33">
-        <path d="M-12.4 60.6v4.8M-25 63h12.6M101.1 27.2l6.6-6.6h10"/>
-        <circle cx="101.1" cy="27.2" r=".9"/>
+        <path d="M-12.4 60.6v4.8M-25 63h12.6"/>
         <text x="-13.6" y="61.2" textAnchor="end">Ø 126</text>
-        <text x="108.4" y="19.4">R 63</text>
       </svg></div>
       <ul className="portrait-tags" aria-hidden="true">
         <li>Web products</li>

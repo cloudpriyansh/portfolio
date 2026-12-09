@@ -1,17 +1,12 @@
 /* Sheet change (components/sheet-head.tsx): a hairline with an ink stroke that draws itself left to right on the
-   head's own view() timeline, and a tab whose sheet number rolls over from the previous sheet. */
+   head's own view() timeline, and a tab with the sheet's title. */
 .head { grid-column:1/-1; position:relative; display:flex; justify-content:flex-end; padding-top:12px; margin-bottom:clamp(48px,6vw,84px); font:600 11px/20px var(--sans); letter-spacing:1.6px; color:var(--muted); white-space:nowrap; }
 .rule { position:absolute; inset:0 0 auto; height:1px; background:var(--line); }
 .ink { position:absolute; left:0; right:0; top:0; height:var(--stroke-ink); background:var(--accent); transform-origin:left; }
-.roll { display:inline-block; height:20px; overflow:clip; vertical-align:top; color:var(--accent); }
-.digits { display:flex; flex-direction:column; transform:translateY(-20px); }
-.digits > span { height:20px; }
 @supports (animation-timeline: view()) {
   @media (prefers-reduced-motion: no-preference) {
     :global(html:not([data-motion=paused])) .ink { animation:ink linear both; animation-timeline:view(); animation-range:cover 4% cover 34%; }
-    :global(html:not([data-motion=paused])) .digits { animation:roll linear both; animation-timeline:view(); animation-range:cover 20% cover 30%; }
   }
 }
 @keyframes ink { from { transform:scaleX(0); } }
-@keyframes roll { from { transform:none; } }
-@media (max-width:650px) { .head { margin-bottom:36px; letter-spacing:1.3px; } .title { display:none; } }
+@media (max-width:650px) { .head { margin-bottom:36px; letter-spacing:1.3px; } }

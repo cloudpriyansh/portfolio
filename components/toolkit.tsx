@@ -17,13 +17,13 @@ const withMarksFirst = (items: string[]) => [...items.filter(item => marks[item]
 const parts = skillGroups.flatMap(group => group.items.map(name => ({ name, layer: group.id })));
 const pad = (n: number) => String(n).padStart(2, '0');
 
-/* One isometric plate: top face, front edge and the layer's icon laid on the face. */
+/* One isometric plate: top face, front edge and the layer's icon laid on the face, toward its front corner so the plate above (46px up) never covers it. */
 const TOP = 'M70 0 140 40.4 70 80.8 0 40.4Z';
 const EDGE = 'M0 40.4 70 80.8 140 40.4V48.4L70 88.8 0 48.4Z';
 
 export function Toolkit() {
   return <section id="toolkit" className={`section container ${styles.stack} defer-render`} aria-labelledby="skills-title">
-    <SheetHead sheet={3} title="ASSEMBLY · 4 LAYERS"/>
+    <SheetHead title="ASSEMBLY · 4 LAYERS"/>
     <div className={styles.stackBody}><header className={styles.stackIntro}>
       <div className="eyebrow" data-reveal>03 / MY TOOLKIT</div>
       <h2 id="skills-title">The whole stack.<br/><span className="accent-serif">One builder.</span></h2>
@@ -34,7 +34,7 @@ export function Toolkit() {
         {icons.map((Icon, index) => <div key={index} className={styles.part} style={{ '--c': `${(1.5 - index) * 34}px`, top: index * 46, zIndex: 4 - index } as CSSProperties}>
           <svg className={styles.plate} viewBox="-1 -1 142 91">
             <path className={styles.edge} d={EDGE}/><path className={styles.face} d={TOP}/>
-            <g transform="translate(70 40.4) matrix(.866 .5 -.866 .5 0 0) translate(-16 -16)"><Icon size={32} strokeWidth={1.5}/></g>
+            <g transform="translate(70 60) matrix(.866 .5 -.866 .5 0 0) translate(-16 -16)"><Icon size={32} strokeWidth={1.5}/></g>
           </svg>
           <svg className={styles.glow} viewBox="-1 -1 142 91"><path d={TOP}/></svg>
           <span className={styles.leader}/><span className={styles.callout}><b>L{index + 1}</b> {skillGroups[index].label}</span>

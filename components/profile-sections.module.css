@@ -72,9 +72,12 @@
 @keyframes leader { from { transform:scaleX(0); } }
 @keyframes callout { from { opacity:0; transform:translateX(-6px); } }
 
-@media (max-width:1100px) { .model { zoom:.82; } }
+@media (max-width:1100px),(max-height:820px) { .model { zoom:.82; } }
 @media (max-width:900px) { .aboutGrid,.stackBody { grid-template-columns:1fr 1.5fr; gap:35px; } .model { zoom:.7; } }
-@media (min-width:651px) and (max-height:760px) { .stackIntro { top:24px; } .model { zoom:.75; } }
+/* Short laptops: the intro still parks 24px under the sticky header (bottom ≈ 86px); the heading and drawing shrink to fit, and below 680px tall the drawing goes. */
+@media (min-width:651px) and (max-height:820px) { .stackIntro { top:110px; }.stackIntro h2 { font-size:clamp(44px,min(5.7vw,9.5vh),80px); } }
+@media (min-width:651px) and (max-height:760px) { .model { zoom:.66; } }
+@media (min-width:651px) and (max-height:680px) { .model { display:none; } }
 @media (max-width:650px) {
   .about { padding:28px 0 50px; }.aboutGrid,.stackBody { grid-template-columns:1fr; gap:32px; }.aboutGrid { padding-bottom:40px; }
   .identity { display:grid; grid-template-columns:112px 1fr; gap:0 16px; align-items:center; padding:12px; }
@@ -86,4 +89,3 @@
   .stackIntro { position:static; }.stackIntro h2 { font-size:54px; }.stackIntro h2 br { display:none; }.stackIntro h2 > :global(.accent-serif)::before { content:' '; }.stackIntro p { max-width:100%; }.stackIntro > a,.model { display:none; }
   .layer { padding:25px 0 30px; }.layer::before { display:none; }.parts { margin-top:24px; }
 }
-@media (prefers-reduced-motion:reduce) { .stackIntro { position:static; } }

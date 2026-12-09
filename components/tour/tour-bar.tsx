@@ -59,11 +59,11 @@ export function TourBar({ label, sheet, title, text, index, total, state, playin
     <p className="sr-only" aria-live="polite">{children ? `${label} finished.` : `Step ${index + 1} of ${total}: ${title}`}</p>
     <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2 pl-4 pr-1 pt-3 sm:grid-cols-[auto_minmax(0,1fr)_auto] sm:gap-4 sm:pb-0.5 sm:pr-2.5 sm:pt-3.5">
       <div className="hidden min-w-[84px] gap-[3px] rounded-md border border-solid border-line bg-title-block px-[9px] py-[7px] font-mono text-[9.5px] font-medium uppercase leading-tight tracking-[1.3px] text-muted sm:grid" aria-hidden="true">
-        <span>SHEET</span><b className="font-mono text-[13px] font-semibold tracking-[.5px] text-accent">{pad(index + 1)} / {pad(total)}</b><span>{sheet}</span>
+        <span>Step</span><b className="font-mono text-[13px] font-semibold tracking-[.5px] text-accent">{pad(index + 1)} / {pad(total)}</b><span>{sheet}</span>
       </div>
       <div className="min-w-0">
         <div className="flex min-w-0 items-baseline gap-2.5 text-xs text-muted">
-          <span className="font-mono text-[11px] font-semibold tracking-[.6px] text-accent sm:hidden">{pad(index + 1)} / {pad(total)}</span>
+          <span className="whitespace-nowrap font-mono text-[11px] font-semibold tracking-[.6px] text-accent sm:hidden">Step {pad(index + 1)} / {pad(total)}</span>
           <span className="truncate font-semibold tracking-[.2px] text-ink">{title}</span>
         </div>
         {children ?? <p className="mb-0 mt-1.5 max-h-[9.3em] overflow-y-auto text-[15px] leading-[1.55] text-muted sm:max-h-none sm:overflow-visible sm:text-base sm:leading-[1.62]">{parts.map((part, i) => {

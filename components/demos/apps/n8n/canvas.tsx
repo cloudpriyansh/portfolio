@@ -14,7 +14,7 @@
 // The camera (./camera) frames nodes with their labels, clear of the controls.
 import '@xyflow/react/dist/base.css';
 import { Background, BackgroundVariant, Handle, Position, ReactFlow, ReactFlowProvider, getBezierPath, getSmoothStepPath, useReactFlow, useViewportStore, type Edge, type EdgeProps, type Node, type NodeProps } from '@xyflow/react';
-import { createContext, memo, useCallback, useContext, useEffect, useId, useMemo, useRef, type ReactNode } from 'react';
+import { createContext, memo, useCallback, useContext, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Check, Maximize, Minus, Plus, TriangleAlert, Zap } from 'lucide-react';
 import { NodeIcon } from './icons';
 import { reducedMotion } from './use-run';
@@ -53,12 +53,15 @@ export function portPoint(node: WfNode, handle: string, source: boolean) {
 
 type NodeData = { node: WfNode; icon?: WfIcon; status?: Status; selected: boolean };
 type FlowNode = Node<NodeData, 'n8n'>;
-type StickyData = { title: string; text: string; color: number; x: number; y: number; w: number; h: number; room: number };
+type StickyData = { i: number; title: string; text: string; color: number; x: number; y: number; w: number; h: number; room: number };
 type EdgeData = { sx: number; sy: number; tx: number; ty: number; ai: boolean; count?: number; status?: 'success' };
 
 const Select = createContext<(id: string) => void>(() => {});
 /** Type sizes: n8n's own (16px names) on desktop, a step larger on phones. */
 const Type = createContext(typeScale(false));
+/** On phones the canvas is too narrow for notes beside the subject: a note shows only while it is whole on screen or
+ *  part of the framing (`lit`), so none is cut mid-word at the edge. */
+const Notes = createContext<{ compact: boolean; lit: ReadonlySet<number> }>({ compact: false, lit: new Set() });
 
 const handleBase = 'react-flow__handle-custom !min-h-0 !min-w-0 !border-0 !bg-transparent';
 
@@ -127,6 +130,13 @@ const STICKY = ['#3b3524', '#3b3524', '#3d2b22', '#3b2329', '#24382c', '#233140'
 const STICKY_LINE = ['#6b5a2b', '#6b5a2b', '#7a4a2a', '#7a3540', '#2f6b46', '#2f5679', '#5b3f86', '#4a4a55'];
 const Sticky = memo(function Sticky({ data }: NodeProps<Node<StickyData, 'sticky'>>) {
   const tone = Math.min(7, Math.max(0, data.color));
+  const notes = useContext(Notes);
+  const whole = useViewportStore(s => {
+    if (!notes.compact) return true;
+    const [tx, ty, zoom] = s.transform, x0 = data.x * zoom + tx, y0 = data.y * zoom + ty;
+    return x0 >= -2 && y0 >= -2 && x0 + data.w * zoom <= s.width + 2 && y0 + data.h * zoom <= s.height + 2;
+  });
+  const shown = !notes.compact || whole || notes.lit.has(data.i);
   // When a note runs off the left or top of the canvas, its text slides along so the part on screen still
   // says what it is, instead of reading as a stray coloured block.
   const shift = useViewportStore(s => {
@@ -136,7 +146,7 @@ const Sticky = memo(function Sticky({ data }: NodeProps<Node<StickyData, 'sticky
     return `${Math.round(dx)} ${Math.round(dy)}`;
   });
   const [dx, dy] = shift.split(' ').map(Number);
-  return <div className="overflow-hidden rounded-[10px] px-5 py-4 text-[#e4e2dc]" style={{ width: data.w, height: data.h, background: STICKY[tone], boxShadow: `inset 0 0 0 1px ${STICKY_LINE[tone]}` }}>
+  return <div className="overflow-hidden rounded-[10px] px-5 py-4 text-[#e4e2dc] transition-opacity duration-300 motion-reduce:transition-none" style={{ width: data.w, height: data.h, background: STICKY[tone], boxShadow: `inset 0 0 0 1px ${STICKY_LINE[tone]}`, opacity: shown ? 1 : 0 }}>
     <div style={{ transform: dx || dy ? `translate(${dx}px, ${dy}px)` : undefined, maxWidth: Math.min(560, data.w - 40 - dx) }}>
       <div className="text-[20px] font-semibold leading-tight">{data.title}</div>
       <div className="mt-2 text-[15px] leading-[1.45] text-[#d8d6cf]">{data.text}</div>
@@ -222,7 +232,7 @@ function Inner({ wf, statuses, edgeCounts, selected, onSelect, follow, focus, fr
 
   const nodes = useMemo<Node[]>(() => [
     // Sticky notes ignore the pointer, so a drag on one pans and a click passes through.
-    ...wf.stickies.map((s, i): Node<StickyData, 'sticky'> => ({ id: `sticky-${i}`, type: 'sticky', position: { x: s.x, y: s.y }, width: s.w, height: s.h, zIndex: 0, draggable: false, selectable: false, focusable: false, style: { pointerEvents: 'none' }, data: { title: s.title, text: s.text, color: s.color, x: s.x, y: s.y, w: s.w, h: s.h, room: titleRoom(s) } })),
+    ...wf.stickies.map((s, i): Node<StickyData, 'sticky'> => ({ id: `sticky-${i}`, type: 'sticky', position: { x: s.x, y: s.y }, width: s.w, height: s.h, zIndex: 0, draggable: false, selectable: false, focusable: false, style: { pointerEvents: 'none' }, data: { i, title: s.title, text: s.text, color: s.color, x: s.x, y: s.y, w: s.w, h: s.h, room: titleRoom(s) } })),
     ...wf.nodes.map((node): FlowNode => ({ id: node.id, type: 'n8n', position: { x: node.x, y: node.y }, width: node.w, height: node.h, zIndex: 2, draggable: false, selectable: false, focusable: false,
       data: { node, icon: wf.icons[node.icon], status: statuses[node.id], selected: selected === node.id } })),
   ], [wf, statuses, selected]);
@@ -239,7 +249,8 @@ function Inner({ wf, statuses, edgeCounts, selected, onSelect, follow, focus, fr
 
   const geo = useMemo(() => {
     const boxes = new Map(wf.nodes.map(node => [node.id, nodeBox(node, compact, portLabel)]));
-    const items: Item[] = [...wf.nodes.map(node => ({ box: boxes.get(node.id)! })), ...wf.stickies.map(stickyItem)];
+    // On phones notes off the subject are hidden (Notes), so the camera need not keep them whole.
+    const items: Item[] = [...wf.nodes.map(node => ({ box: boxes.get(node.id)! })), ...(compact ? [] : wf.stickies.map(stickyItem))];
     return { boxes, items };
   }, [wf, compact]);
   const floor = compact ? FLOOR.compact : FLOOR.desktop;
@@ -250,13 +261,21 @@ function Inner({ wf, statuses, edgeCounts, selected, onSelect, follow, focus, fr
   const size = () => { const el = box.current; return el && el.clientWidth && el.clientHeight ? { width: el.clientWidth, height: el.clientHeight } : null; };
 
   const boxesOf = useCallback((ids: string[]) => ids.flatMap(id => geo.boxes.get(id) ?? []), [geo]);
-  /** The titles of the sticky notes that belong with these nodes (lined up with them, overlapping or just above or below). */
-  const notesFor = useCallback((ids: string[]) => {
+  /** The sticky notes that belong with these nodes (lined up with them, overlapping or just above or below). */
+  const notesNear = useCallback((ids: string[]) => {
     const list = boxesOf(ids);
-    if (!list.length) return [];
+    if (!list.length) return { near: null, notes: [] as number[] };
     const near = unionAll(list), { x0, x1, y0, y1 } = near;
-    return wf.stickies.flatMap(n => Math.min(x1, n.x + n.w) - Math.max(x0, n.x) > Math.min(n.w, x1 - x0) * .6 && n.y < y1 + 200 && n.y + n.h > y0 - 200 ? [titleStrip(n, near)] : []);
+    return { near, notes: wf.stickies.flatMap((n, i) => Math.min(x1, n.x + n.w) - Math.max(x0, n.x) > Math.min(n.w, x1 - x0) * .6 && n.y < y1 + 200 && n.y + n.h > y0 - 200 ? [i] : []) };
   }, [boxesOf, wf]);
+  /** Their titles, to frame along with the nodes. */
+  const notesFor = useCallback((ids: string[]) => {
+    const { near, notes } = notesNear(ids);
+    return near ? notes.map(i => titleStrip(wf.stickies[i], near)) : [];
+  }, [notesNear, wf]);
+  // Phones: the notes framed with the start view; any other framing shows only notes that are whole on screen.
+  const [lit, setLit] = useState<number[]>([]);
+  const noteView = useMemo(() => ({ compact, lit: new Set(lit) }), [compact, lit]);
 
   /** Where the zoom group, Execute and Chat buttons sit, in canvas px (unscaled), with a little air around them. */
   const avoid = () => {
@@ -300,7 +319,10 @@ function Inner({ wf, statuses, edgeCounts, selected, onSelect, follow, focus, fr
     return () => { observer.disconnect(); window.clearTimeout(timer); };
   }, [look]);
 
-  const fitHome = useCallback((ms = 0) => look([...boxesOf(home), ...notesFor(home)], { ms }), [look, boxesOf, notesFor, home]);
+  const fitHome = useCallback((ms = 0) => {
+    setLit(notesNear(home).notes);
+    return look([...boxesOf(home), ...notesFor(home)], { ms });
+  }, [look, boxesOf, notesFor, notesNear, home]);
   // Zoom to fit shows the whole workflow, as n8n does, still clear of the controls.
   const fitAll = useCallback(() => {
     if (look([unionAll(geo.items.map(item => item.box))], { ms: 450, minZoom: .03, maxZoom: .95 })) onFitAll?.();
@@ -328,6 +350,7 @@ function Inner({ wf, statuses, edgeCounts, selected, onSelect, follow, focus, fr
   const keep = useCallback((core: Box[], all: Box[], ms: number) => {
     const area = size();
     if (!area || !core.length) return;
+    setLit([]);
     const now = rf.getViewport();
     const zoom = Math.min(.95, Math.max(now.zoom, floor));
     if (Math.abs(zoom - now.zoom) < .001 && inView(core, now, area.width, area.height, band)) return;
@@ -338,7 +361,9 @@ function Inner({ wf, statuses, edgeCounts, selected, onSelect, follow, focus, fr
   useEffect(() => { if (focus) keep(boxesOf([focus.id]), boxesOf([focus.id]), 420); }, [focus, keep, boxesOf]);
   useEffect(() => {
     // On phones a toast sits over the top of the canvas when a run ends.
-    if (frame?.ids.length) look([...boxesOf(frame.ids), ...(compact ? [] : notesFor(frame.ids))], { ms: 700, top: compact ? 76 : undefined });
+    if (!frame?.ids.length) return;
+    setLit([]);
+    look([...boxesOf(frame.ids), ...(compact ? [] : notesFor(frame.ids))], { ms: 700, top: compact ? 76 : undefined });
   }, [frame, look, boxesOf, notesFor, compact]);
 
   const zoom = (factor: number) => { last.current = null; if (factor > 1) rf.zoomIn({ duration: duration(200) }); else rf.zoomOut({ duration: duration(200) }); };
@@ -354,6 +379,7 @@ function Inner({ wf, statuses, edgeCounts, selected, onSelect, follow, focus, fr
     </svg>
     <Markers.Provider value={markers}>
       <Type.Provider value={type}>
+        <Notes.Provider value={noteView}>
         <Select.Provider value={onSelect}>
           {/* onNodeClick gives the nodes pointer events (xyflow turns them off for read-only nodes), so a visitor's click or tap opens the details. */}
           <ReactFlow nodes={nodes} edges={edges} nodeTypes={nodeTypes} edgeTypes={edgeTypes}
@@ -361,10 +387,13 @@ function Inner({ wf, statuses, edgeCounts, selected, onSelect, follow, focus, fr
             zoomOnScroll={false} zoomOnDoubleClick={false} panOnScroll={false} preventScrolling={false} zoomOnPinch
             onNodeClick={(_, node) => { if (node.type === 'n8n') onSelect(node.id); }}
             onMoveStart={event => { if (event) last.current = null; }}
-            onPaneClick={() => onSelect(null)} proOptions={{ hideAttribution: true }} style={{ background: C.canvas }}>
+            onPaneClick={() => onSelect(null)} proOptions={{ hideAttribution: true }} style={{ background: C.canvas }}
+            // Phones: whatever the frame cuts fades out over 16px instead of ending mid-word.
+            className={compact ? '[mask-composite:intersect] [mask-image:linear-gradient(90deg,#0000,#000_16px,#000_calc(100%_-_16px),#0000),linear-gradient(#0000,#000_16px,#000_calc(100%_-_16px),#0000)]' : undefined}>
             <Background variant={BackgroundVariant.Dots} gap={20} size={1.4} color={C.dot} bgColor={C.canvas}/>
           </ReactFlow>
         </Select.Provider>
+        </Notes.Provider>
       </Type.Provider>
     </Markers.Provider>
     <div ref={controls} className={`absolute ${compact ? 'bottom-3 left-3' : 'bottom-4 left-4'} z-10 flex items-center gap-0.5 rounded-[10px] border border-white/10 bg-[#26262a]/95 p-1 shadow-[0_6px_18px_rgba(0,0,0,.35)]`}>

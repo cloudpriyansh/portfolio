@@ -1,0 +1,119 @@
+/* Fig. NN.3 · System drawing (components/arch-drawing.tsx). A grid sheet in the site's drafting inks: frames in ink,
+   construction (grid, crop marks, column letters) in --draft (deep green by day, cyanotype by night), lit parts in
+   --accent. The resting styles below are the finished drawing: that is what shows without scroll timelines, with
+   reduced motion and when the visitor pauses motion. Every animated element carries its range in --r (and the legend
+   its phone range in --rm); only opacity, transform, stroke-dashoffset and offset-distance animate. */
+
+/* .pin is a size container on whatever row it is mounted in; .track carries the pin and the view timeline. */
+.pin { --draft: var(--accent); container: arch / inline-size; margin-top: 36px; }
+:global(:root[data-theme=dark]) .pin { --draft: #a9d0e6; }
+.track {
+  /* The sheet: up to 1200px, never wider than its row, and capped so the pinned sheet always fits under the header.
+     164px = caption, sheet padding, legend and borders; 50px = side padding and borders. */
+  --w: min(1200px, 100cqw, (100vh - 300px) * var(--vw) / var(--vh) + 50px);
+  --fig-h: calc((var(--w) - 50px) * var(--vh) / var(--vw) + 164px);
+  --top: max(100px, 46px + (100vh - var(--fig-h)) / 2);
+}
+.fig { width: var(--w); margin-inline: auto; border: 1px solid var(--line); border-radius: 14px; background: var(--bg); overflow: hidden; }
+
+.head { display: flex; justify-content: space-between; align-items: center; gap: 16px; height: 42px; padding: 0 18px; border-bottom: 1px solid var(--line); font: 600 10.5px/1 var(--sans); letter-spacing: 1.6px; text-transform: uppercase; color: var(--muted); white-space: nowrap; }
+.head i { font-style: normal; color: var(--accent); }
+.head > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.hint { flex: none; }
+
+/* The sheet: a 28px grid with crop marks. */
+.sheet {
+  --rule: color-mix(in srgb, var(--draft) 9%, transparent);
+  position: relative; padding: 40px 24px 24px;
+  background: linear-gradient(var(--rule) 1px, transparent 1px) center / 28px 28px, linear-gradient(90deg, var(--rule) 1px, transparent 1px) center / 28px 28px;
+}
+.sheet::before { content: ''; position: absolute; inset: 10px; border: 1px solid color-mix(in srgb, var(--draft) 50%, transparent); pointer-events: none;
+  -webkit-mask: conic-gradient(at 14px 14px, #0000 75%, #000 0) 0 0 / calc(100% - 14px) calc(100% - 14px);
+  mask: conic-gradient(at 14px 14px, #0000 75%, #000 0) 0 0 / calc(100% - 14px) calc(100% - 14px); }
+
+.plot { position: relative; container-type: inline-size; aspect-ratio: var(--vw) / var(--vh); }
+.stripPlot { display: none; }
+.svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+
+/* Strokes. Paths are pathLength=1, so a dash of 1 is the whole path and the offset draws it. */
+.fill { fill: var(--bg); }
+.ink { fill: none; stroke: color-mix(in srgb, var(--ink) 64%, transparent); stroke-width: 1.15; stroke-linejoin: round; stroke-dasharray: 1; }
+.leader { fill: none; stroke: color-mix(in srgb, var(--ink) 40%, transparent); stroke-width: 1.1; stroke-linejoin: round; stroke-linecap: round; stroke-dasharray: 1; }
+/* Lit parts are accent overlays faded by opacity (animating the fill/stroke colour itself rendered black or yellow). */
+.lit { fill: var(--accent); fill-opacity: .1; stroke: var(--accent); stroke-width: 1.7; stroke-linejoin: round; opacity: .5; }
+.litLeader { fill: none; stroke: var(--accent); stroke-width: 1.7; stroke-linejoin: round; stroke-linecap: round; stroke-dasharray: 1; opacity: .5; }
+.ring { fill: none; stroke: var(--accent); stroke-width: 1; stroke-dasharray: 3 4; opacity: 0; }
+.dot { fill: var(--accent); stroke: var(--bg); stroke-width: 2.5; offset-rotate: 0deg; offset-distance: 100%; }
+
+/* Column letters (sheet) or band letters (strip). */
+.plot .marks { position: absolute; inset: 0; margin: 0; padding: 0; list-style: none; pointer-events: none; }
+.plot .marks li { position: absolute; top: -29px; margin: 0; translate: -50% 0; font: 600 10px/1 var(--sans); letter-spacing: 1.5px; color: color-mix(in srgb, var(--draft) 75%, var(--muted)); }
+.plot .marks li::after { content: ''; position: absolute; left: 50%; top: 15px; width: 1px; height: 7px; background: color-mix(in srgb, var(--draft) 45%, transparent); }
+
+/* Labels are HTML over the drawing, sized with it (1 viewBox unit = --u). */
+.plot .labels { --u: calc(100cqw / var(--vw)); position: absolute; inset: 0; margin: 0; padding: 0; list-style: none; }
+.labels .node { position: absolute; display: flex; flex-direction: column; justify-content: center; gap: calc(2.5 * var(--u)); margin: 0; padding: 0 calc(13 * var(--u)); color: var(--ink); }
+.labels .node:is([data-kind=input], [data-kind=output]) { padding-inline: calc(20 * var(--u)); }
+.labels .node:is([data-kind=data], [data-kind=human]) { padding-right: calc(24 * var(--u)); }
+.kind { font: 700 max(7.5px, 8.3 * var(--u))/1.2 var(--sans); letter-spacing: .14em; text-transform: uppercase; color: var(--accent); }
+.label { font: 600 max(11px, 13.4 * var(--u))/1.16 var(--heading); letter-spacing: -.01em; }
+.note { font: 500 max(9px, 9.6 * var(--u))/1.25 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; color: var(--muted); }
+
+/* The step legend: each step's rule draws as it lights. */
+.legend { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--line); }
+.legend .step { position: relative; display: flex; align-items: baseline; gap: 8px; min-height: 56px; margin: 0; padding: 19px 16px 12px; border-left: 1px solid var(--line); font: 500 13.5px/1.35 var(--sans); color: var(--ink); }
+.legend .step:first-child { border-left: 0; }
+.step b { font: 600 11px/1 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; color: var(--accent); }
+.step::before { content: ''; position: absolute; left: 0; right: 0; top: -1px; height: var(--stroke-ink); background: var(--accent); transform-origin: left; }
+
+/* Narrow rows (phones): the columns become bands read top to bottom, inked as they scroll in; no pin. */
+.stripPlot { --ms: calc(100cqw / 320); max-width: 420px; margin-inline: auto; }
+.legend { --ms: calc(min(420px, 100cqw - 26px) / 320); --mo: 55px; }
+.svg { --mo: 55px; }
+@container arch (width < 560px) {
+  .fig { width: 100%; border-radius: 12px; }
+  .head { height: 40px; padding: 0 14px; font-size: 10px; letter-spacing: 1.2px; }
+  .wide { display: none; }
+  .sheet { padding: 14px 12px 16px; }
+  .sheet::before { inset: 6px; }
+  .sheetPlot { display: none; }
+  .stripPlot { display: block; }
+  .plot .marks li { translate: -50% -50%; }
+  .plot .marks li::after { display: none; }
+  .legend { grid-template-columns: minmax(0, 1fr); }
+  .legend .step { min-height: 0; padding: 14px 14px 13px; border-left: 0; border-top: 1px solid var(--line); font-size: 14px; }
+  .legend .step:first-child { border-top: 0; }
+}
+@media (max-width: 760px) { .pin { margin-top: 28px; } }
+
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    /* The pinned span: the view timeline is inset to exactly the stretch where the sheet is stuck. */
+    :global(html:not([data-motion=paused])) .track { height: 250vh; view-timeline: --arch block; view-timeline-inset: var(--top) max(0px, 100vh - var(--top) - var(--fig-h)); }
+    :global(html:not([data-motion=paused])) .fig { position: sticky; top: var(--top); }
+    :global(html:not([data-motion=paused])) :is(.ink, .leader) { animation: draw linear both; animation-timeline: --arch; animation-range: var(--r); }
+    :global(html:not([data-motion=paused])) :is(.fill, .node) { animation: appear linear both; animation-timeline: --arch; animation-range: var(--r); }
+    :global(html:not([data-motion=paused])) .lit { animation: light linear both; animation-timeline: --arch; animation-range: var(--r); }
+    :global(html:not([data-motion=paused])) .litLeader { animation: trace linear both; animation-timeline: --arch; animation-range: var(--r); }
+    :global(html:not([data-motion=paused])) .ring { animation: focus linear both; animation-timeline: --arch; animation-range: var(--r); }
+    :global(html:not([data-motion=paused])) .dot { animation-name: var(--dot); animation-timing-function: linear; animation-fill-mode: both; animation-timeline: --arch; animation-range: var(--r); }
+    :global(html:not([data-motion=paused])) .dotStrip { animation-name: travel; }
+    :global(html:not([data-motion=paused])) .step { animation: current linear both; animation-timeline: --arch; animation-range: var(--r); }
+    :global(html:not([data-motion=paused])) .step::before { animation: rule linear both; animation-timeline: --arch; animation-range: var(--r); }
+    @container arch (width < 560px) {
+      :global(html:not([data-motion=paused])) .track { height: auto; view-timeline-inset: 0; }
+      :global(html:not([data-motion=paused])) .fig { position: relative; top: auto; }
+      :global(html:not([data-motion=paused])) :is(.step, .step::before) { animation-range: var(--rm); }
+    }
+  }
+}
+
+@keyframes draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@keyframes appear { from { opacity: 0; } to { opacity: 1; } }
+/* A step lights, holds while it is the current one, then settles to half strength as the next one lights. */
+@keyframes light { 0% { opacity: 0; } 16%, 80% { opacity: 1; } 100% { opacity: .5; } }
+@keyframes trace { 0% { stroke-dashoffset: 1; opacity: 1; } 32% { stroke-dashoffset: 0; } 80% { opacity: 1; } 100% { stroke-dashoffset: 0; opacity: .5; } }
+@keyframes focus { 0%, 100% { opacity: 0; } 15%, 85% { opacity: 1; } }
+@keyframes travel { 0% { offset-distance: 0%; opacity: 0; } 4% { opacity: 1; } 100% { offset-distance: 100%; opacity: 1; } }
+@keyframes current { 0% { opacity: .45; } 16%, 80% { opacity: 1; } 100% { opacity: .78; } }
+@keyframes rule { 0% { transform: scaleX(0); } 32%, 100% { transform: scaleX(1); } }

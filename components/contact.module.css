@@ -14,7 +14,7 @@
 @media (hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference) { .lamp { display:block; } .form:is(:hover,:focus-within) .lamp { opacity:1; } }
 :global(html[data-motion=paused]) .lamp { display:none; }
 .row { display:grid; grid-template-columns:1fr 1fr; gap:20px; }
-.field { display:block; margin-bottom:22px; font-size:14px; line-height:1.6; }
+.field { position:relative; display:block; margin-bottom:22px; font-size:14px; line-height:1.6; }
 .labelRow { display:flex; justify-content:space-between; align-items:baseline; gap:12px; }.code { font:600 10px var(--sans); letter-spacing:1.4px; color:var(--muted); transition:color var(--dur-quick); }.field:focus-within .code { color:var(--accent); }
 .optional { color:var(--muted); font-weight:400; }
 .control { position:relative; display:block; margin-top:9px; }
@@ -28,10 +28,13 @@
 .control::before { content:''; position:absolute; inset:-7px; pointer-events:none; opacity:0; transform:scale(1.03); transition:opacity var(--dur-quick),transform var(--dur-base) var(--ease-out);
   background:linear-gradient(var(--accent),var(--accent)) 0 0/12px 1.5px,linear-gradient(var(--accent),var(--accent)) 0 0/1.5px 12px,linear-gradient(var(--accent),var(--accent)) 100% 0/12px 1.5px,linear-gradient(var(--accent),var(--accent)) 100% 0/1.5px 12px,linear-gradient(var(--accent),var(--accent)) 0 100%/12px 1.5px,linear-gradient(var(--accent),var(--accent)) 0 100%/1.5px 12px,linear-gradient(var(--accent),var(--accent)) 100% 100%/12px 1.5px,linear-gradient(var(--accent),var(--accent)) 100% 100%/1.5px 12px; background-repeat:no-repeat; }
 .control:focus-within::before { opacity:1; transform:none; }
-.valid { position:absolute; right:12px; bottom:-8px; padding:0 6px; background:linear-gradient(var(--surface) 50%,var(--bg) 50%); font:700 9.5px/16px var(--sans); letter-spacing:1.4px; color:var(--accent); opacity:0; transform:translateY(3px); transition:opacity var(--dur-quick),transform var(--dur-base) var(--ease-out); pointer-events:none; }
+/* The tag sits on the field's frame: only the half inside it is filled (so the frame line breaks), the outer half stays clear over the sheet and its lamp. On the textarea it sits on the top edge, clear of the counter. */
+.valid { position:absolute; right:12px; bottom:-8px; padding:0 6px; background:linear-gradient(var(--to,180deg),var(--surface) calc(50% + 1px),transparent 0); font:700 9.5px/16px var(--sans); letter-spacing:1.4px; color:var(--accent); opacity:0; transform:translateY(3px); transition:opacity var(--dur-quick),transform var(--dur-base) var(--ease-out); pointer-events:none; }
 .control:has(:is(input,textarea):user-valid:not(:placeholder-shown)) .valid,.control:has(select:user-valid option:checked:not([value=""])) .valid { opacity:1; transform:none; }
 .control:has(:user-invalid) :is(input,textarea) { border-color:var(--warn); }.control:has(:user-invalid) :is(input,textarea):focus { box-shadow:0 0 0 1px var(--warn); }
-.hint { display:none; margin-top:8px; font-size:12.5px; line-height:1.5; color:var(--warn); }.field:has(:user-invalid) .hint { display:block; }
+.control:has(textarea) .valid { top:-8px; bottom:auto; --to:0deg; }
+/* One line in the field's bottom margin, so showing it never moves the form. */
+.hint { display:none; position:absolute; left:0; right:0; top:calc(100% + 3px); font-size:12px; line-height:18px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; color:var(--warn); }.field:has(:user-invalid) .hint { display:block; }
 .note { display:flex; justify-content:space-between; gap:12px; margin-top:8px; font-size:12px; line-height:1.5; color:var(--muted); }.field:has(:user-invalid) .note { color:var(--warn); }.count { font-variant-numeric:tabular-nums; }
 .actions { display:flex; align-items:center; gap:20px; justify-content:space-between; }.actions p { font-size:12px; line-height:1.7; color:var(--muted); max-width:220px; margin:0; }
 .send { display:flex; align-items:center; gap:14px; }

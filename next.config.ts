@@ -8,6 +8,8 @@ const config: NextConfig = {
   pageExtensions: dev ? ['dev.tsx', 'dev.ts', 'tsx', 'ts', 'jsx', 'js'] : ['tsx', 'ts', 'jsx', 'js'],
   images: { unoptimized: true },
   poweredByHeader: false,
+  // Keep each route's CSS in its own chunks: Next's CSS chunk merging put the project pages' styles into the homepage CSS.
+  experimental: { cssChunking: false },
   trailingSlash: true,
   // Top Cars was the same workflow as the Wrap Quote Agent, so its page now points there.
   async redirects() {

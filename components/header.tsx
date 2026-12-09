@@ -5,11 +5,13 @@ import { usePathname } from 'next/navigation';
 import { ArrowUpRight, Moon, Sun, Menu, X, Pause, Play } from 'lucide-react';
 import { DUR, EASE } from './motion-tokens';
 
-// The header is the drawing's title block: the brand line rolls over to the
-// current sheet ("02 / 05 · About"), one pill slides between the nav links, and
-// its bottom edge is a ruler that fills as you read, with a tick per section
-// (click a tick to jump there). The ruler fill and the header tightening on
-// scroll are CSS scroll timelines; this file only measures where the ticks go.
+// The header is the drawing's title block: on the home page the brand line rolls
+// over to the current section ("02 / 05 · About", the page's one section counter)
+// and one pill slides between the nav links. A project page shows the project's
+// place in the set instead ("No. 07 / 12 · Hotel Social Media Agent", read from
+// <main data-sheet-no data-sheet-of data-sheet-name>; the plain subtitle without
+// them) and no pill. Its bottom edge is a ruler that fills as you read. The ruler fill
+// and the header tightening on scroll are CSS scroll timelines.
 const links = [{ label: 'Work', id: 'work' }, { label: 'About', id: 'about' }, { label: 'Stack', id: 'toolkit' }, { label: 'Experience', id: 'experience' }];
 const sheets = [...links, { label: 'Contact', id: 'contact' }];
 const pad = (n: number) => String(n).padStart(2, '0');
@@ -19,11 +21,11 @@ export function Header() {
   const pathname = usePathname();
   const home = pathname === '/' ? '' : '/';
   const [active, setActive] = useState('');
+  const [project, setProject] = useState<{ no: string; of: string; name: string } | null>(null);
   const header = useRef<HTMLElement>(null);
   const nav = useRef<HTMLElement>(null);
   const pill = useRef<HTMLSpanElement>(null);
   const pillAt = useRef<{ left: number; width: number } | null>(null);
-  const [ticks, setTicks] = useState<number[]>([]);
   const [theme, setTheme] = useState('light');
   const [menu, setMenu] = useState(false);
   const [paused, setPaused] = useState(false);
@@ -43,7 +45,13 @@ export function Header() {
   // The current section: the last one (in page order) crossing a band near the top of the viewport.
   useEffect(() => {
     setMenu(false);
-    if (pathname !== '/') { setActive('work'); return; }
+    if (pathname !== '/') {
+      setActive('');
+      const data = document.querySelector<HTMLElement>('main[data-project-detail]')?.dataset;
+      setProject(data?.sheetNo && data.sheetOf && data.sheetName ? { no: data.sheetNo, of: data.sheetOf, name: data.sheetName } : null);
+      return;
+    }
+    setProject(null);
     const sections = Array.from(document.querySelectorAll<HTMLElement>('main > section'));
     const inBand = new Set<Element>();
     const observer = new IntersectionObserver(entries => {
@@ -53,28 +61,6 @@ export function Header() {
     }, { rootMargin: '-18% 0px -65% 0px', threshold: 0 });
     sections.forEach(section => observer.observe(section));
     return () => observer.disconnect();
-  }, [pathname]);
-
-  // Ruler ticks: where each section starts, as a share of the page's scroll range (the fill is scroll(root)).
-  useEffect(() => {
-    if (pathname !== '/') { setTicks([]); return; }
-    let frame = 0;
-    const measure = () => {
-      frame = 0;
-      const max = document.documentElement.scrollHeight - innerHeight;
-      const offset = parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0;
-      if (max <= 0) return;
-      const next = sheets.map(({ id }) => {
-        const section = document.getElementById(id);
-        return section ? Math.max(0, Math.min(1, (section.getBoundingClientRect().top + scrollY - offset) / max)) : -1;
-      });
-      setTicks(previous => previous.length === next.length && previous.every((value, i) => Math.abs(value - next[i]) < .001) ? previous : next);
-    };
-    const schedule = () => { if (!frame) frame = requestAnimationFrame(measure); };
-    const size = new ResizeObserver(schedule); size.observe(document.body);
-    addEventListener('resize', schedule);
-    schedule();
-    return () => { cancelAnimationFrame(frame); size.disconnect(); removeEventListener('resize', schedule); };
   }, [pathname]);
 
   // One pill slides between the links (FLIP on transform), so no link ever shifts.
@@ -138,13 +124,14 @@ export function Header() {
 
   return <><div id="top" className="top-anchor" aria-hidden="true"/><header ref={header} className="site-header" onBlur={e => { if (menu && e.relatedTarget && !e.currentTarget.contains(e.relatedTarget as Node)) setMenu(false); }}>
     <a className="nav-brand" href={`${home}#top`} aria-label="Priyansh Full-stack &amp; AI, home"><BrandMark/><span className="nav-brand-copy">Priyansh
-      <span className="brand-sub"><span className={`brand-roll${sheet >= 0 ? ' is-sheet' : ''}`}>
+      <span className="brand-sub"><span className={`brand-roll${sheet >= 0 || project ? ' is-sheet' : ''}`}>
         <span>Full-stack &amp; AI</span>
-        <span className="sheet-line" aria-hidden="true">0<span className="sheet-roll"><span style={{ '--n': Math.max(0, sheet) } as Roll}>{sheets.map((item, i) => <span key={item.id}>{i + 1}</span>)}</span></span> / {pad(sheets.length)} · <span className="sheet-roll sheet-name"><span style={{ '--n': Math.max(0, sheet) } as Roll}>{sheets.map(item => <span key={item.id}>{item.label}</span>)}</span></span></span>
+        {project ? <span className="sheet-line" aria-hidden="true">No. {project.no} / {project.of} · <span className="sheet-name sheet-project">{project.name}</span></span>
+        : <span className="sheet-line" aria-hidden="true">0<span className="sheet-roll"><span style={{ '--n': Math.max(0, sheet) } as Roll}>{sheets.map((item, i) => <span key={item.id}>{i + 1}</span>)}</span></span> / {pad(sheets.length)} · <span className="sheet-roll sheet-name"><span style={{ '--n': Math.max(0, sheet) } as Roll}>{sheets.map(item => <span key={item.id}>{item.label}</span>)}</span></span></span>}
       </span></span>
     </span></a>
     <nav ref={nav} id="main-navigation" className={menu ? 'is-open' : ''} aria-label="Main navigation"><span ref={pill} className="nav-pill" aria-hidden="true"/>{links.map(link => <a key={link.id} data-section={link.id} href={`${home}#${link.id}`} aria-current={active === link.id ? 'location' : undefined} onClick={() => setMenu(false)}><span className="nav-indicator"/>{link.label}</a>)}<a className="mobile-nav-contact" href={`${home}#contact`} onClick={() => setMenu(false)}>Let’s talk <ArrowUpRight size={17}/></a></nav>
     <div className="header-tools"><div className="nav-preferences"><button className="icon-button motion-toggle" onClick={toggleMotion} aria-label={paused ? 'Resume animations' : 'Pause animations'} aria-pressed={paused} title={paused ? 'Resume animations' : 'Pause animations'}>{paused ? <Play size={15}/> : <Pause size={15}/>}</button><button className="theme-toggle" onClick={toggleTheme} aria-label={`Switch to ${theme === 'light' ? 'night' : 'day'} mode`} title={`Switch to ${theme === 'light' ? 'night' : 'day'} mode`}><span className="theme-track"><span className="theme-sun"><Sun size={14}/></span><span className="theme-moon"><Moon size={13}/></span><span className="theme-knob"/></span></button></div><a className="nav-contact" href={`${home}#contact`}>Let’s talk <ArrowUpRight size={16}/></a><button ref={menuButton} className="icon-button menu-toggle" aria-expanded={menu} aria-controls="main-navigation" aria-label={menu ? 'Close menu' : 'Open menu'} onClick={() => setMenu(!menu)}>{menu ? <X size={21}/> : <Menu size={21}/>}</button></div>
-    <div className="header-ruler" aria-hidden="true"><span className="ruler-fill"/>{ticks.length > 0 && sheets.map((item, i) => ticks[i] >= 0 && <a key={item.id} className="ruler-tick" href={`#${item.id}`} tabIndex={-1} data-on={active === item.id || undefined} style={{ left: `${ticks[i] * 100}%` }}><i/><span>{pad(i + 1)} {item.label}</span></a>)}</div>
+    <div className="header-ruler" aria-hidden="true"><span className="ruler-fill"/></div>
   </header><div className={`menu-scrim${menu ? ' is-open' : ''}`} aria-hidden="true"/></>;
 }

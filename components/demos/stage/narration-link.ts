@@ -15,6 +15,8 @@ export type NarrationLinkValue = {
   onChapter: (chapter: number, finished?: boolean) => void;
   /** Where the finished walkthrough points next. */
   next?: { id: string; name: string };
+  /** The chapters' lines, so the loading skeleton's caption bar is as tall as the stage's. */
+  lines?: string[];
 };
 
 export const NarrationLink = createContext<NarrationLinkValue | null>(null);

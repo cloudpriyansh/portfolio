@@ -15,9 +15,11 @@ const pad = (n: number) => String(n).padStart(2, '0');
  * the meter are CSS scroll-driven animations on the section's view timeline
  * (this script only measures, and paints them itself where scroll timelines are
  * missing). The focused sheet gets [data-current]: its loop plays and its
- * dimension line shows. Phones and tablets swipe natively, with the snapped
- * sheet focused; reduced motion and the pause control get a grid on wide
- * screens. Keyboard focus and /#slug links scroll the page to the right card.
+ * dimension line shows. The rail pins only when its stage fits the screen
+ * below the floating header (measured); otherwise, and with reduced motion or
+ * the pause control, wide screens get a grid. Phones and tablets swipe
+ * natively, with the snapped sheet focused. Keyboard focus and /#slug links
+ * scroll the page to the right card.
  * The counter uses the cards' own project numbers (`first` to `total`).
  */
 export function RailScroll({ count, first, total, ticks, children }: { count: number; first: number; total: number; ticks: ReactNode; children: ReactNode }) {
@@ -63,11 +65,19 @@ export function RailScroll({ count, first, total, ticks, children }: { count: nu
       const max = track.scrollWidth - track.clientWidth;
       bar.style.transform = `scaleX(${(from + (max > 0 ? track.scrollLeft / max : 0) * (1 - from)).toFixed(4)})`;
     };
+    // The pinned stage (heading, sheets, dimension lines) must fit between the header and the screen's bottom edge.
+    const table = track.parentElement!, stage = table.parentElement!;
+    const fits = () => {
+      const style = getComputedStyle(stage);
+      return parseFloat(style.paddingTop) + parseFloat(style.paddingBottom) + parseFloat(style.rowGap)
+        + (stage.firstElementChild as HTMLElement).offsetHeight + table.offsetHeight <= stage.clientHeight;
+    };
     const measure = () => {
       measureFrame = 0;
       const still = reduced.matches || root.dataset.motion === 'paused';
-      mode = !still && innerWidth > 900 && innerHeight >= 620 ? 'pinned' : innerWidth <= 900 ? 'swipe' : 'grid';
+      mode = innerWidth <= 900 ? 'swipe' : still ? 'grid' : 'pinned';
       outer.dataset.mode = mode;
+      if (mode === 'pinned' && !fits()) outer.dataset.mode = mode = 'grid';
       track.style.transform = '';
       bar.style.transform = '';
       if (mode !== 'pinned') {
@@ -85,6 +95,8 @@ export function RailScroll({ count, first, total, ticks, children }: { count: nu
       const gap = left + items[0].offsetLeft - visibleLeft;
       distance = Math.max(0, left + last.offsetLeft + last.offsetWidth - (visibleRight - gap));
       track.style.setProperty('--rail-x', `${distance.toFixed(1)}px`);
+      // The edge fades start no wider than the page margin, so the first and last sheets rest unfaded.
+      outer.style.setProperty('--fade0', clamp((gap - 8) / (innerWidth * .11)).toFixed(3));
       // Pan up to 2.2 screens of travel in at most 3.2 screens of pin (1:1 when the rail is short).
       range = Math.max(1, Math.min(distance, innerHeight * (PIN - 1)));
       outer.style.height = `${Math.round(innerHeight + range)}px`;
@@ -165,7 +177,7 @@ export function RailScroll({ count, first, total, ticks, children }: { count: nu
           <span className={styles.swipe}>Swipe <ArrowRight size={14}/></span>
         </div>
       </div>
-      <ol className={styles.railTrack} data-rail-track>{children}</ol>
+      <div className={styles.railView}><ol className={styles.railTrack} data-rail-track>{children}</ol></div>
     </div>
   </section>;
 }

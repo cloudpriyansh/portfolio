@@ -1,7 +1,9 @@
 // Living Blueprint hero: a WebGL drafting grid behind the hero stage. The sheet
 // inks in once, drifts as the page scrolls, and flashes along the leading edge
 // of the day/night sweep (the header dispatches `portfolio:theme-sweep`). The
-// copy side stays clear so the headline reads cleanly.
+// copy stays clear so the headline reads cleanly: beside two columns the grid
+// fades in from the right, and once the stage sits under the copy (960px and
+// below) it starts below the calls to action (uSplit).
 // It renders on demand: a frame is drawn only when something changed (ink-in,
 // scroll, resize, theme, sweep), never in an idle loop. Pausing motion keeps the
 // last frame on screen. Loaded after the hero entrance; never with reduced motion.
@@ -11,7 +13,7 @@ const VERTEX = `attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}`;
 
 const FRAGMENT = `precision highp float;
 uniform vec2 uSize;uniform float uDpr;uniform vec2 uStage;uniform float uScroll;uniform float uInk;
-uniform vec3 uLine;uniform vec3 uHi;uniform float uNarrow;uniform vec4 uSweep;
+uniform vec3 uLine;uniform vec3 uHi;uniform float uNarrow;uniform float uSplit;uniform vec4 uSweep;
 float hash(float n){return fract(sin(n*127.1)*43758.5453);}
 float rule(vec2 q,float size,float width){vec2 d=abs(fract(q/size-.5)-.5)*size;return 1.-smoothstep(width*.5,width*.5+1.,min(d.x,d.y));}
 void main(){
@@ -21,7 +23,7 @@ void main(){
   float grain=hash(floor(q.x/96.)+floor(q.y/96.)*31.);
   float reveal=smoothstep(0.,.18,uInk*1.7-length(p-uStage)/1300.-grain*.15);
   vec2 uv=p/uSize;
-  float calm=mix(smoothstep(.34,.6,uv.x),smoothstep(.42,.66,uv.y),uNarrow);
+  float calm=mix(smoothstep(.34,.6,uv.x),smoothstep(uSplit,uSplit+120.,p.y),uNarrow);
   float edge=smoothstep(0.,.08,uv.x)*smoothstep(0.,.08,1.-uv.x)*smoothstep(0.,.12,1.-uv.y)*smoothstep(0.,.12,uv.y);
   float base=(minor*.05+major*.11)*calm;
   float band=uSweep.w*(1.-smoothstep(0.,70.,abs(length(p-uSweep.xy)-uSweep.z)));
@@ -64,7 +66,7 @@ export function startHeroShader(hero: HTMLElement, onInked?: () => void): () => 
   gl.enableVertexAttribArray(position);
   gl.vertexAttribPointer(position, 2, gl.FLOAT, false, 0, 0);
   const u = (name: string) => gl.getUniformLocation(program, name);
-  const uniforms = { size: u('uSize'), dpr: u('uDpr'), stage: u('uStage'), scroll: u('uScroll'), ink: u('uInk'), line: u('uLine'), hi: u('uHi'), narrow: u('uNarrow'), sweep: u('uSweep') };
+  const uniforms = { size: u('uSize'), dpr: u('uDpr'), stage: u('uStage'), scroll: u('uScroll'), ink: u('uInk'), line: u('uLine'), hi: u('uHi'), narrow: u('uNarrow'), split: u('uSplit'), sweep: u('uSweep') };
 
   // Behind the hero's content, above the page background. Inline styles: the
   // home page ships no utility CSS and this element only exists once loaded.
@@ -97,7 +99,11 @@ export function startHeroShader(hero: HTMLElement, onInked?: () => void): () => 
     const box = stage?.getBoundingClientRect();
     stageX = box ? box.left - rect.left + box.width / 2 : width * .72;
     stageY = box ? box.top - rect.top + box.height / 2 : height * .45;
-    gl.uniform1f(uniforms.narrow, width < 760 ? 1 : 0);
+    // Stacked when the stage starts below the copy (one column), whatever the viewport width. Layout offsets: no transforms.
+    const copy = hero.querySelector<HTMLElement>('.hero-copy'), column = hero.querySelector<HTMLElement>('.hero-stage');
+    const copyEnd = copy ? copy.offsetTop + copy.offsetHeight : height * .5;
+    gl.uniform1f(uniforms.narrow, column && column.offsetTop >= copyEnd - 1 ? 1 : 0);
+    gl.uniform1f(uniforms.split, copyEnd + 16);
   };
 
   const draw = (now: number) => {

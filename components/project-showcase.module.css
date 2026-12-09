@@ -2,7 +2,9 @@
    inks in on a grid, the cover's main boxes are drawn and the plate develops beneath them, then the content
    builds in and the grid dissolves (CSS scroll-driven; an IntersectionObserver transition elsewhere).
    On stacking screens each sheet pins one tab lower than the last: a covered sheet recedes under a shade
-   and keeps its labelled tab, which scrolls back to it (project-scroll.tsx). Compositor-only motion. */
+   and keeps its labelled tab, which scrolls back to it (project-scroll.tsx). The last sheet dwells on a
+   spacer inside the stack, and each sheet's margin box ends on one line, so all three leave together with
+   their tabs intact. Compositor-only motion. */
 .stack { --tab: 28px; --r: 20px; --rule: color-mix(in srgb, var(--accent) 16%, transparent); --fine: color-mix(in srgb, var(--accent) 7%, transparent); display: grid; gap: 36px; position: relative; isolation: isolate; }
 .step { min-width: 0; scroll-margin-top: 110px; }
 .sheet { position: relative; border: 1px solid var(--line); border-radius: var(--r); background: var(--bg); box-shadow: 0 15px 45px #10231b09; transform-origin: 50% 0; transition: border-color var(--dur-quick) var(--ease-out); }
@@ -22,6 +24,7 @@
 /* The title block: a covered sheet's visible tab. */
 .tab { display: flex; align-items: center; gap: 14px; height: var(--tab); padding: 0 20px; border-bottom: 1px solid var(--line); font: 600 10.5px/1 var(--heading); letter-spacing: 1.6px; text-transform: uppercase; color: var(--accent); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .tab b { font-weight: 650; color: var(--ink); overflow: hidden; text-overflow: ellipsis; transition: color var(--dur-quick); }
+.tab b::before { content: '·'; margin-right: 14px; color: var(--accent); }
 .tab span:last-child { margin-left: auto; color: var(--muted); overflow: hidden; text-overflow: ellipsis; }
 .stack[data-stacked=true] .tab { cursor: pointer; }
 .stack[data-stacked=true] .tab:hover b { color: var(--accent); }
@@ -31,7 +34,6 @@
 .stack[data-stacked=true] .card { height: var(--card-h); min-height: 0; }
 .art { position: relative; container-type: size; display: grid; place-items: center; min-width: 0; min-height: 360px; border-right: 1px solid var(--line); background: var(--bg) linear-gradient(var(--fine) 1px, transparent 1px) center / 28px 28px; }
 .art::before { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, var(--fine) 1px, transparent 1px) center / 28px 28px; }
-.fig { position: absolute; left: 22px; top: 18px; font: 600 10px/1 var(--heading); letter-spacing: 1.6px; text-transform: uppercase; color: var(--muted); }
 /* The plate is mounted whole with a safe margin, inside crop marks. */
 .mount { position: relative; width: min(100cqw - 80px, (100cqh - 96px) * 1.6); }
 .mount::before { content: ''; position: absolute; inset: -11px; border: 1px solid color-mix(in srgb, var(--accent) 55%, transparent); -webkit-mask: conic-gradient(at 14px 14px, #0000 75%, #000 0) 0 0 / calc(100% - 14px) calc(100% - 14px); mask: conic-gradient(at 14px 14px, #0000 75%, #000 0) 0 0 / calc(100% - 14px) calc(100% - 14px); }
@@ -55,36 +57,28 @@
 .lamp { position: absolute; left: -260px; top: -260px; width: 520px; height: 520px; border-radius: 50%; background: radial-gradient(closest-side, color-mix(in srgb, var(--accent) 11%, transparent), transparent); opacity: 0; transition: opacity var(--dur-base) var(--ease-out); }
 :global([data-theme=dark]) .lamp { background: radial-gradient(closest-side, color-mix(in srgb, var(--accent) 14%, transparent), transparent); }
 :global(.lit) .lamp { opacity: 1; }
-.stack[data-stacked=true] { gap: 30svh; padding-bottom: 10svh; }
-.stack[data-stacked=true] .step { position: sticky; top: calc(var(--stack-top) + var(--i) * var(--tab)); }
+.stack[data-stacked=true] { gap: 30svh; }
+.stack[data-stacked=true]::after { content: ''; height: 10svh; }
+.stack[data-stacked=true] .step { position: sticky; top: calc(var(--stack-top) + var(--i) * var(--tab)); margin-bottom: calc(var(--rest) * var(--tab)); }
 @media (min-width: 761px) {
   .step:nth-of-type(even) .card { grid-template-columns: 1fr 1.3fr; }
   .step:nth-of-type(even) .art { grid-area: 1 / 2; border-right: 0; border-left: 1px solid var(--line); }
   .step:nth-of-type(even) .body { grid-area: 1 / 1; }
 }
 
-/* Index ruler: one 12-tick scale beside the stack, then it turns 90° and hands over to the rail meter. */
-.ruler { position: absolute; top: 0; bottom: 0; left: -46px; width: 24px; display: none; }
-.rulerInner { position: sticky; top: calc(var(--stack-top, 128px) + 34px); display: grid; justify-items: center; gap: 14px; font: 650 10px/1.2 var(--heading); letter-spacing: 1px; color: var(--accent); font-variant-numeric: tabular-nums; }
-.rulerCount { display: grid; justify-items: center; }
-.rulerCount small { font-size: 9px; color: var(--muted); }
+/* The rail meter's moving parts. */
 .roll { display: block; height: 1.2em; overflow: hidden; }
 .roll > span { display: flex; flex-direction: column; }
 .roll b { display: block; height: 1.2em; font-weight: inherit; }
-.rulerScale { position: relative; }
 .ticks { display: flex; justify-content: space-between; }
 .ticks i { display: block; background: var(--line); }
 .ticks i:nth-child(-n+3) { background: color-mix(in srgb, var(--accent) 55%, transparent); }
-.ruler .ticks { flex-direction: column; gap: 9px; }
-.ruler .ticks i { width: 8px; height: 1px; }
 .mark { position: absolute; }
 .mark i { display: block; width: 0; height: 0; border: 4px solid transparent; }
-.ruler .mark { left: -9px; top: -4px; }
-.ruler .mark i { border-left-color: var(--accent); }
 
 @supports (animation-timeline: view()) {
   @media (prefers-reduced-motion: no-preference) {
-    .stack { view-timeline-name: --stack; view-timeline-inset: 0; timeline-scope: --s2, --s3; }
+    .stack { timeline-scope: --s2, --s3; }
     /* Timelines ignore the page's scroll-padding, so the pinned phases line up with the sticky positions. */
     .step { view-timeline-name: --sheet; view-timeline-inset: 0; }
     .step:nth-of-type(2) { view-timeline-name: --sheet, --s2; }
@@ -93,7 +87,7 @@
     :global(html:not([data-motion=paused])) .step .ink, :global(html:not([data-motion=paused])) .step .outline { animation: draft-line linear both; animation-timeline: --sheet; animation-range: entry 0% entry 100%; }
     :global(html:not([data-motion=paused])) .step .ink rect { animation: draw linear both; animation-timeline: --sheet; animation-range: entry 0% entry 55%; }
     :global(html:not([data-motion=paused])) .step .outline path { animation: draw linear both; animation-timeline: --sheet; animation-range: entry 14% entry 62%; }
-    :global(html:not([data-motion=paused])) .step .fig, :global(html:not([data-motion=paused])) .step .mount > figure, :global(html:not([data-motion=paused])) .step .body::before { animation: develop linear both; animation-timeline: --sheet; animation-range: entry 40% entry 80%; }
+    :global(html:not([data-motion=paused])) .step .mount > figure, :global(html:not([data-motion=paused])) .step .body::before { animation: develop linear both; animation-timeline: --sheet; animation-range: entry 40% entry 80%; }
     :global(html:not([data-motion=paused])) .step .body > * { animation: build linear both; animation-timeline: --sheet; animation-range: entry 52% entry 88%; }
     :global(html:not([data-motion=paused])) .step .body > :nth-child(2) { animation-range: entry 56% entry 92%; }
     :global(html:not([data-motion=paused])) .step .body > :nth-child(n+3) { animation-range: entry 60% entry 96%; }
@@ -106,13 +100,6 @@
     :global(html:not([data-motion=paused])) .stack[data-stacked=true] .step:nth-of-type(1) .shade, :global(html:not([data-motion=paused])) .stack[data-stacked=true] .step:nth-of-type(2) .shade { animation: shade linear both; animation-timeline: --s2; animation-range: entry 30% entry 100%; }
     :global(html:not([data-motion=paused])) .stack[data-stacked=true] .step:nth-of-type(2) .sheet, :global(html:not([data-motion=paused])) .stack[data-stacked=true] .step:nth-of-type(2) .shade { animation-timeline: --s3; }
   }
-  @media (min-width: 1240px) and (prefers-reduced-motion: no-preference) {
-    :global(html:not([data-motion=paused])) .stack[data-stacked=true] .ruler { display: block; }
-    :global(html:not([data-motion=paused])) .ruler :is(.roll > span, .roll b, .mark, .mark i) { animation: roll linear both; animation-timeline: --s2; animation-range: entry 60% entry 90%; }
-    :global(html:not([data-motion=paused])) .ruler :is(.roll b, .mark i) { animation-timeline: --s3; }
-    :global(html:not([data-motion=paused])) .ruler :is(.mark, .mark i) { animation-name: tick; }
-    :global(html:not([data-motion=paused])) .rulerInner { animation: turn-away linear both; animation-timeline: --stack; animation-range: exit 0% exit 30%; }
-  }
 }
 @keyframes develop { from { opacity: 0; } }
 @keyframes build { from { opacity: 0; translate: 0 14px; } }
@@ -121,9 +108,6 @@
 @keyframes draft-line { 0%, 78% { opacity: 1; } 100% { opacity: 0; } }
 @keyframes recede { to { scale: .965; } }
 @keyframes shade { to { opacity: 1; } }
-@keyframes roll { to { translate: 0 -1.2em; } }
-@keyframes tick { to { translate: 0 10px; } }
-@keyframes turn-away { to { rotate: -90deg; opacity: 0; } }
 /* Without scroll timelines the same drawing plays once as each sheet arrives (project-scroll.tsx). */
 :global(html:not([data-motion=paused])) .stack[data-draft=io] .step :is(.ink rect, .outline path) { transition: stroke-dashoffset var(--dur-scene) var(--ease-inout); }
 :global(html:not([data-motion=paused])) .stack[data-draft=io] .step :is(.ink, .outline, .grid) { transition: opacity var(--dur-enter) var(--ease-out) var(--dur-scene); }
@@ -137,10 +121,11 @@
 :global(html:not([data-motion=paused])) .stack[data-draft=io][data-stacked=true] .step[data-covered] .shade { opacity: 1; }
 
 /* More systems: the drafting table. On wide screens the section pins (at most 3.2 screens) and the rail pans
-   sideways on the section's scroll timeline. Sheets beside the focused one turn away up to 14° and sit back
-   120px under a paper veil; text stays opaque. The focused sheet plays its loop and a dimension line names it
-   (rail-scroll.tsx). Phones swipe natively with a counter and progress; reduced motion gets a grid. */
-.rail { position: relative; margin-top: 110px; margin-inline: calc(50% - 50vw); --pad: max(56px, calc((100% - 1304px) / 2)); --w: 176px; }
+   sideways on the section's scroll timeline. Sheets beside the focused one turn away up to 14°, sit back 120px
+   under a paper veil and dim their copy. The focused sheet plays its loop and a dimension line names it
+   (rail-scroll.tsx). It pins only if the stage fits below the header; otherwise, and with reduced motion, a grid.
+   Phones swipe natively with a counter and progress. The rail stacks over the margin's ink pen (z-index). */
+.rail { position: relative; z-index: 3; margin-top: 110px; margin-inline: calc(50% - 50vw); --pad: max(56px, calc((100% - 1304px) / 2)); --w: 176px; }
 .railSticky { position: relative; display: flex; flex-direction: column; gap: 30px; }
 .railHead { display: flex; justify-content: space-between; align-items: end; gap: 30px; }
 .railHead h3 { font: 500 clamp(32px, 3.4vw, 50px)/1.1 var(--heading); letter-spacing: -2px; margin: 18px 0 0; }
@@ -166,6 +151,7 @@
 .veil { position: absolute; inset: 0; background: var(--bg); opacity: 0; pointer-events: none; }
 .railBody { padding: 20px 24px 22px; display: grid; gap: 4px; flex: 1; align-content: start; }
 .meta { display: flex; justify-content: space-between; align-items: center; gap: 16px; color: var(--muted); font-size: 11.5px; letter-spacing: 1px; line-height: 1.6; }
+.rail:not([data-mode=grid]) .number { display: none; }
 .number { font: 650 12px var(--heading); letter-spacing: 1.2px; white-space: nowrap; color: var(--accent); font-variant-numeric: tabular-nums; }
 .number span { color: var(--muted); }
 .railBody h3 { font: 550 clamp(24px, 2.1vw, 29px)/1.15 var(--heading); letter-spacing: -1px; margin: 12px 0 4px; }
@@ -173,19 +159,25 @@
 .railCta { display: flex; align-items: center; gap: 8px; margin-top: 14px; font-size: 13px; font-weight: 500; color: var(--muted); transition: color var(--dur-quick), gap var(--dur-quick) var(--ease-out); }
 .railCard:hover .railCta, .railCard:focus-visible .railCta { color: var(--accent); gap: 12px; }
 .railCard .lampClip { border-radius: 19px; }
-/* The dimension line under the focused sheet names it. */
-.dim { display: flex; align-items: center; gap: 12px; height: 12px; margin: 16px 1px 0; border-inline: 1px solid var(--accent); font: 650 10px/1 var(--heading); letter-spacing: 1.6px; text-transform: uppercase; color: var(--accent); white-space: nowrap; opacity: 0; transition: opacity var(--dur-base) var(--ease-out); }
-.dim::before, .dim::after { content: ''; flex: 1; min-width: 16px; height: 1px; background: currentColor; transform: scaleX(0); transform-origin: right; transition: transform var(--dur-enter) var(--ease-out); }
-.dim::after { transform-origin: left; }
-.dim span { overflow: hidden; text-overflow: ellipsis; }
+/* The dimension line under the focused sheet names it; a name too long for the line wraps out of sight. */
+.dim { position: relative; display: flex; justify-content: center; height: 12px; margin: 16px 1px 0; border-inline: 1px solid var(--accent); font: 650 10px/12px var(--heading); letter-spacing: 1.6px; text-transform: uppercase; color: var(--accent); white-space: nowrap; opacity: 0; transition: opacity var(--dur-base) var(--ease-out); }
+.dim::before { content: ''; position: absolute; inset: 50% 0 auto; height: 1px; background: currentColor; transform: scaleX(0); transition: transform var(--dur-enter) var(--ease-out); }
+.dim span { position: relative; display: flex; flex-wrap: wrap; justify-content: center; min-width: 0; height: 12px; margin-inline: 16px; overflow: hidden; }
+.dim b, .dim i { padding: 0 6px; font: inherit; background: var(--bg); }
+.dim i { padding-left: 0; }
 [data-current] > .dim { opacity: 1; }
-[data-current] > .dim::before, [data-current] > .dim::after { transform: none; }
-.rail[data-mode=pinned] .railSticky { position: sticky; top: 0; height: 100svh; justify-content: center; padding-top: 76px; overflow: hidden; }
+[data-current] > .dim::before { transform: none; }
+.rail[data-mode=pinned] { margin-top: 24px; }
+/* The stage clears the floating header (bottom edge at 86px) and centres what is left. */
+.rail[data-mode=pinned] .railSticky { position: sticky; top: 0; height: 100svh; justify-content: safe center; padding: 112px 0 16px; overflow: hidden; }
 .rail[data-mode=pinned] .railTrack { overflow: visible; }
-.rail[data-mode=pinned] .railItem { flex-basis: min(520px, 37vw); }
-/* Soft edges where the table runs off screen. */
-.rail[data-mode=pinned] .railSticky::before, .rail[data-mode=pinned] .railSticky::after { content: ''; position: absolute; top: 0; bottom: 0; left: 0; z-index: 3; width: 4vw; pointer-events: none; background: linear-gradient(90deg, var(--bg), transparent); }
-.rail[data-mode=pinned] .railSticky::after { left: auto; right: 0; transform: scaleX(-1); }
+/* Without scroll timelines the neighbours' copy dims by [data-current]; the turn's `copy` animation overrides it. */
+.rail[data-mode=pinned] .railItem:not([data-current]) .railBody { opacity: .4; }
+.rail[data-mode=pinned] .railItem { flex-basis: clamp(340px, (100svh - 560px) * 1.6, min(520px, 37vw)); }
+/* Soft edges where the table runs off screen: as wide as the margin while an end sheet rests there, 11vw between. */
+.railView { position: relative; }
+.rail[data-mode=pinned] .railView::before, .rail[data-mode=pinned] .railView::after { content: ''; position: absolute; inset: 0 auto 0 0; z-index: 3; width: 11vw; pointer-events: none; background: linear-gradient(90deg, var(--bg), transparent); transform-origin: left; transform: scaleX(var(--fade0, .4)); }
+.rail[data-mode=pinned] .railView::after { left: auto; right: 0; background: linear-gradient(-90deg, var(--bg), transparent); transform-origin: right; }
 @supports (animation-timeline: view()) {
   @media (prefers-reduced-motion: no-preference) {
     .rail { view-timeline-name: --rail; view-timeline-inset: 0; timeline-scope: --rail-x; }
@@ -193,8 +185,11 @@
     :global(html:not([data-motion=paused])) .rail[data-mode=pinned] :is(.railTrack, .meterScale b) { animation: pan linear both; animation-timeline: --rail; animation-range: contain 0% contain 100%; }
     :global(html:not([data-motion=paused])) .rail[data-mode=pinned] .meterScale b, :global(html:not([data-motion=paused])) .rail[data-mode=swipe] .meterScale b { animation-name: fill; }
     :global(html:not([data-motion=paused])) .rail[data-mode=swipe] .meterScale b { animation: fill linear both; animation-timeline: --rail-x; }
-    :global(html:not([data-motion=paused])) .rail[data-mode=pinned] :is(.railItem, .veil) { animation: turn linear both; animation-timeline: --rail; animation-range: contain var(--r0) contain var(--r1); }
+    :global(html:not([data-motion=paused])) .rail[data-mode=pinned] :is(.railItem, .veil, .railBody) { animation: turn linear both; animation-timeline: --rail; animation-range: contain var(--r0) contain var(--r1); }
     :global(html:not([data-motion=paused])) .rail[data-mode=pinned] .veil { animation-name: veil; }
+    :global(html:not([data-motion=paused])) .rail[data-mode=pinned] .railBody { animation-name: copy; }
+    :global(html:not([data-motion=paused])) .rail[data-mode=pinned] .railView::before { animation: fade-in linear both; animation-timeline: --rail; animation-range: contain 0% contain 12%; }
+    :global(html:not([data-motion=paused])) .rail[data-mode=pinned] .railView::after { animation: fade-out linear both; animation-timeline: --rail; animation-range: contain 88% contain 100%; }
     :global(html:not([data-motion=paused])) .rail[data-mode=swipe] .railItem { animation: swipe-turn linear both; animation-timeline: view(inline); }
   }
 }
@@ -202,6 +197,9 @@
 @keyframes fill { from { transform: scaleX(var(--from)); } to { transform: scaleX(1); } }
 @keyframes turn { from { transform: perspective(1400px) translateZ(-120px) rotateY(14deg); } 50% { transform: perspective(1400px) translateZ(0) rotateY(0deg); } to { transform: perspective(1400px) translateZ(-120px) rotateY(-14deg); } }
 @keyframes veil { from, to { opacity: .42; } 50% { opacity: 0; } }
+@keyframes copy { from, to { opacity: .4; } 50% { opacity: 1; } }
+@keyframes fade-in { to { transform: none; } }
+@keyframes fade-out { from { transform: none; } }
 @keyframes swipe-turn { from { transform: perspective(1200px) translateZ(-50px) rotateY(9deg); } 50% { transform: perspective(1200px) translateZ(0) rotateY(0deg); } to { transform: perspective(1200px) translateZ(-50px) rotateY(-9deg); } }
 @keyframes nudge { 50% { translate: 5px 0; } }
 @media (min-width: 901px) {
@@ -227,7 +225,7 @@
   .tab span:last-child { display: none; }
   .card.card { grid-template-columns: 1fr; min-height: 0; }
   .art { container-type: normal; display: block; min-height: 0; border: 0; background: none; }
-  .art::before, .fig, .mount::before { display: none; }
+  .art::before, .mount::before { display: none; }
   .mount { width: 100%; }
   .mount.mount > figure { border-radius: 0; box-shadow: none; }
   .body { padding: 22px; }
@@ -250,6 +248,7 @@
   .railDesc { font-size: 14px; }
 }
 @media (prefers-reduced-motion: reduce), print {
-  .stack[data-stacked=true] { gap: 36px; padding-bottom: 0; }
-  .stack[data-stacked=true] .step { position: relative; top: auto; }
+  .stack[data-stacked=true] { gap: 36px; }
+  .stack[data-stacked=true]::after { display: none; }
+  .stack[data-stacked=true] .step { position: relative; top: auto; margin-bottom: 0; }
 }

@@ -4,7 +4,9 @@
 //   only fetched here.
 // - the portrait layers drift at different depths with the pointer;
 // - a drafting crosshair replaces the cursor: guide lines snapped to the 24px
-//   sheet grid, an X/Y read-out and a dimension line to the nearest ring;
+//   sheet grid, an X/Y read-out and a dimension line to the nearest ring. It is
+//   drawn inside the portrait, above the photo and below the tags, so it never
+//   runs over their labels; its box is moved to cover the whole stage;
 // - while a fine pointer is over the hero, `.hero[data-live]` lets the rings turn.
 //   Leaving, scrolling away or pausing freezes them where they are.
 // Pointer work is transforms only, batched into one animation frame, and stops
@@ -52,12 +54,20 @@ export function startPortraitFx(hero: HTMLElement, portrait: HTMLElement): Portr
 
   const crosshair = document.createElement('div');
   crosshair.setAttribute('aria-hidden', 'true');
-  crosshair.className = 'pointer-events-none absolute inset-0 z-[4] opacity-0 transition-opacity duration-[var(--dur-quick)] ease-[var(--ease-out)]';
+  crosshair.className = 'pointer-events-none absolute z-[1] opacity-0 transition-opacity duration-[var(--dur-quick)] ease-[var(--ease-out)]';
   crosshair.innerHTML = CROSSHAIR;
   const part = <T extends HTMLElement>(name: string) => crosshair.querySelector<T>(`[data-${name}]`)!;
   const [h, v, dim, end, box, read, gap] = ['h', 'v', 'dim', 'end', 'box', 'read', 'gap'].map(name => part(name));
-  stage.append(crosshair);
-  const showCrosshair = (on: boolean) => { crosshair.style.opacity = on ? '1' : ''; };
+  portrait.insertBefore(crosshair, portrait.querySelector('.portrait-tags'));
+  // The crosshair box covers the stage: the portrait's layout offset in it, negated (layout only changes on resize).
+  // The tags' boxes (stage px) too, so the read-out can sit clear of them.
+  let tags: DOMRect[] = [];
+  const cover = () => {
+    Object.assign(crosshair.style, { left: `${-portrait.offsetLeft}px`, top: `${-portrait.offsetTop}px`, width: `${stage.clientWidth}px`, height: `${stage.clientHeight}px` });
+    const origin = stage.getBoundingClientRect();
+    tags = Array.from(portrait.querySelectorAll('.portrait-tags li'), tag => { const box = tag.getBoundingClientRect(); return new DOMRect(box.x - origin.x - 8, box.y - origin.y - 8, box.width + 16, box.height + 16); });
+  };
+  const showCrosshair = (on: boolean) => { if (on && !crosshair.style.opacity) cover(); crosshair.style.opacity = on ? '1' : ''; };
 
   const setLive = (on: boolean) => { if (on) hero.dataset.live = ''; else delete hero.dataset.live; };
   const sync = () => setLive(inside && onScreen && fine.matches && !stopped() && !document.hidden);
@@ -78,8 +88,10 @@ export function startPortraitFx(hero: HTMLElement, portrait: HTMLElement): Portr
     v.style.transform = `translate3d(${cx.toFixed(1)}px,0,0)`;
     box.style.transform = `translate3d(${cx.toFixed(1)}px,${cy.toFixed(1)}px,0)`;
     read.textContent = `X ${pad(gx)} · Y ${pad(gy + drift)}`;
-    const flip = cx > stageBox.width - 150;
-    read.style.transform = `translate3d(${(flip ? cx - 132 : cx + 12).toFixed(1)}px,${(cy + 12).toFixed(1)}px,0)`;
+    // The read-out (about 120 × 18) goes below right of the cross, else the first corner clear of the tags and the stage edge.
+    const spots: [number, number][] = [[cx + 12, cy + 12], [cx - 132, cy + 12], [cx + 12, cy - 30], [cx - 132, cy - 30]];
+    const [rx, ry] = spots.find(([sx, sy]) => sx > 0 && sx + 124 < stageBox.width && !tags.some(tag => sx < tag.right && sx + 124 > tag.left && sy < tag.bottom && sy + 20 > tag.top)) ?? spots[cx > stageBox.width - 150 ? 1 : 0];
+    read.style.transform = `translate3d(${rx.toFixed(1)}px,${ry.toFixed(1)}px,0)`;
     // Dimension line from the crosshair to the nearest ring, along the radius.
     const ox = art.left + art.width / 2 - stageBox.left, oy = art.top + art.width * .63 - stageBox.top;
     const dx = cx - ox, dy = cy - oy, distance = Math.hypot(dx, dy) || 1;

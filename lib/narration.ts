@@ -12,7 +12,8 @@ export type ArchNode = { id: string; label: string; kind: NodeKind; c: number; r
 export type ArchEdge = [from: string, to: string];
 export type WalkStep = { id: string; title: string; text: string; nodes: string[] };
 export type Architecture = { nodes: ArchNode[]; edges: ArchEdge[]; steps: WalkStep[] };
-export type TourStep = { id: string; title: string; text: string; target: string; project?: number; sheet: string };
+/** `turn` is the voice slot the line's clip was generated with; it stays fixed when steps are reordered. */
+export type TourStep = { id: string; title: string; text: string; target: string; project?: number; sheet: string; turn: number };
 
 const n = (id: string, label: string, kind: NodeKind, c: number, r: number, note?: string): ArchNode => ({ id, label, kind, c, r, note });
 
@@ -254,23 +255,24 @@ export const architectures: Record<string, Architecture> = {
   },
 };
 
+// In page order (hero, work, about, toolkit, experience, contact) so the tour never races up and down.
 export const homeTour: TourStep[] = [
-  { id: 'tour-hero', sheet: 'Who', title: 'Meet Priyansh', target: '#main .hero', text: 'Meet Priyansh Dobariya, a full-stack and applied AI engineer based in India. He builds web products, LLM applications and multi-agent systems, from the interface to the API, and from the first idea to production.' },
-  { id: 'tour-about', sheet: 'How', title: 'How he works', target: '#about', text: 'He thinks in systems: the interface people touch, the services that do the work, and the intelligence that makes a product useful. The principles are simple. Build for people, and care about the details.' },
-  { id: 'tour-toolkit', sheet: 'Stack', title: 'What he builds with', target: '#toolkit', text: 'The toolkit spans the whole stack: React and Next.js interfaces, Node.js, NestJS and Python services, databases and Redis caching, and the applied AI on top, from retrieval pipelines to agent orchestration.' },
-  { id: 'tour-growstack', sheet: 'Work 01', title: 'Growstack AI', target: '#growstack', project: 0, text: 'Start with Growstack. Priyansh built the Python backend that turns plain-English business questions into inspectable ClickHouse filters, with linked company and people results across a three-hundred-million-record architecture.' },
-  { id: 'tour-urecruits', sheet: 'Work 02', title: 'uRecruits', target: '#urecruits', project: 1, text: 'At uRecruits, he built the multi-agent service: a supervisor that routes recruiter requests to specialist agents for jobs, workflows, assessments and interview scheduling, with a confirmation gate before changes.' },
-  { id: 'tour-zyberon', sheet: 'Work 03', title: 'Zyberon AI', target: '#zyberon', project: 2, text: 'And Zyberon, which he built from scratch: one Shopify workspace connecting support, product pages, ad creative, campaigns and profit analysis, with n8n automation behind a Next.js dashboard.' },
-  { id: 'tour-more', sheet: 'Work +', title: 'Twelve case studies', target: '#more-work', text: 'Beyond these, the work runs from voice agents and document chat to n8n sales automations, trading infrastructure and personalized commerce. Every project page has a narrated live preview of how it works.' },
-  { id: 'tour-experience', sheet: 'Journey', title: 'Experience', target: '#experience', text: 'Since September 2023 he has been a software engineer in applied AI at Bitontree, building production AI across analytics, ecommerce, recruitment and automation, and owning projects from discovery to delivery.' },
-  { id: 'tour-contact', sheet: 'Contact', title: 'Let’s talk', target: '#contact', text: 'If you have something in mind, the form right here goes straight to his inbox. Thanks for listening. Open any project to hear how it works, part by part.' },
+  { id: 'tour-hero', turn: 0, sheet: 'Who', title: 'Meet Priyansh', target: '#main .hero', text: 'Meet Priyansh Dobariya, a full-stack and applied AI engineer based in India. He builds web products, LLM applications and multi-agent systems, from the interface to the API, and from the first idea to production.' },
+  { id: 'tour-growstack', turn: 3, sheet: 'Work 01', title: 'Growstack AI', target: '#growstack', project: 0, text: 'Start with Growstack. Priyansh built the Python backend that turns plain-English business questions into inspectable ClickHouse filters, with linked company and people results across a three-hundred-million-record architecture.' },
+  { id: 'tour-urecruits', turn: 4, sheet: 'Work 02', title: 'uRecruits', target: '#urecruits', project: 1, text: 'At uRecruits, he built the multi-agent service: a supervisor that routes recruiter requests to specialist agents for jobs, workflows, assessments and interview scheduling, with a confirmation gate before changes.' },
+  { id: 'tour-zyberon', turn: 5, sheet: 'Work 03', title: 'Zyberon AI', target: '#zyberon', project: 2, text: 'And Zyberon, which he built from scratch: one Shopify workspace connecting support, product pages, ad creative, campaigns and profit analysis, with n8n automation behind a Next.js dashboard.' },
+  { id: 'tour-more', turn: 6, sheet: 'Work +', title: 'Twelve case studies', target: '#more-work', text: 'Beyond these, the work runs from voice agents and document chat to n8n sales automations, trading infrastructure and personalized commerce. Every project page has a narrated live preview of how it works.' },
+  { id: 'tour-about', turn: 1, sheet: 'How', title: 'How he works', target: '#about', text: 'He thinks in systems: the interface people touch, the services that do the work, and the intelligence that makes a product useful. The principles are simple. Build for people, and care about the details.' },
+  { id: 'tour-toolkit', turn: 2, sheet: 'Stack', title: 'What he builds with', target: '#toolkit', text: 'The toolkit spans the whole stack: React and Next.js interfaces, Node.js, NestJS and Python services, databases and Redis caching, and the applied AI on top, from retrieval pipelines to agent orchestration.' },
+  { id: 'tour-experience', turn: 7, sheet: 'Journey', title: 'Experience', target: '#experience', text: 'Since September 2023 he has been a software engineer in applied AI at Bitontree, building production AI across analytics, ecommerce, recruitment and automation, and owning projects from discovery to delivery.' },
+  { id: 'tour-contact', turn: 8, sheet: 'Contact', title: 'Let’s talk', target: '#contact', text: 'If you have something in mind, the form right here goes straight to his inbox. Thanks for listening. Open any project to hear how it works, part by part.' },
 ];
 
 /** Every narrated line on the site, in a stable order (used by the voice scripts). */
 /** Every narrated line with its voice: the home tour first, then projects in site order. */
 export function allNarration(): { text: string; cast: Cast; turn: number }[] {
   return [
-    ...homeTour.map((step, turn) => ({ text: step.text, cast: 'tour' as const, turn })),
+    ...homeTour.map(step => ({ text: step.text, cast: 'tour' as const, turn: step.turn })),
     ...Object.values(architectures).flatMap(arch => arch.steps.map((step, turn) => ({ text: step.text, cast: 'walkthrough' as const, turn }))),
   ];
 }

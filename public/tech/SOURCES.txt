@@ -1,3 +1,4 @@
 Technology icons: Simple Icons (CC0-1.0)
 https://github.com/simple-icons/simple-icons
 Downloaded from develop/icons on 2026-09-13. Brand names identify technologies used by Priyansh; no affiliation is implied.
+Added langgraph, langchain and crewai from simple-icons 16.x (node_modules/simple-icons/icons) on 2026-12-09.

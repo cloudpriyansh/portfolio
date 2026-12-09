@@ -11,22 +11,17 @@
   isolation: isolate;
 }
 .picture { display: block; width: 100%; height: 100%; }
-.image, .video {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  transition: transform .8s cubic-bezier(.2,.65,.2,1), opacity .6s;
-}
-/* The loop starts on the cover's frame, so fading it in never shows a jump. */
-.video { position: absolute; inset: 0; opacity: 0; pointer-events: none; }
+.image, .video { display: block; width: 100%; height: 100%; object-fit: cover; }
+/* The loop starts on the cover's frame, so fading it in never shows a jump. A
+   paused loop keeps .playing and holds its frame (no ghost over the poster); it
+   rewinds only once it is off screen (components/effects.tsx). */
+.video { position: absolute; inset: 0; opacity: 0; pointer-events: none; transition: opacity var(--dur-enter) var(--ease-out); }
 .video:global(.playing) { opacity: 1; }
-@media (hover: hover) and (prefers-reduced-motion: no-preference) {
-  :global(.project:hover) .image, :global(.project:hover) .video { transform: scale(1.035); }
+/* Phones: a 4:3 frame. Interface plates crop in on their focal point, the rest show whole. */
+@media (max-width: 760px) {
+  .cover.cover { aspect-ratio: 4 / 3; }
+  .cover[data-fit=crop] :is(.image, .video) { object-position: var(--focal-x, 50%) 50%; }
+  .cover[data-fit=whole] :is(.image, .video) { object-fit: contain; }
 }
-:global([data-motion=paused]) .image, :global([data-motion=paused]) .video { transition: none; transform: none; }
 :global([data-motion=paused]) .video { display: none; }
-@media (prefers-reduced-motion: reduce) {
-  .image { transition: none; transform: none; }
-  .video { display: none; }
-}
+@media (prefers-reduced-motion: reduce) { .video { display: none; } }

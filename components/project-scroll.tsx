@@ -1,10 +1,21 @@
 'use client';
 
 import { useEffect, useRef, type ReactNode } from 'react';
+import { lamp } from './lamp';
 import styles from './project-showcase.module.css';
 
-// Layout changes establish each card's place in the stack. Scrolling needs
-// just the section position, even when many cards have accumulated.
+const TAB = 28;              // px of a covered sheet that stays visible: its labelled tab
+const CARD = [480, 600];     // card height range where the sheets stack
+
+/**
+ * The featured sheets. On wide, tall-enough screens they stack: each sheet pins
+ * one tab lower than the last, so covered sheets keep a labelled tab that
+ * scrolls back to them. Everything that moves is CSS (scroll-driven, see the
+ * module); this only measures on layout changes, marks covered sheets for the
+ * plate loops (an IntersectionObserver, never per frame), and falls back to an
+ * IntersectionObserver "drafted, then built" reveal where scroll timelines are
+ * missing.
+ */
 export function ProjectScroll({ children }: { children: ReactNode }) {
   const container = useRef<HTMLDivElement>(null);
 
@@ -14,108 +25,110 @@ export function ProjectScroll({ children }: { children: ReactNode }) {
     const root = document.documentElement;
     const reduced = matchMedia('(prefers-reduced-motion: reduce)');
     const steps = Array.from(stack.querySelectorAll<HTMLElement>('[data-project-step]'));
-    const cards = steps.map(step => step.querySelector<HTMLElement>('[data-project-card]')!);
-    let frame = 0, measureFrame = 0, anchorFrame = 0, visible = false, enabled = false, top = 24;
+    const still = () => reduced.matches || root.dataset.motion === 'paused';
+    let measureFrame = 0, enabled = false, top = 128;
     let offsets: number[] = [];
+    // Whether each sheet reaches into the top half of the screen: then the one before it is covered.
+    const over = steps.map(() => false);
 
-    const paint = () => {
-      frame = 0;
-      if (!visible || !enabled) return;
-      const start = stack.getBoundingClientRect().top - top;
-      const viewport = innerHeight;
-      cards.forEach((card, i) => {
-        const progress = i === cards.length - 1 ? 0 : Math.max(0, Math.min(1,
-          1 - (start + offsets[i + 1]) / Math.min(viewport * .65, 500)));
-        card.style.setProperty('--covered', progress.toFixed(3));
-      });
-    };
-    const schedule = () => { if (!frame && visible && enabled) frame = requestAnimationFrame(paint); };
+    // Covered sheets pause their loops (components/effects.tsx) and, without scroll timelines, recede.
+    const markCovered = () => steps.forEach((step, i) => step.toggleAttribute('data-covered', enabled && over[i + 1] === true));
     const measure = () => {
       measureFrame = 0;
-      const heights = cards.map(card => card.offsetHeight);
-      const height = Math.max(...heights);
-      // Cards stack below the floating header (16 + 76 px, or 10 + 66 px on
-      // tablets) plus 12 px. Phones, short screens and enlarged text scroll normally.
-      const header = innerWidth > 900 ? 104 : 88;
-      enabled = !reduced.matches && root.dataset.motion !== 'paused' && innerWidth > 760 && height + header + 24 <= innerHeight;
-      top = Math.max(header, Math.round((innerHeight - height) / 2 + 30));
+      // Sheets pin below the floating header (16 + 76 px, or 10 + 66 px on tablets) with room to breathe.
+      const header = innerWidth > 900 ? 128 : 104;
+      const card = Math.min(CARD[1], innerHeight - header - 3 * TAB - 24);
+      enabled = !still() && innerWidth > 760 && card >= CARD[0];
+      top = Math.max(header, Math.round((innerHeight - card - 3 * TAB) / 2));
       stack.style.setProperty('--stack-top', `${top}px`);
+      stack.style.setProperty('--card-h', `${card}px`);
       stack.dataset.stacked = String(enabled);
       const gap = parseFloat(getComputedStyle(stack).rowGap) || 0;
       let offset = 0;
-      offsets = heights.map(height => {
+      offsets = steps.map(step => {
         const start = offset;
-        offset += height + gap;
+        offset += step.offsetHeight + gap;
         return start;
       });
-      cards.forEach(card => card.style.removeProperty('--covered'));
-      schedule();
+      markCovered();
     };
-    // ResizeObserver and viewport changes can arrive together. Measure once,
-    // outside the observer callback, before writing the sticky layout styles.
-    const scheduleMeasure = () => {
-      if (!measureFrame) measureFrame = requestAnimationFrame(measure);
-    };
+    // ResizeObserver and viewport changes can arrive together: measure once, outside the observer callback.
+    const scheduleMeasure = () => { if (!measureFrame) measureFrame = requestAnimationFrame(measure); };
     const scrollToStep = (index: number, behavior: ScrollBehavior = 'instant') => {
       if (index < 0) return;
-      if (measureFrame || !offsets.length) {
-        cancelAnimationFrame(measureFrame);
-        measure();
-      }
-      window.scrollTo({ top: stack.getBoundingClientRect().top + scrollY + offsets[index] - (enabled ? top : 40), behavior });
-      schedule();
+      if (measureFrame || !offsets.length) { cancelAnimationFrame(measureFrame); measure(); }
+      const pinned = enabled ? top + index * TAB : 40;
+      window.scrollTo({ top: stack.getBoundingClientRect().top + scrollY + offsets[index] - pinned, behavior });
     };
+
     const onFocus = (event: FocusEvent) => {
       const target = event.target as HTMLElement;
       if (!enabled || !target.matches(':focus-visible')) return;
       // Bring a keyboard-focused card above overlapping cards in either direction.
       scrollToStep(steps.findIndex(step => step.contains(target)));
     };
+    // A covered sheet's tab brings it back to the top of the stack.
+    const onClick = (event: MouseEvent) => {
+      const tab = (event.target as Element).closest<HTMLElement>('[data-sheet-tab]');
+      if (tab) scrollToStep(Number(tab.dataset.sheetTab), still() ? 'instant' : 'smooth');
+    };
     const onHash = () => {
       const index = steps.findIndex(step => `#${step.id}` === window.location.hash);
       const anchor = document.getElementById(window.location.hash.slice(1));
       // The "More systems" rail handles its own anchors (components/rail-scroll.tsx).
       if (!anchor || anchor.closest('[data-rail]')) return;
-      cancelAnimationFrame(anchorFrame);
-      // Account for sticky spacing added after hydration, including return links.
-      anchorFrame = requestAnimationFrame(() => {
-        if (index >= 0) scrollToStep(index);
-        else anchor.scrollIntoView({ block: 'start', behavior: 'instant' });
-      });
+      // Synchronous: a returning view transition captures the home page before the next frame
+      // (scrollToStep measures first, so sticky spacing added after hydration is accounted for).
+      if (index >= 0) scrollToStep(index);
+      else anchor.scrollIntoView({ block: 'start', behavior: 'instant' });
     };
     // The narrated home tour asks for a card by index (see components/tour/home-tour.tsx).
     const onShow = (event: Event) => {
       const { index, behavior } = (event as CustomEvent<{ index: number; behavior?: ScrollBehavior }>).detail;
       scrollToStep(index, behavior);
     };
-    const visibility = new IntersectionObserver(([entry]) => {
-      visible = entry.isIntersecting;
-      if (visible) schedule();
-    }, { rootMargin: '100px' });
+
+    const halves = new IntersectionObserver(entries => {
+      entries.forEach(entry => { over[steps.indexOf(entry.target as HTMLElement)] = entry.isIntersecting; });
+      markCovered();
+    }, { rootMargin: '0px 0px -50% 0px' });
+    steps.slice(1).forEach(step => halves.observe(step));
+
+    // "Drafted, then built" without scroll timelines: each sheet draws once as it arrives.
+    let drafts: IntersectionObserver | undefined;
+    if (!CSS.supports('animation-timeline: view()') && !still()) {
+      drafts = new IntersectionObserver(entries => entries.forEach(entry => {
+        if (!entry.isIntersecting) return;
+        entry.target.setAttribute('data-drawn', '');
+        drafts?.unobserve(entry.target);
+      }), { threshold: .2 });
+      steps.forEach(step => step.getBoundingClientRect().top < innerHeight * .9 ? step.setAttribute('data-drawn', '') : drafts?.observe(step));
+      stack.dataset.draft = 'io';
+    }
+
     const size = new ResizeObserver(scheduleMeasure);
     const preferences = new MutationObserver(scheduleMeasure);
-    cards.forEach(card => size.observe(card));
-    visibility.observe(stack);
+    const stopLamp = lamp(stack);
+    steps.forEach(step => size.observe(step));
     preferences.observe(root, { attributes: true, attributeFilter: ['data-motion'] });
-    window.addEventListener('scroll', schedule, { passive: true });
     window.addEventListener('resize', scheduleMeasure, { passive: true });
     window.addEventListener('hashchange', onHash);
     window.addEventListener('portfolio:show-project', onShow);
     reduced.addEventListener('change', scheduleMeasure);
     stack.addEventListener('focusin', onFocus);
-    scheduleMeasure();
+    stack.addEventListener('click', onClick);
+    measure();
     onHash();
     return () => {
-      cancelAnimationFrame(frame);
       cancelAnimationFrame(measureFrame);
-      cancelAnimationFrame(anchorFrame);
-      visibility.disconnect(); size.disconnect(); preferences.disconnect();
-      window.removeEventListener('scroll', schedule);
+      halves.disconnect(); drafts?.disconnect(); size.disconnect(); preferences.disconnect();
+      stopLamp();
       window.removeEventListener('resize', scheduleMeasure);
       window.removeEventListener('hashchange', onHash);
       window.removeEventListener('portfolio:show-project', onShow);
       reduced.removeEventListener('change', scheduleMeasure);
       stack.removeEventListener('focusin', onFocus);
+      stack.removeEventListener('click', onClick);
     };
   }, []);
 

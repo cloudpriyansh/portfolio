@@ -1,10 +1,19 @@
 .page { padding-top: 38px; }
 .back { display: inline-flex; align-items: center; gap: 10px; font-size: 14px; color: var(--muted); min-height: 44px; }
 .back:hover { color: var(--accent); }
-.intro { padding: 55px 0 50px; }
+/* The hero sheet: the plate mounted whole on a blueprint grid, inside crop marks. It is the
+   view-transition target of the home card's cover, so both show the plate at 8:5 (4:3 on phones). */
+.hero { --rule: color-mix(in srgb, var(--accent) 9%, transparent); position: relative; container-type: size; display: grid; place-items: center; height: clamp(320px, 62svh, 640px); margin-top: 18px; border: 1px solid var(--line); border-radius: 20px;
+  background: var(--bg) linear-gradient(var(--rule) 1px, transparent 1px) center / 28px 28px; }
+.hero::before { content: ''; position: absolute; inset: 0; border-radius: inherit; background: linear-gradient(90deg, var(--rule) 1px, transparent 1px) center / 28px 28px; pointer-events: none; }
+.heroMount { position: relative; width: min(100cqw - 96px, (100cqh - 104px) * 1.6); }
+.heroMount::before { content: ''; position: absolute; inset: -12px; border: 1px solid color-mix(in srgb, var(--accent) 55%, transparent); -webkit-mask: conic-gradient(at 16px 16px, #0000 75%, #000 0) 0 0 / calc(100% - 16px) calc(100% - 16px); mask: conic-gradient(at 16px 16px, #0000 75%, #000 0) 0 0 / calc(100% - 16px) calc(100% - 16px); }
+.heroMount.heroMount > figure { border-radius: 10px; box-shadow: 0 30px 60px -32px #0b1a14b3; }
+.intro { padding: 44px 0 50px; }
 .intro h1 { font-size: clamp(52px, 7.8vw, 108px); letter-spacing: -.065em; margin: 25px 0 20px; }
 .tagline { font: italic 400 clamp(29px, 3.5vw, 47px)/1.2 var(--serif); color: var(--accent); margin: 0 0 24px; }
 .description { max-width: 670px; font-size: 19px; line-height: 1.75; color: var(--muted); margin: 0; }
+.description + .description { margin-top: 22px; }
 .overview { display: grid; grid-template-columns: 1fr 1.25fr; gap: 90px; padding: 95px 0 85px; }
 .overview h2 { font-size: clamp(34px, 4vw, 48px); line-height: 1.2; margin-top: 18px; }
 .overview h2 .serif { font-style: italic; }
@@ -24,6 +33,10 @@
 .footer a:last-child { display: inline-flex; gap: 10px; align-items: center; }
 @media (max-width: 760px) {
   .page { padding-top: 24px; }
+  .hero { container-type: normal; height: auto; margin-inline: -20px; border: 0; border-radius: 0; background: none; }
+  .hero::before, .heroMount::before { display: none; }
+  .heroMount { width: 100%; }
+  .heroMount.heroMount > figure { border-radius: 0; box-shadow: none; }
   .intro { padding: 34px 0; }
   .intro :global(.eyebrow) { font-size: 11px; line-height: 1.7; letter-spacing: 1px; }
   .intro h1 { font-size: clamp(43px, 11vw, 74px); margin: 22px 0 17px; }

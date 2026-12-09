@@ -1,32 +1,33 @@
-// Living Blueprint hero: a WebGL drafting grid behind the hero stage. A cursor
-// lens magnifies and inks the grid; the sheet inks in on start and drifts as
-// the page scrolls. The copy side stays clear so the headline reads cleanly.
-// Loaded after the page is interactive; never runs with reduced motion.
+// Living Blueprint hero: a WebGL drafting grid behind the hero stage. The sheet
+// inks in once, drifts as the page scrolls, and flashes along the leading edge
+// of the day/night sweep (the header dispatches `portfolio:theme-sweep`). The
+// copy side stays clear so the headline reads cleanly.
+// It renders on demand: a frame is drawn only when something changed (ink-in,
+// scroll, resize, theme, sweep), never in an idle loop. Pausing motion keeps the
+// last frame on screen. Loaded after the hero entrance; never with reduced motion.
+import { DUR } from '../motion-tokens';
 
 const VERTEX = `attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}`;
 
 const FRAGMENT = `precision highp float;
-uniform vec2 uSize;uniform float uDpr;uniform float uTime;uniform vec3 uMouse;uniform vec2 uStage;
-uniform float uScroll;uniform float uInk;uniform vec3 uLine;uniform vec3 uHi;uniform float uNarrow;
+uniform vec2 uSize;uniform float uDpr;uniform vec2 uStage;uniform float uScroll;uniform float uInk;
+uniform vec3 uLine;uniform vec3 uHi;uniform float uNarrow;uniform vec4 uSweep;
 float hash(float n){return fract(sin(n*127.1)*43758.5453);}
 float rule(vec2 q,float size,float width){vec2 d=abs(fract(q/size-.5)-.5)*size;return 1.-smoothstep(width*.5,width*.5+1.,min(d.x,d.y));}
 void main(){
   vec2 p=vec2(gl_FragCoord.x,uSize.y*uDpr-gl_FragCoord.y)/uDpr;
-  float drift=uScroll*90.;
-  vec2 toM=p-uMouse.xy;float md=length(toM);float R=150.;
-  float lens=uMouse.z*(1.-smoothstep(R*.5,R,md));
-  vec2 q=mix(p,uMouse.xy+toM*.7,lens)+vec2(0.,drift);
+  vec2 q=p+vec2(0.,uScroll*90.);
   float minor=rule(q,24.,1.);float major=rule(q,96.,1.25);
   float grain=hash(floor(q.x/96.)+floor(q.y/96.)*31.);
   float reveal=smoothstep(0.,.18,uInk*1.7-length(p-uStage)/1300.-grain*.15);
   vec2 uv=p/uSize;
   float calm=mix(smoothstep(.34,.6,uv.x),smoothstep(.42,.66,uv.y),uNarrow);
-  float edge=smoothstep(0.,.08,uv.x)*smoothstep(0.,.08,1.-uv.x)*smoothstep(0.,.12,1.-uv.y);
+  float edge=smoothstep(0.,.08,uv.x)*smoothstep(0.,.08,1.-uv.x)*smoothstep(0.,.12,1.-uv.y)*smoothstep(0.,.12,uv.y);
   float base=(minor*.05+major*.11)*calm;
-  float glass=(minor*.3+major*.36)*lens*calm;
-  float ring=(1.-smoothstep(.5,1.6,abs(md-R)))*uMouse.z*.4*calm;
-  float a=(base+glass+ring)*reveal*edge*(1.-uScroll*.85);
-  vec3 col=mix(uLine,uHi,clamp(glass*1.2+ring,0.,1.));
+  float band=uSweep.w*(1.-smoothstep(0.,70.,abs(length(p-uSweep.xy)-uSweep.z)));
+  float flash=(minor*.35+major*.5)*band;
+  float a=(base*reveal+flash)*edge*(1.-uScroll*.85);
+  vec3 col=mix(uLine,uHi,clamp(band*1.4,0.,1.));
   gl_FragColor=vec4(col*a,a);
 }`;
 
@@ -43,16 +44,19 @@ function compile(gl: WebGLRenderingContext, type: number, source: string) {
   return gl.getShaderParameter(shader, gl.COMPILE_STATUS) ? shader : null;
 }
 
-/** Mounts the shader behind `hero`. Returns a cleanup function. */
-export function startHeroShader(hero: HTMLElement): () => void {
+/** Detail of `portfolio:theme-sweep`: the sweep's centre and final radius (viewport px) and its running animation. */
+export type ThemeSweep = { x: number; y: number; radius: number; animation: Animation };
+
+/** Mounts the shader behind `hero`. `onInked` fires once the sheet has inked in. Returns a cleanup function. */
+export function startHeroShader(hero: HTMLElement, onInked?: () => void): () => void {
   const canvas = document.createElement('canvas');
   const gl = canvas.getContext('webgl', { alpha: true, antialias: false, depth: false, stencil: false, premultipliedAlpha: true, powerPreference: 'low-power' });
-  if (!gl) return () => {};
+  if (!gl) { onInked?.(); return () => {}; }
   const vs = compile(gl, gl.VERTEX_SHADER, VERTEX), fs = compile(gl, gl.FRAGMENT_SHADER, FRAGMENT);
   const program = gl.createProgram()!;
-  if (!vs || !fs) return () => {};
+  if (!vs || !fs) { onInked?.(); return () => {}; }
   gl.attachShader(program, vs); gl.attachShader(program, fs); gl.linkProgram(program);
-  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) return () => {};
+  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) { onInked?.(); return () => {}; }
   gl.useProgram(program);
   gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
   gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
@@ -60,26 +64,27 @@ export function startHeroShader(hero: HTMLElement): () => void {
   gl.enableVertexAttribArray(position);
   gl.vertexAttribPointer(position, 2, gl.FLOAT, false, 0, 0);
   const u = (name: string) => gl.getUniformLocation(program, name);
-  const uniforms = { size: u('uSize'), dpr: u('uDpr'), time: u('uTime'), mouse: u('uMouse'), stage: u('uStage'), scroll: u('uScroll'), ink: u('uInk'), line: u('uLine'), hi: u('uHi'), narrow: u('uNarrow') };
+  const uniforms = { size: u('uSize'), dpr: u('uDpr'), stage: u('uStage'), scroll: u('uScroll'), ink: u('uInk'), line: u('uLine'), hi: u('uHi'), narrow: u('uNarrow'), sweep: u('uSweep') };
 
   // Behind the hero's content, above the page background. Inline styles: the
   // home page ships no utility CSS and this element only exists once loaded.
   canvas.setAttribute('aria-hidden', 'true');
-  canvas.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;z-index:-1;pointer-events:none;opacity:0;transition:opacity .9s ease';
+  canvas.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;z-index:-1;pointer-events:none';
   hero.style.isolation = 'isolate';
   hero.prepend(canvas);
 
   const root = document.documentElement;
   const reduce = matchMedia('(prefers-reduced-motion: reduce)');
   const fine = matchMedia('(hover: hover) and (pointer: fine)');
-  const start = performance.now();
-  let frame = 0, visible = true, last = 0, dpr = 1, width = 0, height = 0;
-  let mouseX = 0, mouseY = 0, targetX = 0, targetY = 0, lens = 0, lensTarget = 0, scroll = 0;
-  let stageX = 0, stageY = 0;
+  const stopped = () => reduce.matches || root.dataset.motion === 'paused';
+  let frame = 0, visible = true, dpr = 1, width = 0, height = 0, scroll = 0, stageX = 0, stageY = 0;
+  // Ink-in runs on its own clock, so a pause freezes it where it is. Paused from the start: drawn at once.
+  let ink = stopped() ? 1 : 0, inkClock = 0, inked = false, shown = false;
+  let sweep: (ThemeSweep & { left: number; top: number }) | null = null;
 
   const colors = () => {
-    const style = getComputedStyle(root);
-    gl.uniform3fv(uniforms.line, rgb(style.getPropertyValue('--accent')));
+    const style = getComputedStyle(hero);
+    gl.uniform3fv(uniforms.line, rgb(style.getPropertyValue('--draft')));
     gl.uniform3fv(uniforms.hi, rgb(style.getPropertyValue('--ink')));
   };
   const measure = () => {
@@ -94,66 +99,69 @@ export function startHeroShader(hero: HTMLElement): () => void {
     stageY = box ? box.top - rect.top + box.height / 2 : height * .45;
     gl.uniform1f(uniforms.narrow, width < 760 ? 1 : 0);
   };
-  const stopped = () => reduce.matches || root.dataset.motion === 'paused';
 
   const draw = (now: number) => {
     frame = 0;
-    if (!visible || document.hidden || stopped()) return;
-    // Coarse pointers render at 30 fps; the grid moves slowly.
-    if (!fine.matches && now - last < 32) { frame = requestAnimationFrame(draw); return; }
-    last = now;
-    mouseX += (targetX - mouseX) * .18; mouseY += (targetY - mouseY) * .18; lens += (lensTarget - lens) * .12;
-    const t = (now - start) / 1000;
-    // Everything in CSS pixels; the shader divides by the pixel ratio.
+    if (!visible || document.hidden) return;
+    let again = false;
+    if (ink < 1 && !stopped()) {
+      if (inkClock) ink = Math.min(1, ink + (now - inkClock) / DUR.scene);
+      inkClock = now;
+      again = ink < 1;
+    } else inkClock = 0;
+    const band = [0, 0, 0, 0];
+    if (sweep) {
+      const timing = sweep.animation.effect?.getComputedTiming();
+      const progress = typeof timing?.progress === 'number' ? timing.progress : 1;
+      band[0] = sweep.x - sweep.left; band[1] = sweep.y - sweep.top;
+      band[2] = sweep.radius * progress; band[3] = Math.sin(Math.PI * progress) * .9;
+      if (timing?.progress == null || sweep.animation.playState === 'finished') sweep = null; else again = true;
+    }
     gl.uniform2f(uniforms.size, width, height);
     gl.uniform1f(uniforms.dpr, dpr);
-    gl.uniform1f(uniforms.time, t);
-    gl.uniform3f(uniforms.mouse, mouseX, mouseY, lens);
     gl.uniform2f(uniforms.stage, stageX, stageY);
     gl.uniform1f(uniforms.scroll, scroll);
-    gl.uniform1f(uniforms.ink, Math.min(1, t / 1.8));
+    gl.uniform1f(uniforms.ink, ink);
+    gl.uniform4f(uniforms.sweep, band[0], band[1], band[2], band[3]);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
-    frame = requestAnimationFrame(draw);
+    if (!shown) { shown = true; hero.classList.add('has-shader'); }
+    if (ink >= 1 && !inked) { inked = true; onInked?.(); }
+    if (again) frame = requestAnimationFrame(draw);
   };
-  const run = () => {
-    const off = stopped();
-    canvas.style.opacity = off ? '0' : '1';
-    if (!off && !frame && visible && !document.hidden) frame = requestAnimationFrame(draw);
-  };
+  /** Marks the sheet dirty: one frame is drawn on the next animation frame. */
+  const invalidate = () => { if (!frame && visible && !document.hidden) frame = requestAnimationFrame(draw); };
 
-  const onPointer = (event: PointerEvent) => {
-    if (!fine.matches || event.pointerType === 'touch') return;
-    const rect = hero.getBoundingClientRect();
-    targetX = event.clientX - rect.left; targetY = event.clientY - rect.top;
-    if (lensTarget === 0) { mouseX = targetX; mouseY = targetY; }
-    lensTarget = 1;
-  };
-  const onLeave = () => { lensTarget = 0; };
   const onScroll = () => {
     const rect = hero.getBoundingClientRect();
-    scroll = Math.max(0, Math.min(1, -rect.top / Math.max(1, rect.height)));
+    const next = Math.max(0, Math.min(1, -rect.top / Math.max(1, rect.height)));
+    if (next !== scroll) { scroll = next; invalidate(); }
   };
-  const size = new ResizeObserver(() => { measure(); run(); });
-  const view = new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; run(); });
-  const prefs = new MutationObserver(() => { colors(); run(); });
+  const onSweep = (event: Event) => {
+    if (stopped()) return;
+    const detail = (event as CustomEvent<ThemeSweep>).detail;
+    const rect = hero.getBoundingClientRect();
+    sweep = { ...detail, left: rect.left, top: rect.top };
+    invalidate();
+  };
+  const onPrefs = () => { colors(); invalidate(); };
+  const size = new ResizeObserver(() => { measure(); invalidate(); });
+  const view = new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; invalidate(); });
+  const prefs = new MutationObserver(onPrefs);
   size.observe(hero); view.observe(hero);
   prefs.observe(root, { attributes: true, attributeFilter: ['data-theme', 'data-motion'] });
-  hero.addEventListener('pointermove', onPointer, { passive: true });
-  hero.addEventListener('pointerleave', onLeave);
   addEventListener('scroll', onScroll, { passive: true });
-  document.addEventListener('visibilitychange', run);
-  reduce.addEventListener('change', run);
-  colors(); measure(); onScroll(); run();
+  addEventListener('portfolio:theme-sweep', onSweep);
+  document.addEventListener('visibilitychange', invalidate);
+  colors(); measure(); onScroll(); invalidate();
 
   return () => {
     cancelAnimationFrame(frame);
     size.disconnect(); view.disconnect(); prefs.disconnect();
-    hero.removeEventListener('pointermove', onPointer);
-    hero.removeEventListener('pointerleave', onLeave);
     removeEventListener('scroll', onScroll);
-    document.removeEventListener('visibilitychange', run);
-    reduce.removeEventListener('change', run);
+    removeEventListener('portfolio:theme-sweep', onSweep);
+    document.removeEventListener('visibilitychange', invalidate);
     canvas.remove();
+    hero.classList.remove('has-shader');
     hero.style.isolation = '';
     gl.getExtension('WEBGL_lose_context')?.loseContext();
   };

@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { ArrowLeft, ArrowRight, ArrowUpRight } from 'lucide-react';
 import { ProjectLink } from '@/components/project-link';
+import { ProjectVisual } from '@/components/project-visual';
 import { SheetLink } from '@/components/sheet-link';
 import { Header } from '@/components/header';
 import { Effects } from '@/components/effects';
@@ -12,6 +13,7 @@ import { narrationMinutes } from '@/lib/narration-duration';
 import { profile, projects } from '@/lib/content';
 import { plateSrc, projectPlate } from '@/lib/project-art';
 import { siteUrl } from '@/lib/site';
+import { previews } from '@/remotion/previews';
 import styles from './project.module.css';
 
 type Props = { params: Promise<{ slug: string }> };
@@ -43,6 +45,7 @@ export default async function ProjectPage({ params }: Props) {
   if (index < 0) notFound();
   const project = projects[index];
   const next = projects[(index + 1) % projects.length];
+  const sheet = String(index + 1).padStart(2, '0');
   // Each project explains itself in its narrated live preview.
   const chapters = previewNarration[project.id];
   const url = `${siteUrl}/projects/${project.id}/`;
@@ -63,11 +66,18 @@ export default async function ProjectPage({ params }: Props) {
     <a className="skip-link" href="#main">Skip to content</a><Effects/><Header/>
     <main data-project-detail={project.id} id="main" className={`container ${styles.page}`}>
       <ProjectLink slug={project.id} returning className={styles.back}><ArrowLeft size={17}/> All projects</ProjectLink>
+      {/* The hero sheet: the home card's cover grows into it (components/project-link.tsx). */}
+      <div className={styles.hero}>
+        <span className="absolute left-[22px] top-[18px] hidden font-heading text-[10px] font-semibold uppercase leading-none tracking-[1.6px] text-muted min-[761px]:block">
+          Fig. {sheet} · {previews[project.id] ? 'Live preview' : 'Architecture'}</span>
+        <div className={styles.heroMount}><ProjectVisual id={project.id} priority sizes="(max-width: 760px) 120vw, (max-width: 1100px) 86vw, 960px"/></div>
+      </div>
       <header className={styles.intro}>
-        <div className="eyebrow">PROJECT {String(index + 1).padStart(2, '0')} / {project.category}</div>
-        <h1>{project.name}<span className="accent">.</span></h1>
+        <div className="eyebrow">SHEET {sheet} / {String(projects.length).padStart(2, '0')} · {project.category}</div>
+        <h1 data-project-name>{project.name}<span className="accent">.</span></h1>
         <p className={styles.description}>Engineering case study by <Link href="/#about">{profile.name}</Link> · {project.technologies.join(" · ")}</p>
-        <p className={styles.tagline}>{project.title}</p>
+        {/* System plates print this headline on the hero already (remotion/SystemPlate.tsx): say it once. */}
+        {previews[project.id] && <p className={styles.tagline}>{project.title}</p>}
         <p className={styles.description}>{project.description}</p>
       </header>
       <DemoLauncher slug={project.id} name={project.id === 'urecruits' ? 'uR Agent' : project.name}

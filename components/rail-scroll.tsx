@@ -1,81 +1,102 @@
 'use client';
 
 import { useEffect, useRef, type ReactNode } from 'react';
+import { ArrowRight } from 'lucide-react';
+import { lamp } from './lamp';
 import styles from './project-showcase.module.css';
 
+const PIN = 3.2; // screens the pinned rail lasts, at most
 const clamp = (value: number) => Math.max(0, Math.min(1, value));
+const pad = (n: number) => String(n).padStart(2, '0');
 
 /**
- * "More systems": on wide screens the section pins and vertical scrolling
- * moves the rail sideways, with the card nearest the center in focus. Phones
- * get a native swipe rail; reduced motion and the pause control get a grid.
- * Keyboard focus and /#slug links scroll the page to the right card. The
- * counter uses the cards' own project numbers (`first` to `total`).
+ * "More systems": the drafting table. On wide screens the section pins and
+ * vertical scrolling pans the rail sideways; the pan, the sheets' 3D turn and
+ * the meter are CSS scroll-driven animations on the section's view timeline
+ * (this script only measures, and paints them itself where scroll timelines are
+ * missing). The focused sheet gets [data-current]: its loop plays and its
+ * dimension line shows. Phones and tablets swipe natively, with the snapped
+ * sheet focused; reduced motion and the pause control get a grid on wide
+ * screens. Keyboard focus and /#slug links scroll the page to the right card.
+ * The counter uses the cards' own project numbers (`first` to `total`).
  */
-export function RailScroll({ count, first, total, children }: { count: number; first: number; total: number; children: ReactNode }) {
+export function RailScroll({ count, first, total, ticks, children }: { count: number; first: number; total: number; ticks: ReactNode; children: ReactNode }) {
   const section = useRef<HTMLElement>(null);
 
   useEffect(() => {
     const outer = section.current;
-    const sticky = outer?.querySelector<HTMLElement>('[data-rail-sticky]');
     const track = outer?.querySelector<HTMLElement>('[data-rail-track]');
+    const meter = outer?.querySelector<HTMLElement>('[data-rail-meter]');
     const bar = outer?.querySelector<HTMLElement>('[data-rail-progress]');
-    const counter = outer?.querySelector<HTMLElement>('[data-rail-count]');
-    if (!outer || !sticky || !track || !bar || !counter) return;
+    if (!outer || !track || !meter || !bar) return;
     const items = Array.from(track.querySelectorAll<HTMLElement>('[data-rail-item]'));
     const root = document.documentElement;
     const reduced = matchMedia('(prefers-reduced-motion: reduce)');
-    let enabled = false, visible = false, frame = 0, measureFrame = 0, distance = 0, current = -1;
-    let centers: number[] = [], spacing = 1;
-    const pad = (n: number) => String(n).padStart(2, '0');
-    // The focus travels from the first card to the last across the pin, so
-    // both ends get their moment in the center of attention.
-    const progressOf = (index: number) => centers.length > 1 ? (centers[index] - centers[0]) / (centers[centers.length - 1] - centers[0]) : 0;
+    const timeline = CSS.supports('animation-timeline: view()');
+    const from = (first - 1) / Math.max(1, total - 1);
+    let mode: 'pinned' | 'swipe' | 'grid' = 'swipe', visible = false, frame = 0, measureFrame = 0, distance = 0, range = 1, current = -1;
+    const progressOf = (index: number) => items.length > 1 ? index / (items.length - 1) : 0;
 
+    const setCurrent = (index: number) => {
+      if (index === current) return;
+      items[current]?.removeAttribute('data-current');
+      current = index;
+      items[index]?.setAttribute('data-current', '');
+      meter.style.setProperty('--k', String(Math.max(0, index)));
+    };
+    // Pinned: the focus travels from the first sheet to the last across the pin. Only the
+    // focused index is written, and only when it changes; scroll timelines move everything else.
     const paint = () => {
       frame = 0;
-      if (!enabled || !visible) return;
-      const rect = outer.getBoundingClientRect();
-      const progress = clamp(-rect.top / Math.max(1, rect.height - innerHeight));
-      const x = progress * distance;
-      track.style.transform = `translate3d(${(-x).toFixed(1)}px,0,0)`;
-      bar.style.transform = `scaleX(${progress.toFixed(4)})`;
-      const focusAt = centers[0] + progress * (centers[centers.length - 1] - centers[0]);
-      let nearest = 0, best = Infinity;
-      items.forEach((item, i) => {
-        const offset = Math.abs(centers[i] - focusAt) / spacing;
-        if (offset < best) { best = offset; nearest = i; }
-        item.style.setProperty('--focus', (1 - Math.min(1, offset * .85)).toFixed(3));
-      });
-      if (nearest !== current) { current = nearest; counter.textContent = `${pad(first + nearest)} / ${pad(total)}`; }
+      if (mode !== 'pinned' || !visible) return;
+      const progress = clamp(-outer.getBoundingClientRect().top / range);
+      if (!timeline) {
+        track.style.transform = `translate3d(${(-progress * distance).toFixed(1)}px,0,0)`;
+        bar.style.transform = `scaleX(${(from + progress * (1 - from)).toFixed(4)})`;
+      }
+      setCurrent(Math.round(progress * (items.length - 1)));
     };
-    const schedule = () => { if (!frame && enabled && visible) frame = requestAnimationFrame(paint); };
+    const schedule = () => { if (!frame && mode === 'pinned' && visible) frame = requestAnimationFrame(paint); };
+    // Swiping without scroll timelines: keep the meter's bar in step with the track.
+    const onSwipe = () => {
+      if (mode !== 'swipe' || timeline) return;
+      const max = track.scrollWidth - track.clientWidth;
+      bar.style.transform = `scaleX(${(from + (max > 0 ? track.scrollLeft / max : 0) * (1 - from)).toFixed(4)})`;
+    };
     const measure = () => {
       measureFrame = 0;
-      enabled = !reduced.matches && root.dataset.motion !== 'paused' && innerWidth > 900 && innerHeight >= 620;
+      const still = reduced.matches || root.dataset.motion === 'paused';
+      mode = !still && innerWidth > 900 && innerHeight >= 620 ? 'pinned' : innerWidth <= 900 ? 'swipe' : 'grid';
+      outer.dataset.mode = mode;
       track.style.transform = '';
-      items.forEach(item => item.style.removeProperty('--focus'));
-      outer.dataset.pinned = String(enabled);
-      if (!enabled) { outer.style.height = ''; bar.style.transform = ''; return; }
-      // The track bleeds to both screen edges. At the start the first card sits
-      // on the page margin; at the end the last card sits on the opposite one.
+      bar.style.transform = '';
+      if (mode !== 'pinned') {
+        outer.style.height = '';
+        if (mode === 'grid') setCurrent(-1);
+        onSwipe();
+        return;
+      }
+      // The track bleeds to both screen edges. At the start the first card sits on the page margin;
+      // at the end the last card sits on the opposite one.
+      // Measured without the pan: the scroll timeline may already be translating the track.
       const rect = track.getBoundingClientRect(), last = items[items.length - 1];
-      const visibleLeft = Math.max(0, rect.left), visibleRight = Math.min(root.clientWidth, rect.right);
-      const gap = rect.left + items[0].offsetLeft - visibleLeft;
-      distance = Math.max(0, rect.left + last.offsetLeft + last.offsetWidth - (visibleRight - gap));
-      centers = items.map(item => item.offsetLeft + item.offsetWidth / 2);
-      spacing = Math.max(1, centers.length > 1 ? centers[1] - centers[0] : 1);
-      outer.style.height = `${Math.round(innerHeight + distance)}px`;
+      const left = rect.left - (parseFloat(getComputedStyle(track).translate) || 0), right = left + rect.width;
+      const visibleLeft = Math.max(0, left), visibleRight = Math.min(root.clientWidth, right);
+      const gap = left + items[0].offsetLeft - visibleLeft;
+      distance = Math.max(0, left + last.offsetLeft + last.offsetWidth - (visibleRight - gap));
+      track.style.setProperty('--rail-x', `${distance.toFixed(1)}px`);
+      // Pan up to 2.2 screens of travel in at most 3.2 screens of pin (1:1 when the rail is short).
+      range = Math.max(1, Math.min(distance, innerHeight * (PIN - 1)));
+      outer.style.height = `${Math.round(innerHeight + range)}px`;
       current = -1;
       schedule();
     };
     const scheduleMeasure = () => { if (!measureFrame) measureFrame = requestAnimationFrame(measure); };
 
-    // Scroll the page so `index` sits in the middle of the pinned rail.
+    // Scroll the page so `index` is the focused sheet of the pinned rail.
     const reveal = (index: number) => {
-      if (!enabled || index < 0) return false;
-      const top = outer.getBoundingClientRect().top + scrollY;
-      window.scrollTo({ top: top + progressOf(index) * (outer.offsetHeight - innerHeight), behavior: 'instant' });
+      if (mode !== 'pinned' || index < 0) return false;
+      window.scrollTo({ top: outer.getBoundingClientRect().top + scrollY + progressOf(index) * range, behavior: 'instant' });
       return true;
     };
     const onFocus = (event: FocusEvent) => {
@@ -85,15 +106,23 @@ export function RailScroll({ count, first, total, children }: { count: number; f
     const onHash = () => {
       const index = items.findIndex(item => `#${item.id}` === location.hash);
       if (index < 0) return;
-      requestAnimationFrame(() => {
-        if (measureFrame) { cancelAnimationFrame(measureFrame); measure(); }
-        if (!reveal(index)) items[index].scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' });
-      });
+      // Synchronous, like the stack: a returning view transition captures before the next frame.
+      if (measureFrame) { cancelAnimationFrame(measureFrame); measure(); }
+      if (!reveal(index)) items[index].scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' });
+      if (mode === 'pinned') paint();
     };
 
+    // Swipe mode: the sheet crossing the middle of the track is the focused one.
+    const centre = new IntersectionObserver(entries => {
+      if (mode !== 'swipe') return;
+      const hit = entries.filter(entry => entry.isIntersecting).pop();
+      if (hit) setCurrent(items.indexOf(hit.target as HTMLElement));
+    }, { root: track, rootMargin: '0px -45% 0px -45%' });
+    items.forEach(item => centre.observe(item));
     const view = new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; schedule(); }, { rootMargin: '100px' });
     const size = new ResizeObserver(scheduleMeasure);
     const prefs = new MutationObserver(scheduleMeasure);
+    const stopLamp = lamp(outer);
     view.observe(outer);
     size.observe(track);
     prefs.observe(root, { attributes: true, attributeFilter: ['data-motion'] });
@@ -101,30 +130,39 @@ export function RailScroll({ count, first, total, children }: { count: number; f
     addEventListener('scroll', schedule, { passive: true });
     addEventListener('resize', scheduleMeasure, { passive: true });
     addEventListener('hashchange', onHash);
+    track.addEventListener('scroll', onSwipe, { passive: true });
     outer.addEventListener('focusin', onFocus);
     measure();
     onHash();
     return () => {
       cancelAnimationFrame(frame); cancelAnimationFrame(measureFrame);
-      view.disconnect(); size.disconnect(); prefs.disconnect();
+      centre.disconnect(); view.disconnect(); size.disconnect(); prefs.disconnect();
+      stopLamp();
       reduced.removeEventListener('change', scheduleMeasure);
       removeEventListener('scroll', schedule);
       removeEventListener('resize', scheduleMeasure);
       removeEventListener('hashchange', onHash);
+      track.removeEventListener('scroll', onSwipe);
       outer.removeEventListener('focusin', onFocus);
     };
   }, [count, first, total]);
 
-  return <section ref={section} id="more-work" className={styles.rail} data-rail aria-labelledby="more-work-title">
-    <div className={styles.railSticky} data-rail-sticky>
+  const numbers = Array.from({ length: count }, (_, i) => pad(first + i));
+  return <section ref={section} id="more-work" className={styles.rail} data-rail aria-labelledby="more-work-title"
+    style={{ '--from': ((first - 1) / Math.max(1, total - 1)).toFixed(4), '--first': first - 1, '--span': total - 1 } as React.CSSProperties}>
+    <div className={styles.railSticky}>
       <div className={`container ${styles.railHead}`}>
         <div>
           <div className="eyebrow">MORE SYSTEMS</div>
           <h3 id="more-work-title">{count} more, <span className="serif">end to end.</span></h3>
         </div>
-        <div className={styles.railMeter} aria-hidden="true">
-          <span data-rail-count>{String(first).padStart(2, '0')} / {String(total).padStart(2, '0')}</span>
-          <i><b data-rail-progress/></i>
+        <div className={styles.railMeter} data-rail-meter aria-hidden="true">
+          <span className={styles.meterCount}>
+            <span className={styles.roll}><span>{numbers.map(n => <b key={n}>{n}</b>)}</span></span>
+            <small>/ {pad(total)}</small>
+          </span>
+          <span className={styles.meterScale}>{ticks}<i><b data-rail-progress/></i><span className={styles.mark}><i/></span></span>
+          <span className={styles.swipe}>Swipe <ArrowRight size={14}/></span>
         </div>
       </div>
       <ol className={styles.railTrack} data-rail-track>{children}</ol>

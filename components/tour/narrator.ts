@@ -12,7 +12,8 @@ import manifest from '@/lib/narration-manifest.json';
 /** A line to read, its role (home tour or walkthrough) and its step index, which picks the voice in turn. */
 export type Line = { text: string; cast: Cast; turn: number };
 export type NarratorMode = 'audio' | 'silent' | null;
-export type NarratorState = { speaking: boolean; paused: boolean; word: number; progress: number; rate: number; muted: boolean; mode: NarratorMode };
+/** `buffering`: a voice clip has been asked for but has not started yet (the play button shows a ring). */
+export type NarratorState = { speaking: boolean; paused: boolean; buffering: boolean; word: number; progress: number; rate: number; muted: boolean; mode: NarratorMode };
 type Listener = () => void;
 
 const WORDS_PER_SEC = 2.7;
@@ -44,7 +45,7 @@ export function preloadLine(line: Line) {
   audio.src = `${CLIP_BASE}/${id}.mp3`;
 }
 
-const INITIAL: NarratorState = { speaking: false, paused: false, word: -1, progress: 0, rate: 1, muted: false, mode: null };
+const INITIAL: NarratorState = { speaking: false, paused: false, buffering: false, word: -1, progress: 0, rate: 1, muted: false, mode: null };
 
 class Narrator {
   state: NarratorState = INITIAL;
@@ -94,12 +95,12 @@ class Narrator {
     const finish = () => {
       if (token !== this.token) return;
       cancelAnimationFrame(this.raf);
-      this.set({ speaking: false, progress: 1, word: this.words.length, mode: null });
+      this.set({ speaking: false, buffering: false, progress: 1, word: this.words.length, mode: null });
       const callback = this.onEnd;
       this.onEnd = null;
       callback?.();
     };
-    this.set({ speaking: true, paused: false, progress: 0, word: -1 });
+    this.set({ speaking: true, paused: false, buffering: false, progress: 0, word: -1 });
     if (this.state.muted) return this.playSilent(token, finish);
     const id = clipFor(line);
     if (id) return this.playAudio(id, token, finish);
@@ -117,7 +118,7 @@ class Narrator {
     const fail = () => { if (token === this.token) this.playSilent(token, finish); };
     audio.onended = finish;
     audio.onerror = fail;
-    this.set({ mode: 'audio' });
+    this.set({ mode: 'audio', buffering: true });
     // Pausing before the clip starts rejects play() with an AbortError: that is a pause, not a failure.
     audio.play().then(() => this.tickAudio(token)).catch((error: unknown) => {
       if (token === this.token && this.state.paused && error instanceof DOMException && error.name === 'AbortError') return;
@@ -138,12 +139,13 @@ class Narrator {
       if (word !== this.state.word || Math.abs(progress - this.state.progress) > .01) this.set({ word, progress });
       this.raf = requestAnimationFrame(step);
     };
+    if (this.state.buffering) this.set({ buffering: false });
     cancelAnimationFrame(this.raf);
     this.raf = requestAnimationFrame(step);
   }
 
   private playSilent(token: number, finish: () => void) {
-    this.set({ mode: 'silent' });
+    this.set({ mode: 'silent', buffering: false });
     this.silentTotal = (this.words.length / WORDS_PER_SEC) * 1000;
     this.silentElapsed = 0;
     this.runSilent(token, finish);
@@ -165,7 +167,7 @@ class Narrator {
 
   pause() {
     if (!this.state.speaking || this.state.paused) return;
-    this.set({ paused: true });
+    this.set({ paused: true, buffering: false });
     cancelAnimationFrame(this.raf);
     if (this.state.mode === 'audio') this.audio?.pause();
     else if (this.state.mode === 'silent') {
@@ -201,7 +203,7 @@ class Narrator {
     this.token++;
     this.onEnd = null;
     this.line = null;
-    this.set({ speaking: false, paused: false, progress: 0, word: -1, mode: null });
+    this.set({ speaking: false, paused: false, buffering: false, progress: 0, word: -1, mode: null });
   }
 
   private halt() {

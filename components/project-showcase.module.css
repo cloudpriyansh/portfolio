@@ -1,114 +1,255 @@
-/* Featured scenes: sticky cards. The card underneath settles back and dims;
-   the next one rises in through an inset reveal (scroll-driven where supported). */
-.stack { display: grid; gap: 36px; position: relative; isolation: isolate; }
+/* Featured scenes, "Drafted, then built": every project is a drafting sheet. As it scrolls in, its outline
+   inks in on a grid, the cover's main boxes are drawn and the plate develops beneath them, then the content
+   builds in and the grid dissolves (CSS scroll-driven; an IntersectionObserver transition elsewhere).
+   On stacking screens each sheet pins one tab lower than the last: a covered sheet recedes under a shade
+   and keeps its labelled tab, which scrolls back to it (project-scroll.tsx). Compositor-only motion. */
+.stack { --tab: 28px; --r: 20px; --rule: color-mix(in srgb, var(--accent) 16%, transparent); --fine: color-mix(in srgb, var(--accent) 7%, transparent); display: grid; gap: 36px; position: relative; isolation: isolate; }
 .step { min-width: 0; scroll-margin-top: 110px; }
-.card.card {
-  position: relative; display: grid; grid-template-columns: 1.3fr 1fr; align-items: stretch;
-  padding: 0; overflow: hidden; min-height: 490px;
-  border: 1px solid var(--line); border-radius: 20px; background: var(--surface);
-  box-shadow: 0 15px 45px #10231b09; transform-origin: 50% 0;
+.sheet { position: relative; border: 1px solid var(--line); border-radius: var(--r); background: var(--bg); box-shadow: 0 15px 45px #10231b09; transform-origin: 50% 0; transition: border-color var(--dur-quick) var(--ease-out); }
+.step:not(:first-of-type) .sheet { box-shadow: 0 -18px 36px -28px #10231b66, 0 15px 45px #10231b09; }
+/* Hover, shared with the rail: an accent edge and a deeper shadow (a layer, so only its opacity moves). */
+.sheet::before, .railCard::after { content: ''; position: absolute; inset: -1px; border-radius: inherit; box-shadow: 0 34px 70px -34px #10231b70; opacity: 0; pointer-events: none; transition: opacity var(--dur-base) var(--ease-out); }
+@media (hover: hover) {
+  .sheet:has(> .card:hover), .railCard:hover { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }
+  .sheet:has(> .card:hover)::before, .railCard:hover::after { opacity: 1; }
 }
-.card:focus-visible { outline-offset: 5px; }
-.card::after { content: ''; position: absolute; inset: 0; z-index: 6; border-radius: inherit; background: var(--bg); opacity: calc(var(--covered, 0) * .55); pointer-events: none; }
-.art { display: grid; align-items: center; min-width: 0; overflow: hidden; background: var(--card); }
-.art :global(.project-visual) { width: 100%; height: 100%; min-height: 360px; border-radius: 0; margin: 0; }
-.art :global(figure.project-visual) { height: 100%; aspect-ratio: auto; }
-/* Show the whole plate: its own floor colour fills the frame around it. */
-.art :global(:is([data-project-image], video)) { object-fit: contain; }
-.body { padding: clamp(25px, 3.2vw, 48px); display: flex; flex-direction: column; min-width: 0; }
-.meta { display: flex; justify-content: space-between; align-items: center; gap: 16px; color: var(--muted); }
-.meta > span:first-child { font-size: 12px; letter-spacing: 1px; line-height: 1.6; }
-.number { font-size: 16px; font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--accent); }
-.number span { font-size: 12px; color: var(--muted); }
-.body h3 { font: 550 clamp(30px, 3.1vw, 45px)/1.15 var(--heading); letter-spacing: -1.8px; margin: 38px 0 13px; }
-.title { font: italic 400 clamp(24px, 2.4vw, 33px)/1.2 var(--serif); color: var(--accent); margin: 0 0 20px; }
-.description { font-size: 16px; line-height: 1.7; color: var(--muted); margin: 0; }
-.body :global(.tech-tags) { margin: 23px 0 28px; }
+.grid { position: absolute; inset: 0; z-index: 2; border-radius: inherit; pointer-events: none; opacity: 0; background: linear-gradient(var(--rule) 1px, transparent 1px) center / 28px 28px, linear-gradient(90deg, var(--rule) 1px, transparent 1px) center / 28px 28px; }
+.ink { position: absolute; left: -1px; top: -1px; z-index: 3; width: calc(100% + 2px); height: calc(100% + 2px); overflow: visible; pointer-events: none; fill: none; stroke: var(--accent); stroke-width: var(--stroke-ink); opacity: 0; }
+.ink rect, .outline path { stroke-dasharray: 1; }
+.ink rect { rx: var(--r); }
+.shade { position: absolute; inset: -1px; z-index: 5; border-radius: inherit; background: color-mix(in srgb, var(--ink) 9%, transparent); opacity: 0; pointer-events: none; }
+:global([data-theme=dark]) .shade { background: #0000004d; }
+/* The title block: a covered sheet's visible tab. */
+.tab { display: flex; align-items: center; gap: 14px; height: var(--tab); padding: 0 20px; border-bottom: 1px solid var(--line); font: 600 10.5px/1 var(--heading); letter-spacing: 1.6px; text-transform: uppercase; color: var(--accent); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.tab b { font-weight: 650; color: var(--ink); overflow: hidden; text-overflow: ellipsis; transition: color var(--dur-quick); }
+.tab span:last-child { margin-left: auto; color: var(--muted); overflow: hidden; text-overflow: ellipsis; }
+.stack[data-stacked=true] .tab { cursor: pointer; }
+.stack[data-stacked=true] .tab:hover b { color: var(--accent); }
+
+.card.card { position: relative; display: grid; grid-template-columns: 1.3fr 1fr; min-height: 490px; overflow: hidden; border-radius: 0 0 calc(var(--r) - 1px) calc(var(--r) - 1px); }
+.card:focus-visible { outline-offset: 4px; }
+.stack[data-stacked=true] .card { height: var(--card-h); min-height: 0; }
+.art { position: relative; container-type: size; display: grid; place-items: center; min-width: 0; min-height: 360px; border-right: 1px solid var(--line); background: var(--bg) linear-gradient(var(--fine) 1px, transparent 1px) center / 28px 28px; }
+.art::before { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, var(--fine) 1px, transparent 1px) center / 28px 28px; }
+.fig { position: absolute; left: 22px; top: 18px; font: 600 10px/1 var(--heading); letter-spacing: 1.6px; text-transform: uppercase; color: var(--muted); }
+/* The plate is mounted whole with a safe margin, inside crop marks. */
+.mount { position: relative; width: min(100cqw - 80px, (100cqh - 96px) * 1.6); }
+.mount::before { content: ''; position: absolute; inset: -11px; border: 1px solid color-mix(in srgb, var(--accent) 55%, transparent); -webkit-mask: conic-gradient(at 14px 14px, #0000 75%, #000 0) 0 0 / calc(100% - 14px) calc(100% - 14px); mask: conic-gradient(at 14px 14px, #0000 75%, #000 0) 0 0 / calc(100% - 14px) calc(100% - 14px); }
+.mount.mount > figure { border-radius: 10px; box-shadow: 0 22px 44px -26px #0b1a14a6; }
+.outline { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; fill: none; stroke: var(--accent); stroke-linejoin: round; opacity: 0; }
+.outline path { stroke-width: var(--stroke-ink); vector-effect: non-scaling-stroke; }
+.body { position: relative; isolation: isolate; display: flex; flex-direction: column; min-width: 0; padding: clamp(28px, 3.2vw, 48px); }
+.body::before { content: ''; position: absolute; inset: 0; z-index: -1; background: var(--surface); }
+.body h3 { font: 550 clamp(30px, 3.1vw, 45px)/1.12 var(--heading); letter-spacing: -1.8px; margin: 6px 0 18px; }
+.description { font-size: 16px; line-height: 1.7; color: var(--muted); margin: 0; max-width: 46ch; }
+.body :global(.tech-tags) { margin: 24px 0 28px; }
+.role { margin: auto 0 0; padding-top: 18px; font-size: 14px; line-height: 1.6; color: var(--muted); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; }
+.role span { margin-right: 10px; font: 650 10px/1 var(--heading); letter-spacing: 1.6px; text-transform: uppercase; color: var(--accent); }
+.role + .cta { margin-top: 20px; }
+@media (min-width: 761px) and (max-height: 799px) { .role { display: none; } }
 .cta { display: flex; justify-content: space-between; align-items: center; margin-top: auto; padding-top: 18px; border-top: 1px solid var(--line); font-size: 14px; font-weight: 500; }
-.arrow { display: grid; place-items: center; width: 44px; height: 44px; border: 1px solid var(--line); border-radius: 50%; color: var(--accent); transition: background .25s, color .25s, transform .25s; }
+.arrow { display: grid; place-items: center; width: 44px; height: 44px; border: 1px solid var(--line); border-radius: 50%; color: var(--accent); transition: background var(--dur-quick), color var(--dur-quick), transform var(--dur-base) var(--ease-out); }
 .card:hover .arrow, .card:focus-visible .arrow { background: var(--accent); color: var(--bg); transform: rotate(45deg); }
-.stack[data-stacked=true] { gap: 30svh; padding-bottom: 8svh; }
-.stack[data-stacked=true] .step { position: sticky; top: var(--stack-top); }
-.stack[data-stacked=true] .card { transform: translateY(calc(var(--covered, 0) * -14px)) scale(calc(1 - var(--covered, 0) * .06)); }
+/* The drafting lamp (components/lamp.ts): one accent light under a fine pointer. */
+.lampClip { position: absolute; inset: 0; z-index: 4; overflow: hidden; border-radius: inherit; pointer-events: none; }
+.lamp { position: absolute; left: -260px; top: -260px; width: 520px; height: 520px; border-radius: 50%; background: radial-gradient(closest-side, color-mix(in srgb, var(--accent) 11%, transparent), transparent); opacity: 0; transition: opacity var(--dur-base) var(--ease-out); }
+:global([data-theme=dark]) .lamp { background: radial-gradient(closest-side, color-mix(in srgb, var(--accent) 14%, transparent), transparent); }
+:global(.lit) .lamp { opacity: 1; }
+.stack[data-stacked=true] { gap: 30svh; padding-bottom: 10svh; }
+.stack[data-stacked=true] .step { position: sticky; top: calc(var(--stack-top) + var(--i) * var(--tab)); }
 @media (min-width: 761px) {
-  .step:nth-child(even) .card { grid-template-columns: 1fr 1.3fr; }
-  .step:nth-child(even) .art { grid-area: 1 / 2; }
-  .step:nth-child(even) .body { grid-area: 1 / 1; }
+  .step:nth-of-type(even) .card { grid-template-columns: 1fr 1.3fr; }
+  .step:nth-of-type(even) .art { grid-area: 1 / 2; border-right: 0; border-left: 1px solid var(--line); }
+  .step:nth-of-type(even) .body { grid-area: 1 / 1; }
 }
+
+/* Index ruler: one 12-tick scale beside the stack, then it turns 90° and hands over to the rail meter. */
+.ruler { position: absolute; top: 0; bottom: 0; left: -46px; width: 24px; display: none; }
+.rulerInner { position: sticky; top: calc(var(--stack-top, 128px) + 34px); display: grid; justify-items: center; gap: 14px; font: 650 10px/1.2 var(--heading); letter-spacing: 1px; color: var(--accent); font-variant-numeric: tabular-nums; }
+.rulerCount { display: grid; justify-items: center; }
+.rulerCount small { font-size: 9px; color: var(--muted); }
+.roll { display: block; height: 1.2em; overflow: hidden; }
+.roll > span { display: flex; flex-direction: column; }
+.roll b { display: block; height: 1.2em; font-weight: inherit; }
+.rulerScale { position: relative; }
+.ticks { display: flex; justify-content: space-between; }
+.ticks i { display: block; background: var(--line); }
+.ticks i:nth-child(-n+3) { background: color-mix(in srgb, var(--accent) 55%, transparent); }
+.ruler .ticks { flex-direction: column; gap: 9px; }
+.ruler .ticks i { width: 8px; height: 1px; }
+.mark { position: absolute; }
+.mark i { display: block; width: 0; height: 0; border: 4px solid transparent; }
+.ruler .mark { left: -9px; top: -4px; }
+.ruler .mark i { border-left-color: var(--accent); }
+
 @supports (animation-timeline: view()) {
-  @media screen and (min-width: 761px) and (prefers-reduced-motion: no-preference) {
-    .step { view-timeline-name: --scene; }
-    :global(html:not([data-motion=paused])) .step:not(:first-child) .card:not(:focus-visible) {
-      animation: rise linear both; animation-timeline: --scene; animation-range: entry 0% entry 85%;
-    }
-    :global(html:not([data-motion=paused])) .art :global(.project-visual) {
-      animation: settle linear both; animation-timeline: --scene; animation-range: entry 10% cover 50%;
-    }
+  @media (prefers-reduced-motion: no-preference) {
+    .stack { view-timeline-name: --stack; view-timeline-inset: 0; timeline-scope: --s2, --s3; }
+    /* Timelines ignore the page's scroll-padding, so the pinned phases line up with the sticky positions. */
+    .step { view-timeline-name: --sheet; view-timeline-inset: 0; }
+    .step:nth-of-type(2) { view-timeline-name: --sheet, --s2; }
+    .step:nth-of-type(3) { view-timeline-name: --sheet, --s3; }
+    :global(html:not([data-motion=paused])) .step .grid { animation: draft-grid linear both; animation-timeline: --sheet; animation-range: entry 0% entry 100%; }
+    :global(html:not([data-motion=paused])) .step .ink, :global(html:not([data-motion=paused])) .step .outline { animation: draft-line linear both; animation-timeline: --sheet; animation-range: entry 0% entry 100%; }
+    :global(html:not([data-motion=paused])) .step .ink rect { animation: draw linear both; animation-timeline: --sheet; animation-range: entry 0% entry 55%; }
+    :global(html:not([data-motion=paused])) .step .outline path { animation: draw linear both; animation-timeline: --sheet; animation-range: entry 14% entry 62%; }
+    :global(html:not([data-motion=paused])) .step .fig, :global(html:not([data-motion=paused])) .step .mount > figure, :global(html:not([data-motion=paused])) .step .body::before { animation: develop linear both; animation-timeline: --sheet; animation-range: entry 40% entry 80%; }
+    :global(html:not([data-motion=paused])) .step .body > * { animation: build linear both; animation-timeline: --sheet; animation-range: entry 52% entry 88%; }
+    :global(html:not([data-motion=paused])) .step .body > :nth-child(2) { animation-range: entry 56% entry 92%; }
+    :global(html:not([data-motion=paused])) .step .body > :nth-child(n+3) { animation-range: entry 60% entry 96%; }
   }
 }
-@keyframes rise { from { clip-path: inset(9% 4% 0 4% round 28px); translate: 0 40px; } to { clip-path: inset(0 round 20px); translate: 0 0; } }
-@keyframes settle { from { scale: 1.12; } to { scale: 1; } }
+/* A covered sheet recedes and dims as the next one arrives over it: the next sheet's timeline drives it. */
+@supports (timeline-scope: --s2) {
+  @media (min-width: 761px) and (prefers-reduced-motion: no-preference) {
+    :global(html:not([data-motion=paused])) .stack[data-stacked=true] .step:nth-of-type(1) .sheet, :global(html:not([data-motion=paused])) .stack[data-stacked=true] .step:nth-of-type(2) .sheet { animation: recede linear both; animation-timeline: --s2; animation-range: entry 10% entry 100%; }
+    :global(html:not([data-motion=paused])) .stack[data-stacked=true] .step:nth-of-type(1) .shade, :global(html:not([data-motion=paused])) .stack[data-stacked=true] .step:nth-of-type(2) .shade { animation: shade linear both; animation-timeline: --s2; animation-range: entry 30% entry 100%; }
+    :global(html:not([data-motion=paused])) .stack[data-stacked=true] .step:nth-of-type(2) .sheet, :global(html:not([data-motion=paused])) .stack[data-stacked=true] .step:nth-of-type(2) .shade { animation-timeline: --s3; }
+  }
+  @media (min-width: 1240px) and (prefers-reduced-motion: no-preference) {
+    :global(html:not([data-motion=paused])) .stack[data-stacked=true] .ruler { display: block; }
+    :global(html:not([data-motion=paused])) .ruler :is(.roll > span, .roll b, .mark, .mark i) { animation: roll linear both; animation-timeline: --s2; animation-range: entry 60% entry 90%; }
+    :global(html:not([data-motion=paused])) .ruler :is(.roll b, .mark i) { animation-timeline: --s3; }
+    :global(html:not([data-motion=paused])) .ruler :is(.mark, .mark i) { animation-name: tick; }
+    :global(html:not([data-motion=paused])) .rulerInner { animation: turn-away linear both; animation-timeline: --stack; animation-range: exit 0% exit 30%; }
+  }
+}
+@keyframes develop { from { opacity: 0; } }
+@keyframes build { from { opacity: 0; translate: 0 14px; } }
+@keyframes draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@keyframes draft-grid { 0% { opacity: 0; } 8%, 72% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes draft-line { 0%, 78% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes recede { to { scale: .965; } }
+@keyframes shade { to { opacity: 1; } }
+@keyframes roll { to { translate: 0 -1.2em; } }
+@keyframes tick { to { translate: 0 10px; } }
+@keyframes turn-away { to { rotate: -90deg; opacity: 0; } }
+/* Without scroll timelines the same drawing plays once as each sheet arrives (project-scroll.tsx). */
+:global(html:not([data-motion=paused])) .stack[data-draft=io] .step :is(.ink rect, .outline path) { transition: stroke-dashoffset var(--dur-scene) var(--ease-inout); }
+:global(html:not([data-motion=paused])) .stack[data-draft=io] .step :is(.ink, .outline, .grid) { transition: opacity var(--dur-enter) var(--ease-out) var(--dur-scene); }
+:global(html:not([data-motion=paused])) .stack[data-draft=io] .step :is(.mount > figure, .body > *), :global(html:not([data-motion=paused])) .stack[data-draft=io] .step .body::before { transition: opacity var(--dur-enter) var(--ease-out) var(--dur-hero), translate var(--dur-enter) var(--ease-out) var(--dur-hero); }
+:global(html:not([data-motion=paused])) .stack[data-draft=io] .step:not([data-drawn]) :is(.ink, .outline, .grid) { opacity: 1; transition: none; }
+:global(html:not([data-motion=paused])) .stack[data-draft=io] .step:not([data-drawn]) :is(.ink rect, .outline path) { stroke-dashoffset: 1; }
+:global(html:not([data-motion=paused])) .stack[data-draft=io] .step:not([data-drawn]) :is(.mount > figure, .body > *), :global(html:not([data-motion=paused])) .stack[data-draft=io] .step:not([data-drawn]) .body::before { opacity: 0; translate: 0 14px; }
+:global(html:not([data-motion=paused])) .stack[data-draft=io][data-stacked=true] .sheet { transition: scale var(--dur-enter) var(--ease-out), border-color var(--dur-quick); }
+:global(html:not([data-motion=paused])) .stack[data-draft=io][data-stacked=true] .shade { transition: opacity var(--dur-enter) var(--ease-out); }
+:global(html:not([data-motion=paused])) .stack[data-draft=io][data-stacked=true] .step[data-covered] .sheet { scale: .965; }
+:global(html:not([data-motion=paused])) .stack[data-draft=io][data-stacked=true] .step[data-covered] .shade { opacity: 1; }
 
-/* More systems: a pinned sideways rail on wide screens. */
-/* Full bleed: the rail runs edge to edge while its first card lines up with the page. */
-.rail { position: relative; margin-top: 110px; margin-inline: calc(50% - 50vw); --pad: max(56px, calc((100% - 1304px) / 2)); }
-.railSticky { display: flex; flex-direction: column; gap: 34px; }
+/* More systems: the drafting table. On wide screens the section pins (at most 3.2 screens) and the rail pans
+   sideways on the section's scroll timeline. Sheets beside the focused one turn away up to 14° and sit back
+   120px under a paper veil; text stays opaque. The focused sheet plays its loop and a dimension line names it
+   (rail-scroll.tsx). Phones swipe natively with a counter and progress; reduced motion gets a grid. */
+.rail { position: relative; margin-top: 110px; margin-inline: calc(50% - 50vw); --pad: max(56px, calc((100% - 1304px) / 2)); --w: 176px; }
+.railSticky { position: relative; display: flex; flex-direction: column; gap: 30px; }
 .railHead { display: flex; justify-content: space-between; align-items: end; gap: 30px; }
 .railHead h3 { font: 500 clamp(32px, 3.4vw, 50px)/1.1 var(--heading); letter-spacing: -2px; margin: 18px 0 0; }
 .railHead h3 :global(.serif) { font-style: italic; color: var(--accent); }
-.railMeter { display: grid; gap: 10px; justify-items: end; font: 500 13px var(--heading); letter-spacing: 1.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
-.railMeter i { display: block; width: 180px; height: 2px; background: var(--line); overflow: hidden; }
-.railMeter b { display: block; height: 100%; background: var(--accent); transform: scaleX(0); transform-origin: left; }
-.railTrack { list-style: none; margin: 0; padding: 4px var(--pad) 24px; display: flex; gap: 28px; position: relative; overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding-inline: var(--pad); scrollbar-width: none; }
+.railMeter { display: grid; justify-items: end; gap: 10px; font: 650 12px/1.2 var(--heading); letter-spacing: 1.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.meterCount { display: flex; align-items: baseline; gap: 6px; color: var(--accent); }
+.meterCount small { font: inherit; color: var(--muted); }
+.railMeter .roll > span { transform: translateY(calc(var(--k, 0) * -1.2em)); transition: transform var(--dur-base) var(--ease-out); }
+.meterScale { position: relative; display: block; width: var(--w); }
+.railMeter .ticks { align-items: end; height: 7px; }
+.railMeter .ticks i { width: 1px; height: 5px; }
+.meterScale > i { display: block; height: 2px; margin-top: 5px; overflow: hidden; background: var(--line); }
+.meterScale b { display: block; height: 100%; background: var(--accent); transform: scaleX(var(--from)); transform-origin: left; }
+.railMeter .mark { left: -4px; top: -9px; transform: translateX(calc((var(--first) + var(--k, 0)) * var(--w) / var(--span))); transition: transform var(--dur-base) var(--ease-out); }
+.railMeter .mark i { border-top-color: var(--accent); }
+.swipe { display: none; align-items: center; gap: 6px; color: var(--accent); }
+.railTrack { list-style: none; margin: 0; padding: 8px var(--pad) 20px; display: flex; gap: 28px; position: relative; overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding-inline: var(--pad); scrollbar-width: none; overscroll-behavior-x: contain; }
 .railTrack::-webkit-scrollbar { display: none; }
-.railItem { flex: 0 0 min(84vw, 600px); scroll-snap-align: start; min-width: 0; }
-.railCard.railCard { display: flex; flex-direction: column; height: 100%; border: 1px solid var(--line); border-radius: 20px; overflow: hidden; background: var(--surface); box-shadow: 0 15px 45px #10231b09; transition: border-color .3s, box-shadow .3s; }
-.railCard:hover, .railCard:focus-visible { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); box-shadow: 0 24px 60px #10231b18; }
-.railArt :global(.project-visual) { border-radius: 0; }
-.railBody { padding: 22px 26px 24px; display: grid; gap: 4px; flex: 1; align-content: start; }
-.railBody h3 { font: 550 clamp(24px, 2.2vw, 30px)/1.15 var(--heading); letter-spacing: -1px; margin: 14px 0 2px; }
-.railTitle { font: italic 400 21px/1.3 var(--serif); color: var(--accent); margin: 0; }
-.railCta { display: flex; align-items: center; gap: 8px; margin-top: 14px; font-size: 13px; font-weight: 500; color: var(--muted); transition: color .25s, gap .25s; }
+.railItem { flex: 0 0 min(84vw, 560px); scroll-snap-align: start; min-width: 0; display: flex; flex-direction: column; }
+.railCard.railCard { position: relative; display: flex; flex-direction: column; flex: 1; border: 1px solid var(--line); border-radius: 20px; background: var(--surface); box-shadow: 0 15px 45px #10231b09; transition: border-color var(--dur-quick) var(--ease-out); }
+.railArt { position: relative; padding: 10px; overflow: hidden; border-radius: 19px 19px 0 0; border-bottom: 1px solid var(--line); background: var(--bg); }
+.railMount.railMount > figure { border-radius: 10px; }
+.veil { position: absolute; inset: 0; background: var(--bg); opacity: 0; pointer-events: none; }
+.railBody { padding: 20px 24px 22px; display: grid; gap: 4px; flex: 1; align-content: start; }
+.meta { display: flex; justify-content: space-between; align-items: center; gap: 16px; color: var(--muted); font-size: 11.5px; letter-spacing: 1px; line-height: 1.6; }
+.number { font: 650 12px var(--heading); letter-spacing: 1.2px; white-space: nowrap; color: var(--accent); font-variant-numeric: tabular-nums; }
+.number span { color: var(--muted); }
+.railBody h3 { font: 550 clamp(24px, 2.1vw, 29px)/1.15 var(--heading); letter-spacing: -1px; margin: 12px 0 4px; }
+.railDesc { margin: 0; font-size: 14.5px; line-height: 1.6; color: var(--muted); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.railCta { display: flex; align-items: center; gap: 8px; margin-top: 14px; font-size: 13px; font-weight: 500; color: var(--muted); transition: color var(--dur-quick), gap var(--dur-quick) var(--ease-out); }
 .railCard:hover .railCta, .railCard:focus-visible .railCta { color: var(--accent); gap: 12px; }
-.rail[data-pinned=true] .railSticky { position: sticky; top: 0; height: 100svh; justify-content: center; padding-top: 70px; overflow: hidden; }
-.rail[data-pinned=true] .railTrack { overflow: visible; will-change: transform; }
-.rail[data-pinned=true] .railItem { flex-basis: min(560px, 40vw); }
-.rail[data-pinned=true] .railCard { transform: scale(calc(.9 + var(--focus, 1) * .1)); opacity: calc(.45 + var(--focus, 1) * .55); }
-@media (min-width: 901px) {
-  .rail[data-pinned=false] .railTrack { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); overflow: visible; padding-block: 0; }
-  .rail[data-pinned=false] .railMeter { display: none; }
+.railCard .lampClip { border-radius: 19px; }
+/* The dimension line under the focused sheet names it. */
+.dim { display: flex; align-items: center; gap: 12px; height: 12px; margin: 16px 1px 0; border-inline: 1px solid var(--accent); font: 650 10px/1 var(--heading); letter-spacing: 1.6px; text-transform: uppercase; color: var(--accent); white-space: nowrap; opacity: 0; transition: opacity var(--dur-base) var(--ease-out); }
+.dim::before, .dim::after { content: ''; flex: 1; min-width: 16px; height: 1px; background: currentColor; transform: scaleX(0); transform-origin: right; transition: transform var(--dur-enter) var(--ease-out); }
+.dim::after { transform-origin: left; }
+.dim span { overflow: hidden; text-overflow: ellipsis; }
+[data-current] > .dim { opacity: 1; }
+[data-current] > .dim::before, [data-current] > .dim::after { transform: none; }
+.rail[data-mode=pinned] .railSticky { position: sticky; top: 0; height: 100svh; justify-content: center; padding-top: 76px; overflow: hidden; }
+.rail[data-mode=pinned] .railTrack { overflow: visible; }
+.rail[data-mode=pinned] .railItem { flex-basis: min(520px, 37vw); }
+/* Soft edges where the table runs off screen. */
+.rail[data-mode=pinned] .railSticky::before, .rail[data-mode=pinned] .railSticky::after { content: ''; position: absolute; top: 0; bottom: 0; left: 0; z-index: 3; width: 4vw; pointer-events: none; background: linear-gradient(90deg, var(--bg), transparent); }
+.rail[data-mode=pinned] .railSticky::after { left: auto; right: 0; transform: scaleX(-1); }
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .rail { view-timeline-name: --rail; view-timeline-inset: 0; timeline-scope: --rail-x; }
+    .rail[data-mode=swipe] .railTrack { scroll-timeline: --rail-x inline; }
+    :global(html:not([data-motion=paused])) .rail[data-mode=pinned] :is(.railTrack, .meterScale b) { animation: pan linear both; animation-timeline: --rail; animation-range: contain 0% contain 100%; }
+    :global(html:not([data-motion=paused])) .rail[data-mode=pinned] .meterScale b, :global(html:not([data-motion=paused])) .rail[data-mode=swipe] .meterScale b { animation-name: fill; }
+    :global(html:not([data-motion=paused])) .rail[data-mode=swipe] .meterScale b { animation: fill linear both; animation-timeline: --rail-x; }
+    :global(html:not([data-motion=paused])) .rail[data-mode=pinned] :is(.railItem, .veil) { animation: turn linear both; animation-timeline: --rail; animation-range: contain var(--r0) contain var(--r1); }
+    :global(html:not([data-motion=paused])) .rail[data-mode=pinned] .veil { animation-name: veil; }
+    :global(html:not([data-motion=paused])) .rail[data-mode=swipe] .railItem { animation: swipe-turn linear both; animation-timeline: view(inline); }
+  }
 }
+@keyframes pan { to { translate: calc(var(--rail-x, 0px) * -1) 0; } }
+@keyframes fill { from { transform: scaleX(var(--from)); } to { transform: scaleX(1); } }
+@keyframes turn { from { transform: perspective(1400px) translateZ(-120px) rotateY(14deg); } 50% { transform: perspective(1400px) translateZ(0) rotateY(0deg); } to { transform: perspective(1400px) translateZ(-120px) rotateY(-14deg); } }
+@keyframes veil { from, to { opacity: .42; } 50% { opacity: 0; } }
+@keyframes swipe-turn { from { transform: perspective(1200px) translateZ(-50px) rotateY(9deg); } 50% { transform: perspective(1200px) translateZ(0) rotateY(0deg); } to { transform: perspective(1200px) translateZ(-50px) rotateY(-9deg); } }
+@keyframes nudge { 50% { translate: 5px 0; } }
+@media (min-width: 901px) {
+  .rail[data-mode=grid] .railTrack { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); overflow: visible; padding-block: 0; }
+  .rail[data-mode=grid] :is(.railMeter, .dim) { display: none; }
+}
+/* Two columns: an odd last sheet spans the row instead of standing alone. */
+@media (min-width: 901px) and (max-width: 1199px) {
+  .rail[data-mode=grid] .railItem:last-child:nth-child(odd) { grid-column: 1 / -1; }
+  .rail[data-mode=grid] .railItem:last-child:nth-child(odd) .railCard { flex-direction: row; }
+  .rail[data-mode=grid] .railItem:last-child:nth-child(odd) .railArt { flex: 0 0 55%; border-radius: 19px 0 0 19px; border: 0; border-right: 1px solid var(--line); }
+  .rail[data-mode=grid] .railItem:last-child:nth-child(odd) .railBody { align-content: center; padding: 32px; }
+}
+@media (min-width: 1200px) { .rail[data-mode=grid] .railTrack { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @media (max-width: 1100px) {
   .card.card { min-height: 465px; }
   .body h3 { font-size: 33px; }
-  .meta { gap: 12px; }
-  .meta > span:first-child { font-size: 11px; }
+  .rail { --pad: 32px; }
 }
-@media (max-width: 1100px) { .rail { --pad: 32px; } }
 @media (max-width: 760px) {
-  .card.card { grid-template-columns: 1fr; min-height: 0; border-radius: 16px; }
-  .art :global(.project-visual), .art :global(figure.project-visual) { min-height: 0; height: auto; aspect-ratio: 8 / 5; }
+  .stack { --r: 16px; }
+  .tab { gap: 10px; padding: 0 14px; font-size: 10px; letter-spacing: 1.3px; }
+  .tab span:last-child { display: none; }
+  .card.card { grid-template-columns: 1fr; min-height: 0; }
+  .art { container-type: normal; display: block; min-height: 0; border: 0; background: none; }
+  .art::before, .fig, .mount::before { display: none; }
+  .mount { width: 100%; }
+  .mount.mount > figure { border-radius: 0; box-shadow: none; }
   .body { padding: 22px; }
-  .body h3 { font-size: 32px; margin: 20px 0 10px; }
-  .title { font-size: 26px; margin-bottom: 13px; }
+  .body h3 { font-size: 32px; margin: 0 0 12px; }
   .description { font-size: 15px; line-height: 1.65; }
   .body :global(.tech-tags) { margin: 17px 0 18px; gap: 6px; }
   .body :global(.tech-tags li) { font-size: 11px; padding: 5px 8px; }
   .cta { padding-top: 12px; }
   .arrow { width: 38px; height: 38px; }
-  .rail { --pad: 20px; margin-top: 70px; }
-  .railHead { align-items: start; flex-direction: column; gap: 0; }
-  .railMeter { display: none; }
-  .railBody { padding: 18px 20px 20px; }
-  .railTitle { font-size: 19px; }
+  .rail { --pad: 20px; --w: 112px; margin-top: 70px; }
+  .railHead { flex-direction: column; align-items: stretch; gap: 18px; }
+  .railMeter { display: flex; align-items: center; gap: 14px; }
+  .swipe { display: inline-flex; margin-left: auto; }
+  .swipe svg { animation: nudge var(--dur-scene) var(--ease-inout) 3; }
+  .railTrack { gap: 14px; padding-bottom: 14px; }
+  .railItem { flex-basis: 78vw; }
+  .railArt { padding: 8px; }
+  .railBody { padding: 16px 18px 18px; }
+  .railBody h3 { font-size: 23px; margin-top: 10px; }
+  .railDesc { font-size: 14px; }
 }
-:global([data-motion=paused]) .stack { gap: 36px; padding-bottom: 0; }
-:global([data-motion=paused]) .stack .step { position: relative; top: auto; }
-:global([data-motion=paused]) .stack .card { transform: none; }
-:global([data-motion=paused]) .card::after { opacity: 0; }
 @media (prefers-reduced-motion: reduce), print {
   .stack[data-stacked=true] { gap: 36px; padding-bottom: 0; }
   .stack[data-stacked=true] .step { position: relative; top: auto; }
-  .stack[data-stacked=true] .card { transform: none; }
-  .card::after { opacity: 0; }
 }

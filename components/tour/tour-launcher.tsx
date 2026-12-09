@@ -1,12 +1,14 @@
 'use client';
 
 // The hero's "Play my portfolio" button. Only this button ships with the page;
-// the narrator, captions and tour bar load when the visitor asks for them.
+// the narrator, captions, camera and tour bar load when the visitor reaches for
+// it (hover or focus), together with the first line's voice, so the tour starts
+// talking as soon as the page has arrived at the first step.
 import { useRef, useState, type ComponentType } from 'react';
 import { Play } from 'lucide-react';
 
 type Tour = ComponentType<{ onClose: () => void }>;
-const load = () => import('./home-tour');
+const load = () => import('./home-tour').then(module => { module.preloadTour(); return module; });
 
 export function TourLauncher({ minutes }: { minutes: number }) {
   const [Tour, setTour] = useState<Tour | null>(null);

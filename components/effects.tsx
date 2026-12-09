@@ -3,6 +3,7 @@
 import { useEffect, useRef } from 'react';
 import { usePathname } from 'next/navigation';
 import { belowFold } from './enhance/below-fold';
+import { REVEAL_MARGIN } from './motion-tokens';
 
 type Connection = { saveData?: boolean };
 
@@ -24,19 +25,34 @@ export function Effects() {
     let scrollFrame = 0;
 
     // Reveals: only for elements still below the fold, so nothing visible blinks.
-    const reveal = new IntersectionObserver(entries => entries.forEach(entry => {
-      if (entry.isIntersecting) { entry.target.classList.add('revealed'); reveal.unobserve(entry.target); }
-    }), { rootMargin: '0px 0px -6% 0px' });
+    // Blocks that arrive in the same frame stagger by --stagger (at most six steps).
+    const show = (el: Element, index = 0) => {
+      (el as HTMLElement).style.setProperty('--reveal-delay', `calc(var(--stagger) * ${Math.min(index, 5)})`);
+      el.classList.add('revealed'); reveal.unobserve(el);
+    };
+    const reveal = new IntersectionObserver(entries => entries.filter(entry => entry.isIntersecting)
+      .forEach((entry, index) => show(entry.target, index)), { rootMargin: REVEAL_MARGIN });
     const toReveal = stopped() ? [] : Array.from(document.querySelectorAll<HTMLElement>('[data-reveal]'))
       .filter(el => belowFold(el, .92));
     toReveal.forEach(el => { el.classList.add('will-reveal'); reveal.observe(el); });
+    // Fail-safe: after any scroll settles, whatever sits in the viewport is shown,
+    // even if a fast jump skipped the observer's trigger band.
+    const settle = () => document.querySelectorAll('.will-reveal:not(.revealed)').forEach((el, index) => {
+      const box = el.getBoundingClientRect();
+      if (box.top < innerHeight && box.bottom > 0) show(el, index);
+    });
+    const onScrollEnd = () => settle();
 
     // Sections that have not rendered yet (.defer-render) only have a placeholder
     // height, so a smooth in-page jump past them would land in the wrong place.
-    // The first in-page link renders them all before the scroll starts.
+    // The first in-page link renders them all before the scroll starts, and the
+    // target's reveals start at once so the landing never replays an entrance.
     const renderAll = (event: MouseEvent) => {
       const link = event.target instanceof Element ? event.target.closest('a') : null;
-      if (link?.hash && link.pathname === location.pathname) root.dataset.rendered = 'all';
+      if (!link?.hash || link.pathname !== location.pathname) return;
+      root.dataset.rendered = 'all';
+      const target = link.hash.length > 1 ? document.getElementById(decodeURIComponent(link.hash.slice(1))) : null;
+      target?.querySelectorAll('.will-reveal:not(.revealed)').forEach((el, index) => show(el, index));
     };
     document.addEventListener('click', renderAll, true);
 
@@ -49,34 +65,69 @@ export function Effects() {
     const onScroll = () => { if (!scrollFrame) scrollFrame = requestAnimationFrame(paintScroll); };
 
     // Plate loops: the source loads only when a plate is about to play.
+    // `view` loops play while mostly on screen and not under another sheet ([data-covered]);
+    // `rail` loops while their card is the focused sheet ([data-current], after the rail settles)
+    // or, in the wide grid, while hovered; `hover` loops on hover or focus. Losing a condition
+    // pauses in place: the loop keeps .playing and holds its frame, so poster and video never
+    // show at once. Only a plate that leaves the screen rewinds (to frame 0, the poster).
     const videos = Array.from(document.querySelectorAll<HTMLVideoElement>('video[data-plate-video]'));
-    const wanted = new Set<HTMLVideoElement>();
+    const seen = new Map<HTMLVideoElement, number>();
+    const hovered = new Set<HTMLVideoElement>();
+    const settling = new Map<HTMLVideoElement, number>();
+    const wanted = (video: HTMLVideoElement) => {
+      if (stopped() || saveData || document.hidden) return false;
+      const ratio = seen.get(video) ?? 0;
+      if (video.dataset.plateVideo === 'view') return ratio >= .6 && !video.closest('[data-covered]');
+      if (video.dataset.plateVideo === 'rail') return ratio > 0 && (!!video.closest('[data-current]') || (hovered.has(video) && !!video.closest('[data-mode=grid]')));
+      return ratio > 0 && hovered.has(video);
+    };
     const play = (video: HTMLVideoElement) => {
-      if (stopped() || saveData || document.hidden) return;
       if (!video.src) video.src = video.dataset.src!;
+      // A loop that is not showing starts from frame 0, the poster (a hand-off from another page keeps its time).
+      else if (!video.classList.contains('playing') && video.currentTime) video.currentTime = 0;
       video.play().then(() => video.classList.add('playing'), () => {});
     };
-    const stop = (video: HTMLVideoElement, rewind = false) => {
+    const rewind = (video: HTMLVideoElement) => {
       video.pause();
-      if (rewind) video.classList.remove('playing');
+      video.classList.remove('playing');
+      if (video.currentTime) video.currentTime = 0;
     };
-    const sync = () => videos.forEach(video => (wanted.has(video) && !stopped() ? play(video) : stop(video, stopped())));
-    const inView = new IntersectionObserver(entries => entries.forEach(entry => {
-      const video = entry.target as HTMLVideoElement;
-      if (entry.isIntersecting) { wanted.add(video); play(video); } else { wanted.delete(video); stop(video); }
-    }), { threshold: .35 });
+    const sync = () => videos.forEach(video => {
+      if (stopped()) return rewind(video);
+      if (!wanted(video)) {
+        clearTimeout(settling.get(video)); settling.delete(video);
+        if (!video.paused) video.pause();
+        return;
+      }
+      if (!video.paused || settling.has(video)) return;
+      // The focused rail sheet waits for the rail to come to rest before it decodes its loop.
+      if (video.dataset.plateVideo !== 'rail' || hovered.has(video)) return play(video);
+      settling.set(video, window.setTimeout(() => { settling.delete(video); if (wanted(video)) play(video); }, 250));
+    });
+    const inView = new IntersectionObserver(entries => {
+      entries.forEach(entry => {
+        const video = entry.target as HTMLVideoElement;
+        seen.set(video, entry.isIntersecting ? entry.intersectionRatio : 0);
+        if (!entry.isIntersecting) rewind(video);
+      });
+      sync();
+    }, { threshold: [0, .6] });
+    // Sheets covering each other and the rail's focus arrive as attributes (project-scroll.tsx, rail-scroll.tsx).
+    const marks = new MutationObserver(sync);
+    marks.observe(document.body, { subtree: true, attributes: true, attributeFilter: ['data-covered', 'data-current', 'data-mode'] });
     const hoverCleanups = videos.map(video => {
-      if (video.dataset.plateVideo === 'view') { inView.observe(video); return () => {}; }
+      inView.observe(video);
+      if (video.dataset.plateVideo === 'view') return () => {};
       const card = video.closest<HTMLElement>('a') ?? video.parentElement!;
       let intent = 0;
-      const start = () => { intent = 0; wanted.add(video); play(video); };
+      const start = () => { intent = 0; hovered.add(video); sync(); };
       // A real pointer movement that rests on the card. Cards sliding under a
       // still cursor while the page scrolls never load their loop.
       const move = (event: PointerEvent) => {
-        if (!hover.matches || wanted.has(video) || intent || (!event.movementX && !event.movementY)) return;
+        if (!hover.matches || hovered.has(video) || intent || (!event.movementX && !event.movementY)) return;
         intent = window.setTimeout(start, 220);
       };
-      const leave = () => { clearTimeout(intent); intent = 0; wanted.delete(video); stop(video, true); };
+      const leave = () => { clearTimeout(intent); intent = 0; if (hovered.delete(video)) sync(); };
       card.addEventListener('pointermove', move, { passive: true });
       card.addEventListener('pointerleave', leave);
       card.addEventListener('focusin', start);
@@ -87,6 +138,7 @@ export function Effects() {
         card.removeEventListener('focusin', start); card.removeEventListener('focusout', leave);
       };
     });
+    hoverCleanups.push(() => { marks.disconnect(); settling.forEach(timer => clearTimeout(timer)); });
 
     const onPreference = () => {
       if (stopped()) document.querySelectorAll('.will-reveal').forEach(el => el.classList.add('revealed'));
@@ -101,6 +153,9 @@ export function Effects() {
     preferences.observe(root, { attributes: true, attributeFilter: ['data-motion'] });
     reduce.addEventListener('change', onPreference);
     window.addEventListener('scroll', onScroll, { passive: true });
+    addEventListener('scrollend', onScrollEnd);
+    // The page grows and shrinks as deferred sections render: keep the bar's maximum current.
+    const resized = new ResizeObserver(onScroll); resized.observe(document.body);
     window.addEventListener('resize', onScroll, { passive: true });
     document.addEventListener('visibilitychange', onPageVisibility);
     onPageVisibility();
@@ -114,6 +169,7 @@ export function Effects() {
       cancelAnimationFrame(scrollFrame);
       reduce.removeEventListener('change', onPreference);
       window.removeEventListener('scroll', onScroll);
+      removeEventListener('scrollend', onScrollEnd); resized.disconnect();
       window.removeEventListener('resize', onScroll);
     };
   }, [pathname]);

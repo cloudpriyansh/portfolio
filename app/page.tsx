@@ -1,5 +1,4 @@
-import { ArrowDown, ArrowUpRight, ArrowUp, GraduationCap, Workflow } from 'lucide-react';
-import { BrandMark } from '@/components/brand-mark';
+import { ArrowDown, ArrowUpRight } from 'lucide-react';
 import { Contact } from '@/components/contact';
 import { Header } from '@/components/header';
 import { Effects } from '@/components/effects';
@@ -7,6 +6,9 @@ import { ProjectShowcase } from '@/components/project-showcase';
 import { HeroPortrait } from '@/components/hero-portrait';
 import { About } from '@/components/about';
 import { Toolkit } from '@/components/toolkit';
+import { Journey } from '@/components/journey';
+import { SiteFooter } from '@/components/site-footer';
+import { InkPen } from '@/components/ink-pen';
 import { profile, projects } from '@/lib/content';
 import { siteUrl } from '@/lib/site';
 import { projectPlate, plateSrc } from '@/lib/project-art';
@@ -15,6 +17,9 @@ import { LazyEnhancements } from '@/components/enhance/lazy-enhancements';
 import { homeTour } from '@/lib/narration';
 import { narrationMinutes } from '@/lib/narration-duration';
 
+
+// Each line keeps the voice its clip was generated with, whatever the step order.
+const tourByVoice = [...homeTour].sort((a, b) => a.turn - b.turn);
 
 export default function Home() {
   const schema = {'@context':'https://schema.org','@graph':[
@@ -31,15 +36,18 @@ export default function Home() {
         <div className="hero-copy"><div className="eyebrow"><span className="tiny-line"/> FULL-STACK &amp; APPLIED AI ENGINEER</div>
           <h1 id="hero-title"><span className="line"><span>Human ideas.</span></span><span className="line"><span className="serif">Intelligent</span></span><span className="line"><span>execution<span className="accent">.</span></span></span></h1>
           <p className="hero-intro">Hey, I’m <strong>Priyansh Dobariya.</strong> I’m a full-stack and Applied AI engineer building web products, LLM applications, and multi&#8209;agent systems. From the interface to the API. From idea to production.</p>
-          <div className="hero-actions"><a className="button button-primary" href="#work">Explore my work <ArrowDown size={17}/></a><TourLauncher minutes={narrationMinutes(homeTour, 'tour')}/></div></div>
+          <div className="hero-actions"><a className="button button-primary" href="#work">Explore my work <ArrowDown size={17}/></a><TourLauncher minutes={narrationMinutes(tourByVoice, 'tour')}/></div></div>
         <div className="hero-stage" data-ambient><div className="scene-grid" aria-hidden="true"/><HeroPortrait/></div>
-        <div className="hero-bottom"><span>Based in India · Building for everywhere</span><a href="#work">SCROLL TO EXPLORE <ArrowDown size={14}/></a></div>
+        {/* The base rule is the first line of the drafting sheet: a registration mark and the pen sit on it, and leaving the hero inks it (CSS scroll timeline --hero-base). */}
+        <div className="hero-bottom"><span>Based in India · Building for everywhere</span><a className="scroll-cue" href="#work">SCROLL TO EXPLORE <span className="scroll-cue-arrow"><ArrowDown size={14}/></span></a>
+          <span className="hero-rule" aria-hidden="true"><i className="rule-reg"/><i className="rule-ink"/><span className="rule-head"><i id="ink-pen-start" className="rule-pen"/></span></span></div>
       </section>
-      <section id="work" className="section container" aria-labelledby="work-title"><div className="section-heading" data-reveal><div><div className="eyebrow">01 / SELECTED WORK</div><h2 id="work-title">Ideas, put to <span className="serif">work.</span></h2></div><p className="section-lede">Real problems. Thoughtful systems.<br/>A few things I’ve helped bring to life.</p></div><ProjectShowcase/><div className="work-note" data-reveal><span>Always exploring. Always building.</span><a className="text-link" href="#contact">Have something in mind? <ArrowUpRight size={16}/></a></div></section>
+      <section id="work" className="section container" aria-labelledby="work-title"><div className="section-heading"><div><div className="eyebrow" data-reveal>01 / SELECTED WORK</div><h2 id="work-title">Ideas, put to <span className="serif">work.</span></h2></div><p className="section-lede" data-reveal>Real problems. Thoughtful systems.<br/>A few things I’ve helped bring to life.</p></div><ProjectShowcase/><div className="work-note" data-reveal><span>Always exploring. Always building.</span><a className="text-link" href="#contact">Have something in mind? <ArrowUpRight size={16}/></a></div></section>
       <About/>
       <Toolkit/>
-      <section id="experience" className="section container experience-section defer-render" aria-labelledby="experience-title"><div className="experience-intro" data-reveal><div className="eyebrow">04 / THE JOURNEY</div><h2 id="experience-title">Learning by<br/><span className="serif">building.</span></h2><p className="section-lede">Where curiosity meets<br/>real-world experience.</p></div><div className="timeline"><article className="timeline-entry" data-reveal="slide"><div className="timeline-icon"><Workflow size={20}/></div><div className="timeline-meta"><span>SEP 2023 — PRESENT</span><span className="current-badge">Current</span></div><h3>Software Engineer — Applied AI</h3><span className="company-link">Bitontree</span><p>Building production AI across analytics, ecommerce, recruitment, and automation. Owning projects from requirement discovery and architecture to deployment and client delivery.</p><p>Working directly with stakeholders to connect LLMs, APIs, databases, and cloud services into reliable business workflows.</p></article><article className="timeline-entry education-entry" data-reveal="slide"><div className="timeline-icon"><GraduationCap size={21}/></div><div className="timeline-meta"><span>2021 — 2025</span></div><h3>B.Tech in Information Technology</h3><span className="company-link">Dharmsinh Desai University</span><p>Building the foundation. CPI: 8.04 / 10.</p></article></div></section>
+      <Journey/>
       <Contact/>
-    </main><footer className="container site-footer"><a className="brand" href="#top" aria-label="Back to top"><BrandMark/><span className="footer-name">Priyansh</span></a><p>© {new Date().getFullYear()} Priyansh Dobariya</p><span>Built with intention. And a little AI.</span><a className="back-top" href="#top">Back to top <ArrowUp size={16}/></a></footer>
+      <InkPen/>
+    </main><SiteFooter/>
   </>;
 }

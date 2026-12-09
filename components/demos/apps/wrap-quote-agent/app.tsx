@@ -20,13 +20,13 @@ const HISTORY: Msg[] = [
 
 function QuoteCard({ quote }: { quote: Quote }) {
   return <div className="mt-2 w-full max-w-[88%] rounded-[12px] border border-white/[.1] bg-[#232327] p-3 animate-demo-pop" data-demo="quote">
-    <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[.08em] text-[#b9adff]"><Calculator size={13}/>Quote · sample catalog</p>
+    <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[.08em] text-[#b9adff]"><Calculator size={13}/>Quote · sample price tiers</p>
     <p className="mt-1.5 text-[13px] text-[#ececef]">{quote.vehicle} <span className="text-[#8d8d96]">→ {quote.category}</span></p>
     <div className="mt-2 border-t border-white/[.08] pt-1.5">
       {quote.lines.map((line, i) => <p key={line.label} className="flex justify-between py-0.5 text-[12.5px] text-[#d6d6dc]"><span>{line.label}</span><span className="tabular-nums">{i ? '+' : ''}${line.amount}</span></p>)}
       <p className="mt-1 flex justify-between border-t border-white/[.08] pt-1.5 text-[13px] font-semibold text-white"><span>Total</span><span className="tabular-nums">${quote.total}</span></p>
     </div>
-    <p className="mt-2 text-[11px] leading-snug text-[#8d8d96]">Computed in code from the catalog sheets, not by the model.</p>
+    <p className="mt-2 text-[11px] leading-snug text-[#8d8d96]">Computed in code from the price tiers, not by the model.</p>
   </div>;
 }
 

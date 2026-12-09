@@ -95,10 +95,11 @@ export const previewNarration: Record<string, PreviewChapter[]> = {
     { title: 'Paid entitlement', tag: 'Paid-order webhook', text: 'The cart lists every line. After a real checkout, a verified paid-order webhook unlocks the final artwork. Checkout is off in this preview.' },
   ],
   'wrap-quote-agent': [
-    { title: 'Message and photo', tag: 'Normalize · image analysis', text: 'A customer asks for a tint price and attaches a photo of the truck. A normalize step turns any channel into one message with history, and image analysis profiles the vehicle.' },
-    { title: 'A cheap, fast router', tag: 'Router · filtered retrieval', text: 'A small router model reads the message, photo and history and picks tint. Service knowledge comes from a Supabase vector store, filtered in code so only tint chunks are kept.' },
-    { title: 'Prices from the catalog', tag: 'Deterministic pricing', text: 'The price is computed in code from the catalog and its modifiers, never invented by a model, and one generation step writes the reply grounded in that context.' },
-    { title: 'Escalate to staff', tag: 'Escalation flag → CRM', text: 'A problem report gets no quote. The reply sets the staff escalation flag and lands in a CRM field that the shop’s existing automation sends.' },
+    { title: 'Message and photo', tag: 'CRM webhook · photo analysis', text: 'A customer asks what tint costs and sends a photo of the truck. The CRM webhook brings in the message with its history and notes, and a vision model profiles the vehicle and saves it to the contact’s notes.' },
+    { title: 'A fast router', tag: 'Router · fallback model', text: 'A fast router model reads the message, photo and history and names the service and the vehicle. If it fails, a second model takes over, and greetings or spam never reach the costly steps.' },
+    { title: 'Prices from the catalog', tag: 'Price tiers · pricing in code', text: 'Service knowledge comes from a Supabase vector store, filtered to tint. The price tiers come from a pricing sub-workflow, and the quote is computed in code, never invented by a model.' },
+    { title: 'One grounded reply', tag: 'Persona · CRM field · tracker', text: 'One step writes the reply in the shop’s business-hours voice. It lands in a CRM field the shop’s automation sends, and every run is logged to Supabase and the tracker sheet.' },
+    { title: 'Escalate to staff', tag: 'Escalation flag → CRM', text: 'A problem report gets no quote. The router flags it, the reply is a short handoff, and a staff flag is set on the contact so a person takes over.' },
   ],
   'social-autonomous-n8n': [
     { title: 'Every channel, one shape', tag: 'GoHighLevel webhook · normalize', text: 'This is the autonomous mode of the hotel social workflow. A guest comments on a Facebook post, and the event arrives through GoHighLevel and is normalized by its shape.' },

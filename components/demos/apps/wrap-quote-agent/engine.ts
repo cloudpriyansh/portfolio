@@ -1,19 +1,16 @@
 // Sample data, catalog and replies for the Vehicle Wrap Quote Agent preview.
-// The workflow is the sanitized export (../n8n/data). The shop, customer,
+// The workflow is the sanitized export of the live reply flow (../n8n/data). The shop, customer,
 // catalog, prices and replies are invented: prices are computed in code from
-// this sample catalog, the way the workflow's pricing node does, and no model
+// sample price tiers, the way the workflow's pricing node does, and no model
 // is called.
 import data from '../n8n/data/wrap-quote-agent.json';
 import type { Item, Scenario, Workflow } from '../n8n/types';
 import type { Past } from '../n8n/kit';
 
-const source = data as unknown as Workflow;
-/** The export marks the rebuilt nodes "NEW: …"; that was a note to the owner, so the
- * names are shown without it. Ids keep the prefix, so script targets still match. */
-export const WF: Workflow = { ...source, nodes: source.nodes.map(node => ({ ...node, name: node.name.replace(/^NEW:\s*/, '') })) };
+export const WF = data as unknown as Workflow;
 
 /** Framed when the workflow opens, most important first (a phone shows the first few): the router that names the service. */
-export const HOME = ['new-router', 'new-router-model', 'new-router-parse', 'new-switch', 'send-a-message6', 'new-context'];
+export const HOME = ['router', 'router-model', 'router-fallback', 'router-parse', 'route', 'context'];
 
 export const SHOP = 'Northline Wraps';
 export const CUSTOMER = { name: 'Maya Chen', first: 'Maya', initials: 'MC', phone: '(555) 010-7731', email: 'maya.chen@example.com' };
@@ -75,7 +72,7 @@ export function respond({ text, photo, known, label }: { text: string; photo: bo
   const services = escalate ? [] : matched.some(s => s.id === 'tint_front') ? matched.filter(s => s.id !== 'tint_full') : matched;
   const found = vehicleOf(text, photo);
   const vehicle = found ?? (known ? { name: known, category: (CATEGORY_MAP.find(([, name]) => known.includes(name))?.[2] ?? null) as Category | null } : null);
-  const needsMore = !trivial && !escalate && !services.length && RARE.test(text);
+  const knowledge = !trivial && !escalate && !services.length && RARE.test(text);
   const ci = vehicle?.category ? CATEGORIES.indexOf(vehicle.category) : -1;
   const modifiers = MODIFIERS.filter(m => m.test.test(text));
   const quote: Quote | null = services.length && vehicle && ci >= 0 ? (() => {
@@ -88,7 +85,7 @@ export function respond({ text, photo, known, label }: { text: string; photo: bo
   else if (escalate) reply = `I’m really sorry to hear that, ${CUSTOMER.first}. That isn’t how it should look. I’ve flagged this for our team and someone will contact you today to book an inspection.`;
   else if (quote) reply = `For your ${quote.vehicle} (${quote.category} in our catalog), ${quote.lines.map(l => l.label.toLowerCase()).join(' plus ')} comes to $${quote.total}. Want me to find you a time to bring it in?`;
   else if (services.length) reply = `Happy to price that! Which vehicle is it for? Send the year, make and model (or a photo) and I’ll give you an exact quote.`;
-  else if (needsMore) reply = `Good question. After a ceramic coating, wait about a week before the first wash and avoid automatic car washes; hand-wash with a pH-neutral soap after that. Anything else I can help with?`;
+  else if (knowledge) reply = `Good question. After a ceramic coating, wait about a week before the first wash and avoid automatic car washes; hand-wash with a pH-neutral soap after that. Anything else I can help with?`;
   else if (photo) reply = `Thanks for the photo! That looks like a ${PHOTO.colour.toLowerCase()} ${PHOTO.vehicle}. Are you thinking tint, ceramic coating, PPF or a wrap?`;
   else reply = `Thanks for reaching out! We do window tint, ceramic coating, PPF and wraps. What vehicle is it for, and what are you looking for?`;
 
@@ -99,65 +96,60 @@ export function respond({ text, photo, known, label }: { text: string; photo: bo
     webhook: [{ contactId: 'ct_sample_maya', channel: 'Website chat', message: text, attachments: photo ? 1 : 0 }],
     'get-conversation-id': [{ conversationId: 'conv_sample_maya', contactId: 'ct_sample_maya' }],
     'get-conversation-history': [{ messages: 2, lastInbound: text }],
-    'get-notes-ghl': [{ notes: known ? 1 : 0, latest: known ? `Vehicle: ${known}` : '' }],
+    'get-crm-notes': [{ notes: known ? 1 : 0, latest: known ? `Vehicle: ${known}` : '' }],
     'format-conversation-history': [{ transcript: 'Customer: Hi, do you do tint?\nShop: We do! What vehicle is it for?' }],
     'format-notes': [{ notes: known ? `Vehicle on file: ${known}` : 'No vehicle on file' }],
-    'format-conversation-history4': [{ message: text, history: '2 earlier messages', notes: known ?? 'none' }],
-    'update-car-details-in-crm': [{ text: JSON.stringify(fields) }],
-    'http-request': [{ succeeded: true, field: 'Vehicle', value: vehicle?.name ?? 'Not stated yet' }],
-    'new-normalize': [{ text, channel: 'Website chat', history: 2, notes: known ? 1 : 0, photo, duplicate: false }],
-    'new-context': [{ message: text, vehicle_hint: vehicle?.name ?? null, photo_profile: photo ? PHOTO.detail : null }],
-    'new-router': [{ text: JSON.stringify({ trivial, services: services.map(s => s.id), vehicles: vehicle ? [vehicle.name] : [] }) }],
-    'new-router-model': [{ response: 'Services and vehicles as JSON (sample).' }],
-    'new-router-parse': [{ trivial, services: services.map(s => s.id).join(', ') || 'none', vehicles: vehicle?.name ?? 'none' }],
-    'new-trivial-reply': [{ reply }],
-    'new-retrieve': chunks,
-    'new-embeddings': [{ response: 'Query embedding (sample).' }],
-    'new-filter-chunks': kept.length ? kept : [{ service: 'general', chunk: 'Services overview and how quotes work.' }],
-    'new-get-pricing': SERVICES.map(s => ({ service: s.name, compact: s.prices[0], sedan: s.prices[1], suv_truck: s.prices[2], exotic: s.prices[3] })),
-    'new-get-modifiers': MODIFIERS.map(m => ({ modifier: m.name, add: m.add })),
-    'new-get-category-map': CATEGORY_MAP.map(([, name, category]) => ({ vehicle: name, category })),
-    'new-compute-pricing': [quote ? { vehicle: quote.vehicle, category: quote.category, lines: quote.lines.map(l => `${l.label}: ${l.amount}`).join('; '), total: quote.total }
+    'combine-context': [{ message: text, history: '2 earlier messages', notes: known ?? 'none' }],
+    normalize: [{ text, channel: 'Website chat', history: 2, notes: known ? 1 : 0, photo, duplicate: false }],
+    context: [{ message: text, vehicle_hint: vehicle?.name ?? null, photo_profile: photo ? PHOTO.detail : null }],
+    router: [{ text: JSON.stringify({ trivial, escalate, services: services.map(s => s.id), vehicle: vehicle?.name ?? null }) }],
+    'router-model': [{ response: 'Service, vehicle and flags as JSON (sample).' }],
+    'router-parse': [{ trivial, escalate, services: services.map(s => s.id).join(', ') || 'none', vehicle: vehicle?.name ?? 'none' }],
+    'trivial-reply': [{ reply }],
+    'retrieve-knowledge': chunks,
+    embeddings: [{ response: 'Query embedding (sample).' }],
+    'filter-chunks': kept.length ? kept : [{ service: 'general', chunk: 'Services overview and how quotes work.' }],
+    'get-tier-pricing': services.length ? [...services.map((s): Item => ({ service: s.name, compact: s.prices[0], sedan: s.prices[1], suv_truck: s.prices[2], exotic: s.prices[3] })),
+      ...modifiers.map((m): Item => ({ adjustment: m.name, add: m.add }))] : [{ service: 'none', tiers: 'no service to price' }],
+    'compute-pricing': [quote ? { vehicle: quote.vehicle, category: quote.category, lines: quote.lines.map(l => `${l.label}: ${l.amount}`).join('; '), total: quote.total }
       : { vehicle: vehicle?.name ?? 'unknown', category: vehicle?.category ?? null, quote: null, action: services.length ? 'ask for vehicle details' : 'no service to price' }],
-    'new-assemble': [{ chunks: kept.length, quote: quote ? quote.total : null, history: '2 earlier messages', notes: known ? 1 : 0 }],
-    'new-persona-on-hours': [{ persona: 'Business hours', next_step: 'Offer a booking' }],
-    'new-persona-off-hours': [{ persona: 'After hours', next_step: 'Promise a follow-up' }],
-    'new-generate': [{ text: JSON.stringify({ reply, escalate, needs_more_context: needsMore }) }],
-    'new-generate-model': [{ response: 'Reply JSON (sample).' }],
-    'new-generate-parse': [{ reply, escalate, needs_more_context: needsMore }],
-    'new-broaden': [{ chunks: 6, note: 'Second and last retrieval pass' }],
-    'new-generate-1': [{ text: JSON.stringify({ reply, escalate: false }) }],
-    'new-generate-model4': [{ response: 'Reply JSON with the broader context (sample).' }],
-    'new-generate-parse-1': [{ reply, escalate: false }],
-    'new-log-prep': [{ services: services.map(s => s.id).join(', ') || 'none', quote: quote?.total ?? null, escalate }],
-    'new-log': [{ inserted: true, table: 'agent_runs' }],
-    'new-deliver-prep': [{ field: 'AI Reply', value: reply }],
-    'http-request6': [{ succeeded: true, field: 'AI Reply', delivered: 'by the CRM’s send automation' }],
-    'http-request7': [{ succeeded: true, field: 'Needs staff', value: true }],
+    assemble: [{ chunks: kept.length, quote: quote ? quote.total : null, history: '2 earlier messages', notes: known ? 1 : 0 }],
+    'persona-on-hours': [{ persona: 'Business hours', next_step: escalate ? 'Hand off to the team' : 'Offer a booking' }],
+    'persona-off-hours': [{ persona: 'After hours', next_step: 'Promise a follow-up' }],
+    'generate-reply': [{ text: JSON.stringify({ reply, escalate }) }],
+    'reply-model': [{ response: 'Reply JSON (sample).' }],
+    'reply-parse': [{ reply, escalate }],
+    'log-prep': [{ services: services.map(s => s.id).join(', ') || 'none', quote: quote?.total ?? null, escalate }],
+    'log-run': [{ inserted: true, table: 'agent_runs' }],
+    'deliver-prep': [{ field: 'AI Reply', value: reply }],
+    'write-ai-reply': [{ succeeded: true, field: 'AI Reply', delivered: 'by the CRM’s send automation' }],
+    'set-staff-flag': [{ succeeded: true, field: 'Needs staff', value: true }],
+    'sheet-log-prep': [{ contact: CUSTOMER.name, message: text, reply }],
+    'append-to-tracker': [{ appended: true, sheet: 'Conversations' }],
   };
   if (photo) Object.assign(out, {
-    code7: [{ photo: PHOTO.file }], 'split-out': [{ photo: PHOTO.file }],
-    'analyze-image': [{ photo: PHOTO.file, description: PHOTO.detail }],
-    aggregate1: [{ photos: 1, descriptions: [PHOTO.detail] }],
-    'cars-json-profile4': [{ vehicle: PHOTO.vehicle, color: PHOTO.colour, source: 'photo' }],
-    'create-note4': [{ succeeded: true, note: `Vehicle profile from photo: ${PHOTO.vehicle}, ${PHOTO.colour.toLowerCase()}` }],
-    'new-merge-vision': [{ message: text, photo_profile: PHOTO.detail }],
+    'photo-links': [{ photo: PHOTO.file }], 'split-out': [{ photo: PHOTO.file }],
+    'analyze-photo': [{ photo: PHOTO.file, description: PHOTO.detail }],
+    'collect-photos': [{ photos: 1, descriptions: [PHOTO.detail] }],
+    'photo-vehicle-profile': [{ vehicle: PHOTO.vehicle, color: PHOTO.colour, source: 'photo' }],
+    'save-vehicle-note': [{ succeeded: true, note: `Vehicle profile from photo: ${PHOTO.vehicle}, ${PHOTO.colour.toLowerCase()}` }],
+    'merge-vision': [{ message: text, photo_profile: PHOTO.detail }],
   });
-  const id = trivial ? 'trivial' : escalate ? 'escalate' : needsMore ? 'broaden' : quote ? 'quote' : 'details';
+  const id = trivial ? 'trivial' : escalate ? 'escalate' : knowledge ? 'knowledge' : quote ? 'quote' : 'details';
   return {
     reply, quote, escalate, trivial, vehicle: vehicle?.name ?? null,
     note: photo ? `Vehicle profile from photo: ${PHOTO.vehicle}, ${PHOTO.colour.toLowerCase()}. ${PHOTO.detail}` : undefined,
     scenario: {
-      id, label: label ?? ({ trivial: 'Greeting (trivial branch)', escalate: 'Problem report (escalated)', broaden: 'Rare question (broadened once)', quote: `Quote · ${services.map(s => s.name).join(', ')}`, details: 'Asked for vehicle details' } as Record<string, string>)[id],
+      id, label: label ?? ({ trivial: 'Greeting (trivial branch)', escalate: 'Problem report (escalated)', knowledge: 'Question answered from the knowledge base', quote: `Quote · ${services.map(s => s.name).join(', ')}`, details: 'Asked for vehicle details' } as Record<string, string>)[id],
       branch: {
-        'form-submitted-q': [1], if1: [1], 'new-has-photo-q': [photo ? 0 : 1], 'loop-over-items': [0, 1], 'new-switch': [trivial ? 0 : 1],
-        'new-off-hours-q': [1], 'new-needs-more-q': [needsMore ? 0 : 1], 'new-escalated-q': [escalate ? 0 : 1],
+        'form-submitted-q': [1], 'empty-message-q': [1], 'has-photo-q': [photo ? 0 : 1], 'loop-over-photos': [0, 1], route: [trivial ? 0 : 1],
+        'off-hours-q': [1], 'escalated-q': [escalate ? 0 : 1],
       },
-      items: { 'new-retrieve': chunks.length },
+      items: { 'retrieve-knowledge': chunks.length },
       data: out,
       // where the canvas settles: the pricing chain for a quote, the escalation flag for a problem report
-      frame: escalate ? ['new-escalated-q', 'new-log', 'http-request7', 'new-log-prep', 'new-deliver-prep', 'http-request6']
-        : quote ? ['new-compute-pricing', 'new-get-category-map', 'new-get-modifiers', 'new-get-pricing', 'new-filter-chunks'] : undefined,
+      frame: escalate ? ['escalated-q', 'set-staff-flag', 'log-run', 'log-prep', 'deliver-prep', 'write-ai-reply']
+        : quote ? ['compute-pricing', 'get-tier-pricing', 'filter-chunks', 'assemble', 'retrieve-knowledge'] : undefined,
     },
   };
 }
@@ -165,7 +157,7 @@ export function respond({ text, photo, known, label }: { text: string; photo: bo
 /** Earlier runs in the Executions tab (sample history). */
 export const PAST: Past[] = [
   { at: 'Yesterday 17:20', scenario: respond({ text: 'Price for PPF on the front of a 2021 BMW M3?', photo: false, known: null }).scenario },
-  { at: 'Today 08:41', scenario: { ...respond({ text: 'How much for a satin black wrap on a Civic?', photo: false, known: null }).scenario, failAt: 'new-get-pricing', failMessage: 'The Google Sheets node could not read the catalog. (Sample error: retry the execution.)' } },
+  { at: 'Today 08:41', scenario: { ...respond({ text: 'How much for a satin black wrap on a Civic?', photo: false, known: null }).scenario, failAt: 'get-tier-pricing', failMessage: 'The pricing sub-workflow did not return the price tiers. (Sample error: retry the execution.)' } },
   { at: 'Today 09:15', scenario: respond({ text: 'How long should I wait before washing after a coating?', photo: false, known: null }).scenario },
 ];
 

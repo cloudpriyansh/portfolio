@@ -240,7 +240,7 @@ export const architectures: Record<string, Architecture> = {
       n('router', 'Router model', 'ai', 2, 1, 'Services + vehicles'),
       n('trivial', 'Short reply', 'output', 2, 2, 'Greetings · spam ignored'),
       n('retrieve', 'Vector retrieval', 'data', 3, 0, 'Supabase · intent filter'),
-      n('pricing', 'Catalog pricing', 'service', 3, 2, 'Sheets + modifiers'),
+      n('pricing', 'Catalog pricing', 'service', 3, 2, 'Price tiers · code'),
       n('gen', 'Grounded reply', 'ai', 4, 1, 'On / off-hours persona'),
       n('deliver', 'CRM field + flags', 'output', 5, 1, 'Escalation flag'),
     ],
@@ -248,7 +248,7 @@ export const architectures: Record<string, Architecture> = {
     steps: [
       { id: 'wrap-1', title: 'Message and photo', nodes: ['hook', 'norm', 'vision'], text: 'This n8n sales agent answers a vehicle-wrap shop’s enquiries. A normalize step turns any channel into one message with history and notes, and when a customer sends a photo, image analysis profiles the car.' },
       { id: 'wrap-2', title: 'A cheap, fast router', nodes: ['router', 'trivial'], text: 'A small router model reads the message, photo and history to work out which services and vehicles are in play. Greetings get a quick, friendly reply, and obvious spam is ignored.' },
-      { id: 'wrap-3', title: 'Deterministic lookups', nodes: ['retrieve', 'pricing'], text: 'Then come two deterministic lookups: service knowledge from a Supabase vector store, filtered in code to what was asked, and prices computed from the catalog and its modifiers, never invented by a model.' },
+      { id: 'wrap-3', title: 'Deterministic lookups', nodes: ['retrieve', 'pricing'], text: 'Then come two deterministic lookups: service knowledge from a Supabase vector store, filtered in code to what was asked, and prices computed in code from the catalog’s price tiers, never invented by a model.' },
       { id: 'wrap-4', title: 'One grounded reply', nodes: ['gen', 'deliver'], text: 'One generation step writes the reply in an on-hours or off-hours persona, grounded only in that context. Escalations set a flag for staff, and the reply lands in a CRM field that the shop’s existing automation sends.' },
     ],
   },

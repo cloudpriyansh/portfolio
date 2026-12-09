@@ -55,13 +55,6 @@ export const PreviewPlate: React.FC<{ slug: string }> = ({ slug }) => {
       <div style={{ position: 'absolute', inset: 0, transform: `rotateY(${yaw}deg) rotateX(${pitch}deg)`, transformOrigin: '25% 40%', borderRadius: 18 * u, overflow: 'hidden', background: '#0b1016',
         boxShadow: `0 ${50 * u}px ${110 * u}px rgba(0,0,0,.55), 0 0 ${90 * u}px ${palette.glow}66, 0 0 0 1px rgba(255,255,255,.16)` }}>
         <Img src={staticFile(preview.image)} style={{ position: 'absolute', left: imgX, top: imgY, width: imgW, height: imgH, display: 'block' }}/>
-        {(preview.rings ?? []).map(([rx, ry], i) => {
-          const phase = (t * 2 + i * .5) % 1;
-          return <div key={i} style={{ position: 'absolute', left: imgX + rx * imgW, top: imgY + ry * imgH, width: 0, height: 0 }}>
-            <div style={{ position: 'absolute', left: -46 * u, top: -46 * u, width: 92 * u, height: 92 * u, borderRadius: 22 * u, border: `${3 * u}px solid ${palette.hot}`, boxShadow: `0 0 ${24 * u}px ${palette.hot}` }}/>
-            <div style={{ position: 'absolute', left: -46 * u, top: -46 * u, width: 92 * u, height: 92 * u, borderRadius: 22 * u, border: `${2 * u}px solid ${palette.hot}`, opacity: 1 - phase, transform: `scale(${1 + phase * .6})` }}/>
-          </div>;
-        })}
         <div style={{ position: 'absolute', top: 0, bottom: 0, width: '28%', left: `${-40 + sheen * 170}%`, background: 'linear-gradient(90deg, transparent, rgba(255,255,255,.1), transparent)', transform: 'skewX(-18deg)' }}/>
       </div>
     </div>

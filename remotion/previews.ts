@@ -13,8 +13,8 @@ export type Crop = [number, number, number, number];
 export type PreviewPlate = {
   image: string; callout: [string, string]; alt: string;
   focus?: [number, number]; zoom?: number; crop?: Crop; inset?: Crop;
-  /** Label over the inset, the badge text, and frame points (fractions) to ring. */
-  insetLabel?: string; badge?: string; rings?: [number, number][]; insetSide?: 'left' | 'right';
+  /** Label over the inset, the badge text, and which side the inset sits on. */
+  insetLabel?: string; badge?: string; insetSide?: 'left' | 'right';
 };
 
 export const previews: Record<string, PreviewPlate> = {
@@ -57,21 +57,21 @@ export const previews: Record<string, PreviewPlate> = {
   // n8n projects: the real (sanitized) workflow canvas after a run, with the result it produced.
   'wrap-quote-agent': {
     crop: [.1, .17, .56, .56], inset: [.716, .53, .28, .33],
-    insetLabel: 'The quote it sent', badge: 'n8n workflow · sample run', rings: [[.372, .338], [.493, .338]],
+    insetLabel: 'The quote it sent', badge: 'n8n workflow · sample run',
     image: 'projects/previews/wrap-quote-agent.webp',
     callout: ['Priced in code,', 'not by the model.'],
     alt: 'The Wrap Quote Agent’s n8n workflow after a run: Retrieve Knowledge, Filter Chunks, Get Tier Pricing, Compute Pricing and Assemble, with the $399 quote it sent.',
   },
   'hotel-social-n8n': {
     crop: [0, .07, .62, .66], inset: [.716, .26, .28, .48], insetSide: 'right',
-    insetLabel: 'The Slack review card', badge: 'n8n workflow · sample run', rings: [[.337, .2]],
+    insetLabel: 'The Slack review card', badge: 'n8n workflow · sample run',
     image: 'projects/previews/hotel-social-n8n.webp',
     callout: ['Sensitive replies wait', 'for a Slack approval.'],
     alt: 'The Hotel Social Media Agent’s n8n workflow routing a guest message to Slack, with the review card offering three reply options.',
   },
   'social-autonomous-n8n': {
     crop: [0, .07, .7, .66], inset: [.716, .5, .28, .36],
-    insetLabel: 'What it did', badge: 'n8n workflow · sample run', rings: [[.607, .55]],
+    insetLabel: 'What it did', badge: 'n8n workflow · sample run',
     image: 'projects/previews/social-autonomous-n8n.webp',
     callout: ['Decides, acts,', 'and logs every message.'],
     alt: 'The Autonomous Social Inbox Agent’s n8n workflow writing CRM fields and liking a comment through the Meta Graph API, with the replies it sent.',

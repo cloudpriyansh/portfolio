@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { startTransition, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import dynamic from 'next/dynamic';
 import { Play } from 'lucide-react';
 import type { PreviewChapter } from '@/lib/preview-narration';
@@ -64,7 +64,7 @@ function usePageSettled() {
       clearTimeout(timer);
       if (idle && 'cancelIdleCallback' in window) cancelIdleCallback(idle);
     };
-    function done() { disarm(); setSettled(true); }
+    function done() { disarm(); startTransition(() => setSettled(true)); }
     const arm = () => {
       TRIGGERS.forEach(type => addEventListener(type, done, { once: true, passive: true }));
       timer = window.setTimeout(() => { if ('requestIdleCallback' in window) idle = requestIdleCallback(done, { timeout: 2500 }); else done(); }, 3500);
@@ -83,7 +83,8 @@ function NearView({ children, force = false }: { children: ReactNode; force?: bo
   useEffect(() => {
     const element = holder.current;
     if (!element || near) return;
-    const io = new IntersectionObserver(([entry]) => { if (entry.isIntersecting) setNear(true); }, { rootMargin: '900px 0px' });
+    // A transition: the preview's first render yields to scrolling and input instead of one long task.
+    const io = new IntersectionObserver(([entry]) => { if (entry.isIntersecting) startTransition(() => setNear(true)); }, { rootMargin: '900px 0px' });
     io.observe(element);
     return () => io.disconnect();
   }, [near]);

@@ -96,16 +96,19 @@ export function ProjectScroll({ children }: { children: ReactNode }) {
     }, { rootMargin: '0px 0px -50% 0px' });
     steps.slice(1).forEach(step => halves.observe(step));
 
-    // "Drafted, then built" without scroll timelines: each sheet draws once as it arrives.
+    // "Drafted, then built": each sheet's lines draw once as it arrives. Stroke drawing is paint work on the
+    // main thread, so it plays once on a clock instead of following every scroll frame. Without scroll timelines
+    // the rest of the sheet's entrance plays the same way (data-draft=io).
     let drafts: IntersectionObserver | undefined;
-    if (!CSS.supports('animation-timeline: view()') && !still()) {
+    if (!still()) {
       drafts = new IntersectionObserver(entries => entries.forEach(entry => {
         if (!entry.isIntersecting) return;
         entry.target.setAttribute('data-drawn', '');
         drafts?.unobserve(entry.target);
       }), { threshold: .2 });
       steps.forEach(step => step.getBoundingClientRect().top < innerHeight * .9 ? step.setAttribute('data-drawn', '') : drafts?.observe(step));
-      stack.dataset.draft = 'io';
+      stack.dataset.ink = 'io';
+      if (!CSS.supports('animation-timeline: view()')) stack.dataset.draft = 'io';
     }
 
     const size = new ResizeObserver(scheduleMeasure);

@@ -85,8 +85,6 @@
     .step:nth-of-type(3) { view-timeline-name: --sheet, --s3; }
     :global(html:not([data-motion=paused])) .step .grid { animation: draft-grid linear both; animation-timeline: --sheet; animation-range: entry 0% entry 100%; }
     :global(html:not([data-motion=paused])) .step .ink, :global(html:not([data-motion=paused])) .step .outline { animation: draft-line linear both; animation-timeline: --sheet; animation-range: entry 0% entry 100%; }
-    :global(html:not([data-motion=paused])) .step .ink rect { animation: draw linear both; animation-timeline: --sheet; animation-range: entry 0% entry 55%; }
-    :global(html:not([data-motion=paused])) .step .outline path { animation: draw linear both; animation-timeline: --sheet; animation-range: entry 14% entry 62%; }
     :global(html:not([data-motion=paused])) .step .mount > figure, :global(html:not([data-motion=paused])) .step .body::before { animation: develop linear both; animation-timeline: --sheet; animation-range: entry 40% entry 80%; }
     :global(html:not([data-motion=paused])) .step .body > * { animation: build linear both; animation-timeline: --sheet; animation-range: entry 52% entry 88%; }
     :global(html:not([data-motion=paused])) .step .body > :nth-child(2) { animation-range: entry 56% entry 92%; }
@@ -103,17 +101,19 @@
 }
 @keyframes develop { from { opacity: 0; } }
 @keyframes build { from { opacity: 0; translate: 0 14px; } }
-@keyframes draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
 @keyframes draft-grid { 0% { opacity: 0; } 8%, 72% { opacity: 1; } 100% { opacity: 0; } }
 @keyframes draft-line { 0%, 78% { opacity: 1; } 100% { opacity: 0; } }
 @keyframes recede { to { scale: .965; } }
 @keyframes shade { to { opacity: 1; } }
-/* Without scroll timelines the same drawing plays once as each sheet arrives (project-scroll.tsx). */
-:global(html:not([data-motion=paused])) .stack[data-draft=io] .step :is(.ink rect, .outline path) { transition: stroke-dashoffset var(--dur-scene) var(--ease-inout); }
+/* Without scroll timelines the rest of the entrance plays once as each sheet arrives too (project-scroll.tsx). */
+/* Lines draw once, on a clock, as each sheet arrives (project-scroll.tsx sets data-ink and data-drawn): stroke drawing
+   is main-thread paint, so it never follows the scroll. */
+:global(html:not([data-motion=paused])) .stack[data-ink] .step :is(.ink rect, .outline path) { transition: stroke-dashoffset var(--dur-scene) var(--ease-inout); }
+:global(html:not([data-motion=paused])) .stack[data-ink] .step .outline path { transition-delay: var(--dur-quick); }
+:global(html:not([data-motion=paused])) .stack[data-ink] .step:not([data-drawn]) :is(.ink rect, .outline path) { stroke-dashoffset: 1; }
 :global(html:not([data-motion=paused])) .stack[data-draft=io] .step :is(.ink, .outline, .grid) { transition: opacity var(--dur-enter) var(--ease-out) var(--dur-scene); }
 :global(html:not([data-motion=paused])) .stack[data-draft=io] .step :is(.mount > figure, .body > *), :global(html:not([data-motion=paused])) .stack[data-draft=io] .step .body::before { transition: opacity var(--dur-enter) var(--ease-out) var(--dur-hero), translate var(--dur-enter) var(--ease-out) var(--dur-hero); }
 :global(html:not([data-motion=paused])) .stack[data-draft=io] .step:not([data-drawn]) :is(.ink, .outline, .grid) { opacity: 1; transition: none; }
-:global(html:not([data-motion=paused])) .stack[data-draft=io] .step:not([data-drawn]) :is(.ink rect, .outline path) { stroke-dashoffset: 1; }
 :global(html:not([data-motion=paused])) .stack[data-draft=io] .step:not([data-drawn]) :is(.mount > figure, .body > *), :global(html:not([data-motion=paused])) .stack[data-draft=io] .step:not([data-drawn]) .body::before { opacity: 0; translate: 0 14px; }
 :global(html:not([data-motion=paused])) .stack[data-draft=io][data-stacked=true] .sheet { transition: scale var(--dur-enter) var(--ease-out), border-color var(--dur-quick); }
 :global(html:not([data-motion=paused])) .stack[data-draft=io][data-stacked=true] .shade { transition: opacity var(--dur-enter) var(--ease-out); }

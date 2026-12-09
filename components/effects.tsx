@@ -37,10 +37,17 @@ export function Effects() {
     toReveal.forEach(el => { el.classList.add('will-reveal'); reveal.observe(el); });
     // Fail-safe: after any scroll settles, whatever sits in the viewport is shown,
     // even if a fast jump skipped the observer's trigger band.
-    const settle = () => document.querySelectorAll('.will-reveal:not(.revealed)').forEach((el, index) => {
-      const box = el.getBoundingClientRect();
-      if (box.top < innerHeight && box.bottom > 0) show(el, index);
-    });
+    // Only the blocks still waiting are measured (once per settled scroll, not per frame).
+    const pending = new Set<Element>(toReveal);
+    const settle = () => {
+      if (!pending.size) return;
+      let index = 0;
+      pending.forEach(el => {
+        if (el.classList.contains('revealed')) { pending.delete(el); return; }
+        const box = el.getBoundingClientRect();
+        if (box.top < innerHeight && box.bottom > 0) { show(el, index++); pending.delete(el); }
+      });
+    };
     const onScrollEnd = () => settle();
 
     // Sections that have not rendered yet (.defer-render) only have a placeholder
@@ -56,13 +63,18 @@ export function Effects() {
     };
     document.addEventListener('click', renderAll, true);
 
+    // The header's ruler draws reading progress in CSS where scroll timelines exist (the bar is hidden there),
+    // so this fallback only runs elsewhere. The page height is measured on resize, never per scroll frame:
+    // reading it during a scroll forces a layout.
+    const cssProgress = CSS.supports('animation-timeline: scroll()');
+    let maxScroll = 0;
     const paintScroll = () => {
       scrollFrame = 0;
-      const max = root.scrollHeight - innerHeight;
       // A local transform: an inherited root variable would restyle the whole page.
-      if (progressBar.current) progressBar.current.style.transform = `scaleX(${max > 0 ? scrollY / max : 0})`;
+      if (progressBar.current) progressBar.current.style.transform = `scaleX(${maxScroll > 0 ? Math.min(1, scrollY / maxScroll) : 0})`;
     };
-    const onScroll = () => { if (!scrollFrame) scrollFrame = requestAnimationFrame(paintScroll); };
+    const onScroll = () => { if (!cssProgress && !scrollFrame) scrollFrame = requestAnimationFrame(paintScroll); };
+    const onResize = () => { maxScroll = root.scrollHeight - innerHeight; onScroll(); };
 
     // Plate loops: the source loads only when a plate is about to play.
     // `view` loops play while mostly on screen and not under another sheet ([data-covered]);
@@ -152,11 +164,11 @@ export function Effects() {
     const preferences = new MutationObserver(onPreference);
     preferences.observe(root, { attributes: true, attributeFilter: ['data-motion'] });
     reduce.addEventListener('change', onPreference);
-    window.addEventListener('scroll', onScroll, { passive: true });
+    if (!cssProgress) window.addEventListener('scroll', onScroll, { passive: true });
     addEventListener('scrollend', onScrollEnd);
     // The page grows and shrinks as deferred sections render: keep the bar's maximum current.
-    const resized = new ResizeObserver(onScroll); resized.observe(document.body);
-    window.addEventListener('resize', onScroll, { passive: true });
+    const resized = new ResizeObserver(onResize); resized.observe(document.body);
+    window.addEventListener('resize', onResize, { passive: true });
     document.addEventListener('visibilitychange', onPageVisibility);
     onPageVisibility();
     onPreference();
@@ -170,7 +182,7 @@ export function Effects() {
       reduce.removeEventListener('change', onPreference);
       window.removeEventListener('scroll', onScroll);
       removeEventListener('scrollend', onScrollEnd); resized.disconnect();
-      window.removeEventListener('resize', onScroll);
+      window.removeEventListener('resize', onResize);
     };
   }, [pathname]);
 

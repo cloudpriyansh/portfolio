@@ -108,7 +108,7 @@ h1{font:600 clamp(64px,6.5vw,94px)/1.05 var(--heading);letter-spacing:-5.5px;mar
 .section-heading{display:flex;justify-content:space-between;align-items:end;margin-bottom:42px;gap:35px}.section-heading h2{margin-bottom:0}.section-heading .section-lede{font-size:16px;margin-bottom:3px}.project{min-width:0;scroll-margin-top:30px}.project-visual{position:relative;overflow:hidden;isolation:isolate}.tech-tags{list-style:none;padding:0;display:flex;flex-wrap:wrap;gap:7px;margin:19px 0 23px}.tech-tags li{font-size:12px;border:1px solid var(--line);padding:6px 10px;border-radius:4px}.work-note{position:relative;display:flex;justify-content:space-between;padding-top:27px;margin-top:40px;font-size:13px;color:var(--muted)}.work-note::before{content:'';position:absolute;left:0;right:0;top:0;height:1px;background:var(--line);transform-origin:left}
 /* The seam after the rail: the closing rule inks in as the pin releases. */
 @supports(animation-timeline:view()){@media(prefers-reduced-motion:no-preference){html:not([data-motion=paused]) .work-note::before{animation:ink-rule linear both;animation-timeline:view();animation-range:entry 10% cover 35%}}}
-@keyframes ink-rule{from{transform:scaleX(0);background:var(--accent)}}
+@keyframes ink-rule{from{transform:scaleX(0)}}
 /* Cover to project page (components/project-link.tsx): the plate flies and resizes, cropped to its frame; plate and name are new-only (no double exposure), the name wipes in. */
 ::view-transition-group(project-art){animation-duration:var(--dur-enter);animation-timing-function:var(--ease-inout)}::view-transition-image-pair(project-art){overflow:hidden;border-radius:10px}::view-transition-old(project-art),::view-transition-new(project-art){height:100%;object-fit:cover}::view-transition-old(project-art){animation:none;opacity:0}::view-transition-new(project-art){animation:none}::view-transition-new(project-name){animation:none}
 
@@ -195,10 +195,10 @@ html:not([data-motion=paused]) .title-block.will-reveal:not(.revealed) .tb-cell>
    (CSS scroll(root)). Scrolling tightens it (transform only: its box never changes size). */
 .top-anchor{position:absolute;top:0;left:0;width:1px;height:1px;pointer-events:none}
 .site-header{--hh:76px;position:sticky;top:16px;z-index:80;display:flex;align-items:center;justify-content:space-between;width:min(1304px,calc(100% - 64px));height:var(--hh);margin:16px auto 0;padding:10px 20px;gap:20px}
-.site-header::after{content:'';position:absolute;inset:0;z-index:-1;border:1px solid color-mix(in srgb,var(--line) 85%,transparent);border-radius:20px;background:color-mix(in srgb,var(--bg) 91%,transparent);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);box-shadow:0 8px 32px #10231b0b,inset 0 1px 0 #ffffff20;pointer-events:none}
+.site-header::after{content:'';position:absolute;inset:0;z-index:-1;border:1px solid color-mix(in srgb,var(--line) 85%,transparent);border-radius:20px;background:color-mix(in srgb,var(--bg) 98%,transparent);box-shadow:0 9px 31px #10231b10,inset 0 1px 0 #ffffff20;pointer-events:none}
 /* Content scrolling under the header's top gap (and the panel's rounded corners) stays hidden behind a band as wide as the viewport. */
 .site-header::before{content:'';position:absolute;z-index:-2;left:0;right:0;bottom:calc(100% - 20px);height:37px;border-image:linear-gradient(var(--bg) calc(100% - 12px),transparent) fill 0//0 100vw;pointer-events:none}
-/* A view transition captures the header on its own layer, where backdrop-filter has nothing to blur: the panel goes opaque. */
+/* During a view transition the panel goes fully opaque, so nothing ghosts through the captured header. */
 html:active-view-transition .site-header::after{background:var(--bg)}
 .nav-brand{display:flex;align-items:center;gap:14px;flex-shrink:0}.nav-brand .brand{font-size:31px;letter-spacing:-2.5px}.nav-brand .brand>span{font-size:25px}.nav-brand-copy{font-size:14px;font-weight:650;letter-spacing:-.2px}
 .brand-sub{display:block;height:1.35em;margin-top:2px;overflow:clip;font-size:12px;font-weight:400;line-height:1.35;color:var(--muted);letter-spacing:0}
@@ -223,7 +223,7 @@ html:active-view-transition .site-header::after{background:var(--bg)}
     .header-ruler{animation:ruler-tight linear both;animation-timeline:scroll(root);animation-range:0 160px}
   }
 }
-@keyframes ruler-fill{to{transform:scaleX(1)}}@keyframes header-tight{to{translate:0 -6px}}@keyframes panel-tight{to{transform:scaleY(.86);box-shadow:0 10px 30px #10231b14,inset 0 1px 0 #ffffff20}}@keyframes ruler-tight{to{translate:0 calc(var(--hh)*-.07)}}@keyframes band-tight{to{transform:translateY(calc(var(--hh)*.07))}}
+@keyframes ruler-fill{to{transform:scaleX(1)}}@keyframes header-tight{to{translate:0 -6px}}@keyframes panel-tight{to{transform:scaleY(.86)}}@keyframes ruler-tight{to{translate:0 calc(var(--hh)*-.07)}}@keyframes band-tight{to{transform:translateY(calc(var(--hh)*.07))}}
 /* Phone menu: fades and drops in over a light scrim, links following one by one. */
 .menu-scrim{display:none}
 @media(max-width:900px){
@@ -263,14 +263,14 @@ main{position:relative}
 .ink-pen-line{background:var(--accent);transform-origin:top}
 .ink-pen-lead{position:absolute;left:4px;bottom:calc(var(--stroke-ink)/-2);width:var(--lead,0);height:var(--stroke-ink);background:var(--accent);transform-origin:left}
 .ink-pen-tip{position:absolute;inset:0;transform:translateY(-100%);opacity:0}.ink-pen-tip>span{position:absolute;left:0;bottom:-4px;width:9px;height:9px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 4px color-mix(in srgb,var(--accent) 20%,transparent)}
-.ink-pen-mark{position:absolute;left:-2px;width:13px;height:var(--stroke-ink);background:currentColor;color:var(--muted);opacity:.45;view-timeline-name:--mark}
+.ink-pen-mark{position:absolute;left:-2px;width:13px;height:var(--stroke-ink);background:color-mix(in srgb,var(--muted) 45%,transparent);view-timeline-name:--mark}.ink-pen-mark::after{content:'';position:absolute;inset:0;background:var(--accent);opacity:0}
 @media(max-width:760px){.ink-pen{display:none}}
 @supports(animation-timeline:view()){@media(prefers-reduced-motion:no-preference){
   .ink-pen-line{transform:scaleY(0);animation:pen-draw linear both;animation-timeline:--pen;animation-range:cover 40vh cover calc(100% - 60vh)}
   .ink-pen-lead{transform:scaleX(0);animation:pen-lead linear both;animation-timeline:--pen;animation-range:cover calc(100% - 60vh) cover calc(100% - 60vh + 90px)}
   .ink-pen-tip{animation:pen-tip linear both;animation-timeline:--pen;animation-range:cover 40vh cover calc(100% - 60vh)}
   .ink-pen-tip>span{animation:pen-hide linear;animation-timeline:--pen;animation-range:cover calc(40vh + var(--j0,-2px)) cover calc(40vh + var(--j1,-1px))}
-  .ink-pen-mark{animation:pen-mark linear both;animation-timeline:--mark;animation-range:cover 38vh cover 42vh}
+  .ink-pen-mark::after{animation:pen-mark linear both;animation-timeline:--mark;animation-range:cover 38vh cover 42vh}
 }}
-@keyframes pen-draw{to{transform:none}}@keyframes pen-lead{to{transform:none}}@keyframes pen-tip{0%{transform:translateY(-100%);opacity:0}2%,to{opacity:1}to{transform:none}}@keyframes pen-hide{0%,to{opacity:1}8%,92%{opacity:0}}@keyframes pen-mark{to{opacity:1;color:var(--accent)}}
+@keyframes pen-draw{to{transform:none}}@keyframes pen-lead{to{transform:none}}@keyframes pen-tip{0%{transform:translateY(-100%);opacity:0}2%,to{opacity:1}to{transform:none}}@keyframes pen-hide{0%,to{opacity:1}8%,92%{opacity:0}}@keyframes pen-mark{to{opacity:1}}
 @media print{.header-tools,.hero-stage,.reading-progress,.ink-pen{display:none}.will-reveal{opacity:1!important;transform:none!important;clip-path:none!important}.hero,.experience-section{display:block}.container{width:100%}.section{padding:30px 0}body{background:white;color:black}.site-footer{padding:20px 0}a{color:inherit}.site-header{position:static;box-shadow:none;backdrop-filter:none}#main-navigation{display:none}}

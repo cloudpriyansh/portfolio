@@ -89,8 +89,11 @@ export function startHeroShader(hero: HTMLElement, onInked?: () => void): () => 
     gl.uniform3fv(uniforms.line, rgb(style.getPropertyValue('--draft')));
     gl.uniform3fv(uniforms.hi, rgb(style.getPropertyValue('--ink')));
   };
+  // The hero's page offset, kept from the last measure: the scroll handler must not read layout.
+  let heroTop = 0;
   const measure = () => {
     const rect = hero.getBoundingClientRect();
+    heroTop = rect.top + scrollY;
     dpr = Math.min(devicePixelRatio || 1, fine.matches ? 1.5 : 1);
     width = rect.width; height = rect.height;
     canvas.width = Math.round(width * dpr); canvas.height = Math.round(height * dpr);
@@ -138,8 +141,8 @@ export function startHeroShader(hero: HTMLElement, onInked?: () => void): () => 
   const invalidate = () => { if (!frame && visible && !document.hidden) frame = requestAnimationFrame(draw); };
 
   const onScroll = () => {
-    const rect = hero.getBoundingClientRect();
-    const next = Math.max(0, Math.min(1, -rect.top / Math.max(1, rect.height)));
+    if (!visible) return;
+    const next = Math.max(0, Math.min(1, (scrollY - heroTop) / Math.max(1, height)));
     if (next !== scroll) { scroll = next; invalidate(); }
   };
   const onSweep = (event: Event) => {
@@ -151,7 +154,7 @@ export function startHeroShader(hero: HTMLElement, onInked?: () => void): () => 
   };
   const onPrefs = () => { colors(); invalidate(); };
   const size = new ResizeObserver(() => { measure(); invalidate(); });
-  const view = new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; invalidate(); });
+  const view = new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; if (visible) onScroll(); invalidate(); });
   const prefs = new MutationObserver(onPrefs);
   size.observe(hero); view.observe(hero);
   prefs.observe(root, { attributes: true, attributeFilter: ['data-theme', 'data-motion'] });

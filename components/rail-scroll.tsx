@@ -36,7 +36,7 @@ export function RailScroll({ count, first, total, ticks, children }: { count: nu
     const reduced = matchMedia('(prefers-reduced-motion: reduce)');
     const timeline = CSS.supports('animation-timeline: view()');
     const from = (first - 1) / Math.max(1, total - 1);
-    let mode: 'pinned' | 'swipe' | 'grid' = 'swipe', visible = false, frame = 0, measureFrame = 0, distance = 0, range = 1, current = -1;
+    let mode: 'pinned' | 'swipe' | 'grid' = 'swipe', visible = false, frame = 0, measureFrame = 0, distance = 0, range = 1, current = -1, outerTop = 0;
     const progressOf = (index: number) => items.length > 1 ? index / (items.length - 1) : 0;
 
     const setCurrent = (index: number) => {
@@ -51,7 +51,8 @@ export function RailScroll({ count, first, total, ticks, children }: { count: nu
     const paint = () => {
       frame = 0;
       if (mode !== 'pinned' || !visible) return;
-      const progress = clamp(-outer.getBoundingClientRect().top / range);
+      // From the page offset kept by measure()/the view observer: no layout read per frame.
+      const progress = clamp((scrollY - outerTop) / range);
       if (!timeline) {
         track.style.transform = `translate3d(${(-progress * distance).toFixed(1)}px,0,0)`;
         bar.style.transform = `scaleX(${(from + progress * (1 - from)).toFixed(4)})`;
@@ -100,6 +101,7 @@ export function RailScroll({ count, first, total, ticks, children }: { count: nu
       // Pan up to 2.2 screens of travel in at most 3.2 screens of pin (1:1 when the rail is short).
       range = Math.max(1, Math.min(distance, innerHeight * (PIN - 1)));
       outer.style.height = `${Math.round(innerHeight + range)}px`;
+      outerTop = outer.getBoundingClientRect().top + scrollY;
       current = -1;
       schedule();
     };
@@ -131,7 +133,8 @@ export function RailScroll({ count, first, total, ticks, children }: { count: nu
       if (hit) setCurrent(items.indexOf(hit.target as HTMLElement));
     }, { root: track, rootMargin: '0px -45% 0px -45%' });
     items.forEach(item => centre.observe(item));
-    const view = new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; schedule(); }, { rootMargin: '100px' });
+    // Each time the rail comes near, refresh its page offset (sections above may have rendered since measure()).
+    const view = new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; outerTop = entry.boundingClientRect.top + scrollY; schedule(); }, { rootMargin: '100px' });
     const size = new ResizeObserver(scheduleMeasure);
     const prefs = new MutationObserver(scheduleMeasure);
     const stopLamp = lamp(outer);

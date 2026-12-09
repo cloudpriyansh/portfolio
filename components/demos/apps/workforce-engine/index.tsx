@@ -2,7 +2,7 @@
 
 import { previewNarration } from '@/lib/preview-narration';
 import { Stage } from '../../stage/stage';
-import { at, click, move, pick, narrate, type, until, wait } from '../../stage/autopilot';
+import { at, spot, click, move, pick, narrate, type, until, wait } from '../../stage/autopilot';
 import WorkforceApp from './app';
 
 // The engine's path end to end: a task names an industry and agent, the router
@@ -13,23 +13,23 @@ const chapters = previewNarration['workforce-engine'];
 const script = [
   narrate(chapters[0]),
   pick(at('industry'), 'ecommerce'), wait(500),
-  pick(at('agent'), 'reorder-alert'), wait(500),
+  pick(at('agent'), 'reorder-alert'), wait(500), spot(at('task-input')),
   type(at('task-input'), 'Walnut desk organiser is selling fast. Check stock and reorder if needed.'), wait(300),
   click(at('run-task')),
-  until(at('span-agent')), wait(900),
+  until(at('span-agent')), wait(900), spot(at('span-agent')),
   narrate(chapters[1]),
   until(at('span-analyze_open_po_coverage'), 8000), wait(900),
-  click(at('span-analyze_open_po_coverage')), wait(1600),
+  click(at('span-analyze_open_po_coverage')), wait(1600), spot(at('span-analyze_open_po_coverage')),
   narrate(chapters[2]),
-  until(at('approve'), 12000), wait(1200),
+  until(at('approve'), 12000), wait(1200), spot(at('approve')),
   move(at('approve')), wait(700),
   narrate(chapters[3]),
   click(at('approve')),
-  until(at('job-complete'), 10000), wait(1600),
+  until(at('job-complete'), 10000), wait(1600), spot(at('job-complete')),
   narrate(chapters[4]),
-  click(at('job-j-1043')), until(at('reject')), wait(1800),
+  click(at('job-j-1043')), until(at('reject')), wait(1800), spot(at('reject')),
   click(at('reject')),
-  until(at('job-rejected')), wait(400),
+  until(at('job-rejected')), wait(400), spot(at('job-rejected')),
   move(at('span-create_return')), wait(2400),
 ];
 

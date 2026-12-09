@@ -29,8 +29,9 @@ export const wait = (ms: number): Step => ({ kind: 'wait', ms });
 export const until = (to: string, ms = 8000): Step => ({ kind: 'until', to, ms });
 /** A narrated chapter: the voice reads `text` while the steps after it run; `tag` names what runs underneath. */
 export const narrate = ({ text, title, tag }: { text: string; title: string; tag: string }): Step => ({ kind: 'say', text, title, tag });
-/** Rings what the voice is talking about: the first `[data-spot]` name on screen wins. `spot()` clears it. */
-export const spot = (...names: string[]): Step => ({ kind: 'spot', to: names.length ? names.map(name => `[data-spot="${name}"]`) : null });
+/** Rings what the voice is talking about: the first target on screen wins. A target is a `[data-spot]` name or a
+ * selector such as `at('send')`. `spot()` clears it. */
+export const spot = (...names: string[]): Step => ({ kind: 'spot', to: names.length ? names.map(name => name.startsWith('[') ? name : `[data-spot="${name}"]`) : null });
 /** Clicks a control only if it is on screen now (desktop and phone layouts differ). */
 export const tap = (to: string): Step => ({ kind: 'tap', to });
 /** True while the autopilot fast-forwards to a chapter. Apps treat it like reduced motion, so their own timers finish at once. */
@@ -225,6 +226,7 @@ export class Pilot {
             await this.untilQuiet();
             // Never start a line while paused (off screen, or the pause button).
             await this.sleep(1);
+            this.host.onSpot?.(null); // each chapter rings its own target
             this.host.onCaption(step.text, chapter++);
             await this.sleep(this.host.reduced() ? 300 : 650); break;
           case 'spot': this.host.onSpot?.(step.to); break;

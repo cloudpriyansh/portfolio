@@ -6,7 +6,7 @@
 // panel for the channel that triggers the workflow. On phones the canvas fills
 // the screen and the side panel becomes a sheet.
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Activity, Check, ChevronDown, ChevronUp, CircleHelp, FlaskConical, House, LayoutTemplate, Loader2, MessageSquare, Settings, Square, TriangleAlert, X } from 'lucide-react';
+import { Check, ChevronDown, ChevronUp, FlaskConical, Loader2, MessageSquare, Square, TriangleAlert, X } from 'lucide-react';
 import { N8nCanvas, type Follow } from './canvas';
 import { N8nMark, NodeIcon } from './icons';
 import { NodeDetails, type NodeRun } from './ndv';
@@ -140,9 +140,8 @@ export function N8nEditor({ wf, run, home, compact, panel, panelLabel, sheet, se
   </ul>;
 
   const header = <header className={`flex shrink-0 items-center gap-3 border-b border-white/[.08] bg-[#232326] ${compact ? 'h-12 px-3' : 'h-[52px] px-4'}`}>
-    {compact && <N8nMark size={22}/>}
+    <N8nMark size={compact ? 22 : 24}/>
     <div className="flex min-w-0 items-center gap-2">
-      {!compact && <span className="text-[13px] text-[#8d8d96]">Personal /</span>}
       <h2 className={`truncate font-semibold text-[#f2f2f4] ${compact ? 'text-[14px]' : 'text-[14.5px]'}`}>{wf.name}</h2>
       {!compact && <span className="rounded-[5px] border border-white/10 px-1.5 py-0.5 text-[12px] text-[#a6a6ae]">sample</span>}
     </div>
@@ -167,7 +166,7 @@ export function N8nEditor({ wf, run, home, compact, panel, panelLabel, sheet, se
       className="grid size-10 cursor-pointer place-items-center rounded-[8px] border border-white/15 bg-[#2a2a2e] text-[#f2545b] transition hover:bg-[#333338]"><Square size={14} fill="currentColor"/></button>}
   </div>;
 
-  const logs = <section className={`shrink-0 border-t border-white/[.08] bg-[#202023] ${compact && logsOpen ? 'h-[34%]' : ''} flex flex-col`} aria-label="Logs">
+  const logs = <section className={`shrink-0 border-t border-white/[.08] bg-[#202023] ${compact && logsOpen ? 'h-[34%]' : ''} flex flex-col`} data-spot="logs" aria-label="Logs">
     <div className="flex h-9 shrink-0 items-center gap-2.5 px-3.5">
       <button type="button" onClick={() => setLogsOpen(open => !open)} data-demo="logs-toggle" aria-expanded={logsOpen}
         className="inline-flex cursor-pointer items-center gap-1.5 border-0 bg-transparent p-0 text-[13px] font-semibold text-[#e6e6ea]">
@@ -176,7 +175,7 @@ export function N8nEditor({ wf, run, home, compact, panel, panelLabel, sheet, se
       {shown && <span className="flex min-w-0 items-center gap-1.5 truncate text-[12.5px] text-[#9d9da6]"><StatusIcon state={shown.state} size={13}/>{stateLabel(shown)}{shown.state === 'running' && run.current ? ` · ${byId.get(run.current)?.name}` : ''}</span>}
       {shown && <span className="ml-auto shrink-0 text-[12px] text-[#77777f]">#{shown.id}</span>}
     </div>
-    {logsOpen && <div className={`min-h-0 overflow-y-auto border-t border-white/[.06] py-1 [scrollbar-color:#55555c_transparent] [scrollbar-width:thin] ${compact ? 'flex-1' : 'h-[178px]'}`}>
+    {logsOpen && <div className={`min-h-0 overflow-y-auto border-t border-white/[.06] py-1 [scrollbar-color:#55555c_transparent] [scrollbar-width:thin] ${compact ? 'flex-1' : 'h-[118px]'}`}>
       {!shown && <p className="m-0 px-4 py-3 text-[13px] text-[#9d9da6]">Nothing has run yet. Send a message or press Execute workflow.</p>}
       {run.log.map((entry, i) => {
         const node = byId.get(entry.id);
@@ -207,7 +206,7 @@ export function N8nEditor({ wf, run, home, compact, panel, panelLabel, sheet, se
 
   // min-h-0: as a flex child the column would otherwise grow to its content
   // (long logs) and push the canvas controls out of a phone-sized frame.
-  const canvasColumn = <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
+  const canvasColumn = <div className="relative flex min-h-0 min-w-0 flex-1 flex-col" data-spot="canvas">
     {tab === 'executions' && shown && <div className="flex h-11 shrink-0 items-center gap-3 border-b border-white/[.07] bg-[#202023] px-4 text-[13px] text-[#c4c4cc]">
       <StatusIcon state={shown.state}/><span className="truncate"><b className="font-semibold text-white">#{shown.id}</b> · {stateLabel(shown)} · {shown.mode} · {shown.at}</span>
       <div className="ml-auto flex gap-2">
@@ -239,7 +238,7 @@ export function N8nEditor({ wf, run, home, compact, panel, panelLabel, sheet, se
         {chatButton}
       </div>
       : canvasColumn}
-    {sheet && <div className="absolute inset-x-0 bottom-0 z-50 flex h-[80%] flex-col overflow-hidden rounded-t-[16px] border-t border-white/10 bg-[#1b1b1e] shadow-[0_-20px_50px_rgba(0,0,0,.55)] animate-demo-in" role="dialog" aria-label={panelLabel}>
+    {sheet && <div data-spot="panel" className="absolute inset-x-0 bottom-0 z-50 flex h-[80%] flex-col overflow-hidden rounded-t-[16px] border-t border-white/10 bg-[#1b1b1e] shadow-[0_-20px_50px_rgba(0,0,0,.55)] animate-demo-in" role="dialog" aria-label={panelLabel}>
       <div className="flex h-9 shrink-0 items-center justify-between px-3">
         <span className="mx-auto h-1 w-10 rounded-full bg-white/20"/>
         <button type="button" data-demo="hide-chat" onClick={() => setSheet(false)} aria-label={`Close ${panelLabel}`} className="absolute right-2 top-1.5 grid size-7 cursor-pointer place-items-center rounded-full border-0 bg-white/[.08] text-[#c4c4cc]"><X size={15}/></button>
@@ -248,14 +247,8 @@ export function N8nEditor({ wf, run, home, compact, panel, panelLabel, sheet, se
     </div>}
   </div>;
 
-  const nav = [[House, 'Overview'], [LayoutTemplate, 'Templates'], [Activity, 'Insights'], [CircleHelp, 'Help']] as const;
+  // No app sidebar: the workflow, the run and the conversation are the whole story.
   return <div className={`flex h-full overflow-hidden bg-[#1d1d20] text-[#ececef] ${FONT} ${resets}`}>
-    <aside className="flex w-[52px] shrink-0 flex-col items-center gap-1.5 border-r border-white/[.08] bg-[#18181b] py-3" aria-label="n8n navigation (sample)">
-      <span className="mb-3 grid size-9 place-items-center"><N8nMark size={26}/></span>
-      {nav.map(([Icon, label]) => <span key={label} title={label} className="grid size-9 place-items-center rounded-[8px] text-[#8d8d96]"><Icon size={18} strokeWidth={1.8} aria-hidden="true"/><span className="sr-only">{label}</span></span>)}
-      <span className="mt-auto grid size-9 place-items-center text-[#8d8d96]" title="Settings"><Settings size={18} strokeWidth={1.8} aria-hidden="true"/></span>
-      <span className="mt-1 grid size-8 place-items-center rounded-full bg-[#4a3df0] text-[11px] font-semibold text-white">SD</span>
-    </aside>
     <div className="flex min-w-0 flex-1 flex-col">
       {header}
       {/* node details cover the canvas and the side panel, as n8n's NDV covers the editor */}
@@ -265,7 +258,7 @@ export function N8nEditor({ wf, run, home, compact, panel, panelLabel, sheet, se
           <div className="min-h-0 flex-1 overflow-y-auto [scrollbar-width:thin]">{listExecs(exec => run.show(exec.id))}</div>
         </div>}
         {canvasColumn}
-        <aside className="flex w-[372px] shrink-0 flex-col border-l border-white/[.08] bg-[#1b1b1e]" aria-label={panelLabel}>{panel}</aside>
+        <aside className="flex w-[372px] shrink-0 flex-col border-l border-white/[.08] bg-[#1b1b1e]" data-spot="panel" aria-label={panelLabel}>{panel}</aside>
         {details}
       </div>
     </div>

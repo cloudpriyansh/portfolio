@@ -151,7 +151,7 @@ export function NodeDetails({ wf, node, run, compact, onClose, onSelect }: { wf:
   const input = <Pane title="Input" items={ran && run!.input.length ? run!.input : ran && node.kind === 'trigger' ? null : ran ? [] : null} run={run} side="input"/>;
   const output = <Pane title="Output" items={ran && run!.status !== 'running' ? run!.output : null} run={run} side="output" demo="ndv-json"/>;
 
-  return <div className="absolute inset-0 z-40 flex flex-col bg-black/60 animate-demo-in" role="dialog" aria-label={`${node.name} details`}>
+  return <div className="absolute inset-0 z-40 flex flex-col bg-black/60 animate-demo-in" role="dialog" data-spot="ndv" aria-label={`${node.name} details`}>
     <div className={`flex min-h-0 flex-1 flex-col overflow-hidden bg-[#1f1f22] ${compact ? '' : 'm-4 rounded-[10px] shadow-[0_20px_60px_rgba(0,0,0,.5)] ring-1 ring-white/10'}`}>
       <div className="flex h-11 shrink-0 items-center gap-3 border-b border-white/[.07] px-3">
         <button type="button" onClick={onClose} data-demo="ndv-close" className="inline-flex cursor-pointer items-center gap-1.5 rounded-[6px] border-0 bg-transparent px-2 py-1.5 text-[13px] font-medium text-[#d6d6dc] transition hover:bg-white/[.08] hover:text-white">

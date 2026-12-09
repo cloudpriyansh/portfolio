@@ -2,7 +2,7 @@
 
 import { previewNarration } from '@/lib/preview-narration';
 import { Stage } from '../../stage/stage';
-import { at, click, move, narrate, until, wait } from '../../stage/autopilot';
+import { at, spot, click, move, narrate, until, wait } from '../../stage/autopilot';
 import TradingEngineApp from './app';
 
 // One paper session: preflight gates, a synthetic open, a setup that passes
@@ -11,31 +11,31 @@ import TradingEngineApp from './app';
 const chapters = previewNarration['trading-engine'];
 const script = [
   narrate(chapters[0]),
-  click(at('preflight')),
+  click(at('preflight')), spot(at('preflight')),
   until(at('gate-mode-locked')), wait(800),
   narrate(chapters[1]),
   click(at('speed-2')),
-  click(at('play')),
+  click(at('play')), spot(at('chart')),
   until(at('signal-a1')), wait(500),
   narrate(chapters[2]),
-  move(at('checks-a1')), wait(1100),
+  move(at('checks-a1')), wait(1100), spot(at('checks-a1')),
   click(at('play')),
   until(at('fill-a1')), wait(900),
   narrate(chapters[3]),
   until(at('signal-a2')), wait(300),
-  move(at('fail-a2')),
+  move(at('fail-a2')), spot(at('fail-a2')),
   wait(1400),
   narrate(chapters[4]),
   click(at('speed-4')),
   click(at('play')),
   until(at('exit-a1'), 15000), wait(600),
   click(at('view-trail')),
-  until(at('trail')), wait(900),
+  until(at('trail')), wait(900), spot(at('trail')),
   move(at('trail-close')), wait(1100),
   narrate(chapters[5]),
   click(at('trail-close')),
   click(at('mode-live')),
-  until(at('live-refused')), wait(3000),
+  until(at('live-refused')), wait(3000), spot(at('live-refused')),
 ];
 
 export default function TradingEngineDemo() {

@@ -4,7 +4,7 @@ import { Contact } from '@/components/contact';
 import { Header } from '@/components/header';
 import { Effects } from '@/components/effects';
 import { ProjectShowcase } from '@/components/project-showcase';
-import { HeroCharacter } from '@/components/hero-character';
+import { HeroPortrait } from '@/components/hero-portrait';
 import { About } from '@/components/about';
 import { Toolkit } from '@/components/toolkit';
 import { profile, projects } from '@/lib/content';
@@ -32,7 +32,7 @@ export default function Home() {
           <h1 id="hero-title"><span className="line"><span>Human ideas.</span></span><span className="line"><span className="serif">Intelligent</span></span><span className="line"><span>execution<span className="accent">.</span></span></span></h1>
           <p className="hero-intro">Hey, I’m <strong>Priyansh Dobariya.</strong> I’m a full-stack and Applied AI engineer building web products, LLM applications, and multi&#8209;agent systems. From the interface to the API. From idea to production.</p>
           <div className="hero-actions"><a className="button button-primary" href="#work">Explore my work <ArrowDown size={17}/></a><TourLauncher minutes={narrationMinutes(homeTour, 'tour')}/></div></div>
-        <div className="hero-stage" data-ambient><div className="scene-grid" aria-hidden="true"/><HeroCharacter/></div>
+        <div className="hero-stage" data-ambient><div className="scene-grid" aria-hidden="true"/><HeroPortrait/></div>
         <div className="hero-bottom"><span>Based in India · Building for everywhere</span><a href="#work">SCROLL TO EXPLORE <ArrowDown size={14}/></a></div>
       </section>
       <section id="work" className="section container" aria-labelledby="work-title"><div className="section-heading" data-reveal><div><div className="eyebrow">01 / SELECTED WORK</div><h2 id="work-title">Ideas, put to <span className="serif">work.</span></h2></div><p className="section-lede">Real problems. Thoughtful systems.<br/>A few things I’ve helped bring to life.</p></div><ProjectShowcase/><div className="work-note" data-reveal><span>Always exploring. Always building.</span><a className="text-link" href="#contact">Have something in mind? <ArrowUpRight size={16}/></a></div></section>

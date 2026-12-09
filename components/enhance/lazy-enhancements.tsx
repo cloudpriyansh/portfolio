@@ -18,6 +18,8 @@ export function LazyEnhancements() {
       started = true;
       const hero = document.querySelector<HTMLElement>('#main .hero');
       if (hero && 'WebGLRenderingContext' in window) void import('./hero-shader').then(({ startHeroShader }) => { if (!cancelled) cleanups.push(startHeroShader(hero)); });
+      const portrait = hero?.querySelector<HTMLElement>('.portrait');
+      if (hero && portrait) void import('./portrait-fx').then(({ startPortraitFx }) => { if (!cancelled) cleanups.push(startPortraitFx(hero, portrait)); });
       void import('./motion-enhancers').then(({ startEnhancers }) => { if (!cancelled) cleanups.push(startEnhancers()); });
     };
     const idle = () => ('requestIdleCallback' in window ? requestIdleCallback(start, { timeout: 2500 }) : start());

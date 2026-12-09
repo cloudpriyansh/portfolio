@@ -30,7 +30,9 @@ The production build includes a Vercel-compatible Next.js route at `/api/contact
 - `components/project-visual.tsx`: project covers. Each cover is a system plate rendered from the project's architecture (see "Project covers: system plates"). Plates are labeled as illustrations, not product screenshots.
 - `public/Priyansh_Resume.pdf`: original resume download.
 - `public/llms.txt`: factual plain-text summary; update it with future content edits.
-- `public/developer-sprites.webp`: optimized original character sprite (4 frames, 2172 × 724, ~334 KB). Generated with built-in imagegen. Source and prompt in `output/imagegen/`.
+- Hero portrait (`components/hero-portrait.tsx`): Priyansh's real photo from the social card, `public/social/portfolio-portrait.jpg`. It is never regenerated or retouched by an image model; faces drawn by image models drift.
+  - `scripts/portrait-cutout.py` (OpenCV) cuts it from the plain backdrop and writes `output/hero/portrait-cutout.png` plus the line art the scan reveals (`output/hero/portrait-lines.png`).
+  - `node scripts/optimize-site-images.mjs` writes `public/hero/portrait-{480,720,960}.{avif,webp}` and `portrait-lines.webp`. The source is 640 px wide, so 960 is a gentle Lanczos upscale for 2x screens.
 
 The resume includes four projects. No project URLs, GitHub profile, availability status, client testimonials, or unsupported business results have been invented.
 
@@ -59,7 +61,7 @@ References: [Next.js static exports](https://nextjs.org/docs/app/guides/static-e
 
 - Server components render all portfolio content; only header preferences and effects use client code.
 - Native scrolling throughout. Scroll-linked effects use CSS scroll-driven animations (`animation-timeline: view()`) behind `@supports`; browsers without them show the finished state. The few JavaScript scroll effects batch writes with requestAnimationFrame and stop when their section is off screen.
-- The hero headline rises line by line through a mask. As the hero scrolls away the copy lifts and the character sinks back. Neither delays the LCP image.
+- The hero headline rises line by line through a mask. As the hero scrolls away the copy lifts and the portrait sinks back. Neither delays the LCP image.
 - View Transitions provides the circular day/night reveal; unsupported browsers switch directly. Theme choice persists with system theme fallback and an early script to prevent a theme flash.
 - Reduced motion is respected. The header pause button stops decorative animation; the preference persists.
 - The home sections below the first screen (about, toolkit, experience, contact) use `content-visibility: auto` (`.defer-render` in `app/globals.css`). The first layout covers only what is on screen.
@@ -72,6 +74,11 @@ References: [Next.js static exports](https://nextjs.org/docs/app/guides/static-e
 `components/enhance/lazy-enhancements.tsx` is the only eager piece. After the `load` event it waits for the first pointer, key, wheel, touch or scroll, or for 3.5 s plus an idle callback. It then imports:
 
 - `components/enhance/hero-shader.ts`: a WebGL1 drafting grid behind the hero. A cursor lens magnifies and inks it; it inks in on start and drifts as the page scrolls. The copy side stays clear so the headline reads cleanly. The pixel ratio is capped (1.5 on fine pointers, 1 on touch). Touch devices render at 30 fps. It stops offscreen, in hidden tabs, and when paused. Colors follow `--accent` / `--ink`, so it follows the day/night theme.
+- `components/enhance/portrait-fx.ts`: the hero portrait's blueprint scan and depth parallax.
+  - A glowing line sweeps the photo and briefly shows its line art. It runs once on start, every 12 s while the hero is on screen, and when the pointer returns after a pause.
+  - The mask is fetched and decoded only here.
+  - The photo, arch, rings and tags drift at different depths with the pointer, and the stage tilts slightly.
+  - The rest of the portrait stage is CSS and paints with the page: the drafting arch, three slowly turning rings, the name dial, breathing glow and floating tags. It animates only `transform` and `opacity`. The photo is the LCP image, so it never fades in, and it rises 18 px.
 - `components/enhance/motion-enhancers.ts`:
   - word-mask reveals on section headings that start below the fold;
   - magnetic primary buttons on fine pointers.

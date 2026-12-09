@@ -12,17 +12,18 @@ const cssPaths = [...new Set([...home.matchAll(/<link[^>]+href="([^"]+\.css)"/g)
 let cssBytes = 0;
 for (const path of cssPaths) cssBytes += gzipSync(await readFile(nextAsset(path))).length;
 assert(cssBytes < 17 * 1024, `Homepage CSS exceeds 17 KiB gzip: ${cssBytes}`);
-assert(!home.includes('/developer-sprites.webp'), 'Homepage downloads the unoptimized sprite');
+assert(!home.includes('portrait-cutout.png'), 'Homepage downloads the unoptimized portrait master');
+assert(!/<link[^>]+portrait-lines/.test(home), 'The scan line art must load with the effects, not with the page');
 assert.match(home, /<link[^>]+as="image"[^>]+imageSrcSet="\/hero\/[^>]+fetchPriority="high"/);
-assert.match(home, /<img[^>]+class="character-sprite"[^>]+fetchPriority="high"[^>]+loading="eager"/);
+assert.match(home, /<img[^>]+src="\/hero\/portrait-[^>]+fetchPriority="high"[^>]+loading="eager"/);
 
 for (const font of ['manrope', 'dm-sans', 'instrument-serif-italic']) {
   const link = [...home.matchAll(/<link\b[^>]*>/g)].map(match => match[0])
     .find(tag => tag.includes(`href="/fonts/${font}.woff2"`) && tag.includes('rel="preload"'));
   assert(link && /as="font"/.test(link) && /crossorigin="anonymous"/i.test(link), `Missing ${font} preload`);
 }
-for (const width of [1200, 1380, 2016, 2172]) {
-  assert((await stat(publicAsset(`/hero/developer-${width}.avif`))).size < 100 * 1024, 'Hero exceeds 100 KiB');
+for (const width of [480, 720, 960]) {
+  assert((await stat(publicAsset(`/hero/portrait-${width}.avif`))).size < 60 * 1024, 'Hero portrait exceeds 60 KiB');
 }
 
 const projectFiles = (await readdir(`${appDir}/projects`, { withFileTypes: true }))

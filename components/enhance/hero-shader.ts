@@ -88,7 +88,7 @@ export function startHeroShader(hero: HTMLElement): () => void {
     width = rect.width; height = rect.height;
     canvas.width = Math.round(width * dpr); canvas.height = Math.round(height * dpr);
     gl.viewport(0, 0, canvas.width, canvas.height);
-    const stage = hero.querySelector<HTMLElement>('.character-space') ?? hero.querySelector<HTMLElement>('.hero-stage');
+    const stage = hero.querySelector<HTMLElement>('.portrait') ?? hero.querySelector<HTMLElement>('.hero-stage');
     const box = stage?.getBoundingClientRect();
     stageX = box ? box.left - rect.left + box.width / 2 : width * .72;
     stageY = box ? box.top - rect.top + box.height / 2 : height * .45;

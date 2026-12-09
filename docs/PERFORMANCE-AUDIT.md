@@ -1,5 +1,39 @@
 # Performance audit — 8 October 2026
 
+## Note — real-photo hero, 9 December 2026
+
+The cartoon developer was replaced with a cut-out of the real photo (`components/hero-portrait.tsx`).
+- The photo is the LCP image. It is preloaded at high priority and never fades in.
+- Its AVIF files are 15.7–40 KB, against 44–95 KB for the old sprite strip.
+- The scan line art and the parallax load later with the other deferred effects (`components/enhance/portrait-fx.ts`).
+
+**A regression found and fixed before release.** The first build scored well on Lighthouse, but it nearly doubled
+main-thread work (2.50 s against 1.41 s).
+- Chrome's animation trace showed why. The three rings spun with the `rotate` property on `<svg>` elements. Chrome
+  cannot composite that (reason `SVGTargetHasIndependentTransformProperty`), so it rendered a main-thread frame on
+  every vsync.
+- The glow also ran two opacity animations at once, which Lighthouse flagged as non-composited.
+- Fix: each ring now spins on a wrapper `div`. The glow fades in on `opacity` and breathes on `scale`.
+- Idle page after load, before the shader starts, 1.8 s window: 107 main-thread frames before the fix, 36 after
+  (most of them the entrance animations), against 1 on `852e5fb`.
+- While the WebGL grid runs (30 fps on touch screens), Chrome still recalculates style for the running CSS
+  animations on each of its frames: about 0.5 ms a frame on the test PC.
+
+**Lighthouse, mobile, 6 alternating pairs** against `852e5fb` (same method as below):
+
+| Home | `852e5fb` (cartoon hero) | Real-photo hero |
+| --- | --- | --- |
+| Scores | 89 90 90 90 90 90 | 92 92 92 91 92 92 |
+| Median score | 90 | **92** |
+| Median LCP | 3.62 s | **3.32 s** |
+| Median TBT | 48 ms | 44 ms |
+| Median main-thread work | 1.36 s | 1.67 s |
+| Median CPU benchmark index | 2957 | 2946 |
+| Non-composited animations / console errors | none / 0 | none / 0 in every run |
+
+- The real-photo hero scored higher in all 6 pairs.
+- The extra main-thread work in Lighthouse's window is the hero's entrance animations and its larger markup.
+
 ## Note — sections below the fold render on demand, 9 December 2026
 
 The comparison below this note was within noise, so the home page's load was traced to find where its main-thread

@@ -209,7 +209,7 @@ Implementation requirements:
   - four steps of 20–55 words each, using only what the evidence file supports.
 
   Then run `npm run voice` to pre-generate its clips. Only new or changed lines are synthesized, so it is cheap to rerun. Without clips the walkthrough plays as captions only, so the page still works. Never put a voice key (`GEMINI_API_KEY` or the ElevenLabs keys) anywhere except the git-ignored `.env.local`.
-- If the project has no cover artwork, add it to `scripts/architecture-social-cards.mjs` for an architecture share card instead of inventing a screenshot.
+- For the cover and share image, either capture a frame of the project's live preview (sample data) into `public/projects/previews/<slug>.webp` and add it to `remotion/previews.ts`, or give it a story in `remotion/stories.ts` for a system plate. Then run `npm run plates -- <slug>`. Never invent a screenshot.
 
 ### 6. Validate the completed result
 

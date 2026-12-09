@@ -25,23 +25,10 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const title = `${project.name}: ${project.technologies.slice(0, 2).join(" & ")} | Priyansh Dobariya`;
   const socialTitle = `${project.name} — ${project.title.replace(/[.!?]+$/, '')} | Priyansh Dobariya`;
   const url = `${siteUrl}/projects/${project.id}/`;
-  const shareCards: Partial<Record<string, { name: string; alt: string }>> = {
-    growstack: { name: 'growstack-lead-search', alt: 'Growstack AI finds leads in plain English. An example fintech search runs through ClickHouse and returns two sample companies.' },
-    urecruits: { name: 'urecruits-agent-routing', alt: 'A uRecruits supervisor agent routes a recruiter request to specialist agents for jobs, assessments, and interviews.' },
-    mychatpdf: { name: 'mychatpdf-source-chat', alt: 'MyChatPDF answers a question about support hours and shows the highlighted source on page one of an example handbook.' },
-    'voice-agent': { name: 'voice-agent-booked-meeting', alt: 'An AI Voice Agent workflow shows a lead call, lead qualification, and a booked meeting.' },
-    zyberon: { name: 'zyberon-workspace', alt: 'Zyberon AI brings creative and campaigns, pages and funnels, customer support, and profit analytics into one Shopify workspace.' },
-    'workforce-engine': { name: 'workforce-engine-workflow', alt: 'AI Workforce Engine routes a request to a specialist tool and escalates to human review.' },
-    'hotel-social-n8n': { name: 'hotel-social-n8n-workflow', alt: 'The Hotel Social Media Agent drafts replies to inbound social messages and sends sensitive cases for Slack review.' },
-    'epulse-discovery': { name: 'epulse-discovery-workflow', alt: 'EPulse discovers events, checks sources, and sends records to Sheets for review.' },
-    'trading-engine': { name: 'trading-engine-workflow', alt: 'The trading engine pairs a market feed with broker checks and durable execution state.' },
-    sketchapaw: { name: 'sketchapaw-workflow', alt: 'SketchAPaw shows a dog photo and its watercolor portrait, with steps for upload, preview, and checkout.' },
-    'wrap-quote-agent': { name: 'wrap-quote-agent-architecture', alt: 'Architecture sheet of the Vehicle Wrap Quote Agent: a message and vehicle photo pass through a router, filtered retrieval and catalog pricing to one grounded reply.' },
-    'social-autonomous-n8n': { name: 'social-autonomous-n8n-architecture', alt: 'Architecture sheet of the Autonomous Social Inbox Agent: social events pass a pre-filter and an AI decision, then become CRM actions with an audit log.' },
-  };
-  const shareCard = shareCards[slug];
-  const image = `${siteUrl}/social/projects/${shareCard?.name ?? slug}.jpg`;
-  const imageAlt = shareCard?.alt ?? projectPlate(slug)?.alt ?? `${project.name}, a project by Priyansh Dobariya`;
+  // Share images are rendered with the covers (npm run plates); the version query busts social caches when a cover changes.
+  const plate = projectPlate(slug);
+  const image = `${siteUrl}/social/projects/${slug}.jpg${plate ? `?v=${plate.hash}` : ''}`;
+  const imageAlt = plate?.alt ?? `${project.name}, a project by Priyansh Dobariya`;
   return {
     title, description: project.description, alternates: { canonical: url },
     openGraph: { type: 'website', locale: 'en_IN', title: socialTitle, description: project.description, url, siteName: profile.name,

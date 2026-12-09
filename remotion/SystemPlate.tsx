@@ -3,6 +3,7 @@ import { AbsoluteFill, Img, staticFile, useCurrentFrame, useVideoConfig } from '
 import { architectures, type ArchNode } from '../lib/narration';
 import { projects } from '../lib/content';
 import { FONT, useFonts } from './fonts';
+import { Header, twoLines } from './Header';
 import { fallbackPalette, kindColor, palettes, type Palette } from './palettes';
 import { along, groundCurve, project, toPath, unproject, type Camera, type Projected, type Vec3 } from './projection';
 import { stories, type Glyph } from './stories';
@@ -12,7 +13,7 @@ export type PlateProps = { slug: string };
 const TAU = Math.PI * 2;
 const FOCAL_AT: [number, number] = [.5, .855];
 const LIFT_FOCAL = 112, LIFT = 56; // px between a node's foot and its card
-const HERO_W = 500, SAT_W = 292;
+const HERO_W = 520, SAT_W = 300;
 
 /**
  * A project's cover plate: a close-up of the idea that makes it distinct,
@@ -29,8 +30,8 @@ export const SystemPlate: React.FC<PlateProps> = ({ slug }) => {
   const story = stories[slug];
   const arch = architectures[slug];
   const palette = palettes[slug] ?? fallbackPalette;
-  const index = projects.findIndex(item => item.id === slug);
   const byId = Object.fromEntries(arch.nodes.map(node => [node.id, node]));
+  const project_ = projects.find(item => item.id === slug) ?? { name: slug, title: '' };
 
   const rest: Camera = { yaw: -.2, pitch: 1.02, distance: 1700, focal: 1250, cx: width / 2, cy: height * .52, target: { x: 0, y: 0, z: 0 } };
   const camera: Camera = { ...rest, yaw: rest.yaw + Math.sin(t * TAU) * .045, pitch: rest.pitch + Math.cos(t * TAU) * .012 };
@@ -145,14 +146,8 @@ export const SystemPlate: React.FC<PlateProps> = ({ slug }) => {
     })}
     <Hero node={byId[story.focal]} override={story.focalOverride} glyph={story.glyph} palette={palette} t={t}
       at={project({ ...placed[0].foot, z: placed[0].lift }, camera)} bob={Math.sin(t * TAU + .6) * 5}/>
+    <Header name={project_.name} lines={twoLines(project_.title)} palette={palette} width={width * .56} u={height / 800} pulse={.5 + .5 * Math.sin(t * TAU * 2)} left={width * .045} top={height * .07}/>
 
-    <div style={{ position: 'absolute', left: 52, top: 66, display: 'flex', alignItems: 'center', gap: 14, color: palette.accent, fontFamily: FONT.mono, fontSize: 15, letterSpacing: 3, textTransform: 'uppercase' }}>
-      <span style={{ border: `1px solid ${palette.accent}77`, padding: '6px 10px', borderRadius: 5 }}>Fig. {String(index + 1).padStart(2, '0')}</span>
-      <span style={{ opacity: .8 }}>System plate</span>
-    </div>
-    <div style={{ position: 'absolute', right: 52, bottom: 64, color: palette.accent, opacity: .62, fontFamily: FONT.mono, fontSize: 12.5, letterSpacing: 2.4, textTransform: 'uppercase' }}>
-      Illustration · from the project architecture
-    </div>
   </AbsoluteFill>;
 };
 
@@ -191,16 +186,16 @@ const Satellite: React.FC<{ node: ArchNode; at: Projected; scale: number; bob: n
   return <div style={{
     position: 'absolute', left: at.x, top: at.y + bob, width: SAT_W,
     transform: `translate(-50%, -100%) scale(${scale})`, transformOrigin: '50% 100%',
-    padding: '17px 20px 19px', borderRadius: 14, color: '#f3f6f1',
+    padding: '20px 24px 22px', borderRadius: 16, color: '#f3f6f1',
     background: 'linear-gradient(165deg, rgba(255,255,255,.14), rgba(255,255,255,.035) 62%), rgba(8,12,18,.42)',
     border: '1px solid rgba(255,255,255,.2)',
     boxShadow: '0 22px 44px rgba(0,0,0,.42), inset 0 1px 0 rgba(255,255,255,.24)',
     backdropFilter: 'blur(8px)',
   }}>
     <div style={{ position: 'absolute', left: 20, right: 20, top: 0, height: 3, background: color, borderRadius: 3 }}/>
-    <div style={tag(color, 13)}><span style={{ width: 8, height: 8, borderRadius: 2, background: color }}/>{node.kind}</div>
-    <div style={{ fontFamily: FONT.heading, fontWeight: 680, fontSize: 30, lineHeight: 1.12, letterSpacing: -.6, marginTop: 10 }}>{node.label}</div>
-    {node.note && <div style={{ fontSize: 17, lineHeight: 1.3, marginTop: 7, color: 'rgba(243,246,241,.68)' }}>{node.note}</div>}
+    <div style={tag(color, 15)}><span style={{ width: 9, height: 9, borderRadius: 2, background: color }}/>{node.kind}</div>
+    <div style={{ fontFamily: FONT.heading, fontWeight: 720, fontSize: 38, lineHeight: 1.08, letterSpacing: -.9, marginTop: 10 }}>{node.label}</div>
+    {node.note && <div style={{ fontSize: 21, lineHeight: 1.28, marginTop: 8, color: 'rgba(243,246,241,.72)' }}>{node.note}</div>}
   </div>;
 };
 
@@ -217,10 +212,10 @@ const Hero: React.FC<{ node: ArchNode; override?: { label: string; kind: string;
     backdropFilter: 'blur(10px)',
   }}>
     <div style={{ position: 'absolute', left: 28, right: 28, top: 0, height: 3, background: `linear-gradient(90deg, ${color}, ${palette.hot})`, borderRadius: 3 }}/>
-    <div style={tag(color, 14)}><span style={{ width: 9, height: 9, borderRadius: 2, background: color, boxShadow: `0 0 12px ${color}` }}/>{kind}</div>
+    <div style={tag(color, 16)}><span style={{ width: 10, height: 10, borderRadius: 2, background: color, boxShadow: `0 0 12px ${color}` }}/>{kind}</div>
     {glyph.kind !== 'logo' && <>
-      <div style={{ fontFamily: FONT.heading, fontWeight: 720, fontSize: 46, lineHeight: 1.04, letterSpacing: -1.4, marginTop: 12 }}>{label}</div>
-      {note && <div style={{ fontSize: 20, lineHeight: 1.3, marginTop: 8, color: 'rgba(246,248,244,.7)' }}>{note}</div>}
+      <div style={{ fontFamily: FONT.heading, fontWeight: 720, fontSize: 58, lineHeight: 1.02, letterSpacing: -1.8, marginTop: 12 }}>{label}</div>
+      {note && <div style={{ fontSize: 24, lineHeight: 1.28, marginTop: 8, color: 'rgba(246,248,244,.7)' }}>{note}</div>}
     </>}
     <div style={{ marginTop: 20 }}><GlyphView glyph={glyph} palette={palette} t={t}/></div>
   </div>;
@@ -231,7 +226,7 @@ const focusOf = (t: number, i: number, n: number) => Math.pow(.5 + .5 * Math.cos
 
 const GlyphView: React.FC<{ glyph: Glyph; palette: Palette; t: number }> = ({ glyph, palette, t }) => {
   const chip = (on: number): React.CSSProperties => ({
-    padding: '9px 15px', borderRadius: 999, fontSize: 19, fontWeight: 560, whiteSpace: 'nowrap',
+    padding: '10px 17px', borderRadius: 999, fontSize: 22, fontWeight: 600, whiteSpace: 'nowrap',
     border: `1px solid ${palette.accent}${on > .5 ? 'cc' : '55'}`,
     background: `rgba(255,255,255,${.05 + on * .14})`, color: on > .5 ? palette.hot : 'rgba(246,248,244,.82)',
     boxShadow: `0 0 ${on * 26}px ${palette.glow}`,
@@ -246,7 +241,7 @@ const GlyphView: React.FC<{ glyph: Glyph; palette: Palette; t: number }> = ({ gl
       return <div style={{ display: 'grid', gap: 10 }}>
         {glyph.items.map((item, i) => {
           const done = Math.max(0, Math.min(1, (phase - (i + 1) / (n + 2)) / .05));
-          return <div key={item} style={{ display: 'flex', alignItems: 'center', gap: 13, fontSize: 20, color: `rgba(246,248,244,${.55 + done * .4})` }}>
+          return <div key={item} style={{ display: 'flex', alignItems: 'center', gap: 13, fontSize: 23, color: `rgba(246,248,244,${.55 + done * .4})` }}>
             <span style={{ width: 26, height: 26, borderRadius: 7, border: `1.5px solid ${palette.accent}`, background: `${palette.glow}${done > .5 ? 'cc' : '22'}`, display: 'grid', placeItems: 'center' }}>
               <svg width="16" height="16" viewBox="0 0 16 16"><path d="M3 8.5l3.2 3L13 4.5" fill="none" stroke={palette.hot} strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" pathLength={1} strokeDasharray="1" strokeDashoffset={1 - done}/></svg>
             </span>{item}
@@ -290,7 +285,7 @@ const GlyphView: React.FC<{ glyph: Glyph; palette: Palette; t: number }> = ({ gl
           <span style={{ ...chip(0), background: palette.hot, color: palette.bg, border: `1px solid ${palette.hot}`, boxShadow: `0 0 ${10 + on * 26}px ${palette.glow}`, padding: '11px 22px' }}>✓ {glyph.items[0]}</span>
           <span style={{ ...chip(0), padding: '11px 22px' }}>✎ {glyph.items[1]}</span>
         </div>
-        <div style={{ fontSize: 18, marginTop: 14, color: 'rgba(246,248,244,.68)' }}>{glyph.note}</div>
+        <div style={{ fontSize: 21, marginTop: 14, color: 'rgba(246,248,244,.72)' }}>{glyph.note}</div>
       </div>;
     }
     case 'logo':

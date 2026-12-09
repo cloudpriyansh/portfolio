@@ -119,7 +119,7 @@ The homepage ships no Tailwind, to keep its CSS under the 17 KiB gzip budget. Th
 - `components/lazy-tailwind.css` (via `tailwind.lazy.config.cjs`, scoped to `components/{tour,enhance}`) becomes a separate CSS chunk. It loads only with the tour or the enhancers.
 - Each Tailwind entry file must declare its own `@config`. Tailwind v3 otherwise reuses the last config it saw for later files.
 
-Architecture share cards for projects without artwork are rendered from the same diagram data with `node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/architecture-social-cards.mjs`.
+Project covers, their looping videos and the 1200×630 share images (`public/social/projects/<slug>.jpg`) all come from `npm run plates`. Interface and n8n projects use a captured frame of their own live preview (`remotion/previews.ts`, frames in `public/projects/previews`); backend projects use a system plate drawn from their architecture.
 
 ## Live product previews
 

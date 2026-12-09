@@ -26,16 +26,18 @@ export type Story = {
   focalOverride?: { label: string; kind: string; note?: string };
 };
 
-const L1 = .17, R1 = .83; // left and right columns
+const L1 = .155, R1 = .845;
+const SIDE = .8; // two-stage plates: the side cards stand low, clear of the title card // left and right columns
 const BACK = .45, FRONT = .865, MID = .66;
 
 export const stories: Record<string, Story> = {
   growstack: {
     focal: 'graph',
     glyph: { kind: 'chips', items: ['Intent', 'Tools', 'Filters'] },
-    nodes: [{ id: 'q', at: [L1, MID] }, { id: 'ch', at: [R1, BACK] }, { id: 'rows', at: [R1, FRONT] }],
-    edges: [['q', 'graph'], ['graph', 'ch'], ['ch', 'rows']],
+    nodes: [{ id: 'q', at: [L1, SIDE] }, { id: 'rows', at: [R1, SIDE] }],
+    edges: [['q', 'graph'], ['graph', 'rows']],
   },
+
   urecruits: {
     focal: 'sup',
     glyph: { kind: 'chips', items: ['Jobs', 'Workflows', 'Assessments', 'Scheduling', 'Read-only'] },
@@ -64,21 +66,24 @@ export const stories: Record<string, Story> = {
   'workforce-engine': {
     focal: 'adapter',
     glyph: { kind: 'chips', items: ['Redis · session', 'Qdrant · memory'] },
-    nodes: [{ id: 'req', at: [L1, BACK] }, { id: 'roles', at: [L1, FRONT] }, { id: 'stream', at: [R1, BACK] }, { id: 'human', at: [R1, FRONT] }],
-    edges: [['req', 'adapter'], ['roles', 'adapter'], ['adapter', 'stream'], ['adapter', 'human']],
+    nodes: [{ id: 'req', at: [L1, SIDE] }, { id: 'human', at: [R1, SIDE] }],
+    edges: [['req', 'adapter'], ['adapter', 'human']],
   },
+
   'hotel-social-n8n': {
     focal: 'slack',
     glyph: { kind: 'gate', items: ['Approve', 'Edit'], note: 'Nothing sensitive goes out without a person' },
-    nodes: [{ id: 'hook', at: [L1, BACK] }, { id: 'rules', at: [L1, FRONT] }, { id: 'crm', at: [R1, MID] }],
-    edges: [['hook', 'rules'], ['rules', 'slack'], ['slack', 'crm']],
+    nodes: [{ id: 'rules', at: [L1, SIDE] }, { id: 'crm', at: [R1, SIDE] }],
+    edges: [['rules', 'slack'], ['slack', 'crm']],
   },
+
   'epulse-discovery': {
     focal: 'gemini',
     glyph: { kind: 'checks', items: ['Structured fields', 'Missing or conflicting', 'Duplicate of a row'] },
-    nodes: [{ id: 'cat', at: [L1, BACK] }, { id: 'pages', at: [L1, FRONT] }, { id: 'sheet', at: [R1, MID] }],
-    edges: [['cat', 'pages'], ['pages', 'gemini'], ['gemini', 'sheet']],
+    nodes: [{ id: 'pages', at: [L1, SIDE] }, { id: 'sheet', at: [R1, SIDE] }],
+    edges: [['pages', 'gemini'], ['gemini', 'sheet']],
   },
+
   'trading-engine': {
     focal: 'gates',
     glyph: { kind: 'checks', items: ['Broker preflight', 'Leader lease', 'Live configuration'] },
@@ -96,15 +101,17 @@ export const stories: Record<string, Story> = {
     edges: [['build', 'route'], ['route', 'job'], ['job', 'preview'], ['preview', 'webhook']],
   },
   'wrap-quote-agent': {
-    focal: 'gen',
-    glyph: { kind: 'chips', items: ['Vector retrieval', 'Catalog pricing'] },
-    nodes: [{ id: 'vision', at: [L1, BACK] }, { id: 'router', at: [L1, FRONT] }, { id: 'deliver', at: [R1, MID] }],
-    edges: [['vision', 'router'], ['router', 'gen'], ['gen', 'deliver']],
+    focal: 'pricing',
+    glyph: { kind: 'chips', items: ['Pricing sub-workflow', 'Computed in code'] },
+    nodes: [{ id: 'router', at: [L1, SIDE] }, { id: 'gen', at: [R1, SIDE] }],
+    edges: [['router', 'pricing'], ['pricing', 'gen']],
   },
+
   'social-autonomous-n8n': {
     focal: 'llm',
-    glyph: { kind: 'chips', items: ['Anthropic', 'OpenAI fallback', 'Notion prompt'] },
-    nodes: [{ id: 'hook', at: [L1, BACK] }, { id: 'filter', at: [L1, FRONT] }, { id: 'act', at: [R1, BACK] }, { id: 'log', at: [R1, FRONT] }],
-    edges: [['hook', 'filter'], ['filter', 'llm'], ['llm', 'act'], ['llm', 'log']],
+    glyph: { kind: 'chips', items: ['Notion prompt', 'Picks the action'] },
+    nodes: [{ id: 'filter', at: [L1, SIDE] }, { id: 'act', at: [R1, SIDE] }],
+    edges: [['filter', 'llm'], ['llm', 'act']],
   },
+
 };

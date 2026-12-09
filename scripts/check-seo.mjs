@@ -23,7 +23,7 @@ for (const path of paths) {
   const ogDescription = html.match(/<meta property="og:description" content="([^"]+)"/)?.[1];
   const ogImage = html.match(/<meta property="og:image" content="([^"]+)"/)?.[1];
   assert(ogTitle && ogDescription, `Missing social copy: ${path}`);
-  assert(ogImage?.startsWith(`${process.env.SITE_URL || new URL(ogImage).origin}/social/`) && ogImage.endsWith('.jpg'), `Social image URL: ${path}`);
+  assert(ogImage?.startsWith(`${process.env.SITE_URL || new URL(ogImage).origin}/social/`) && new URL(ogImage).pathname.endsWith('.jpg'), `Social image URL: ${path}`); // a ?v= query may bust social caches
   assert(html.includes('property="og:image:width" content="1200"') && html.includes('property="og:image:height" content="630"'), `Social image dimensions: ${path}`);
   assert((await stat(`public${new URL(ogImage).pathname}`)).size > 10000, `Missing social image file: ${path}`);
   const canonical = html.match(/<link rel="canonical" href="([^"]+)"/ )?.[1];

@@ -1,8 +1,10 @@
 // Priyansh's real photo (cut out by scripts/portrait-cutout.py) on a drafting
 // arch. The photo is the LCP image, so it paints at once and never fades in.
-// Rings, glow and tags are CSS; the scan and depth parallax load later
-// (components/enhance/portrait-fx.ts). Each ring spins on a wrapper div because
-// Chrome runs a rotating <svg> on the main thread instead of the compositor.
+// Rings, glow and tags are CSS; the scan, the blueprint plate behind the arch
+// (decorative line art drawn by ChatGPT, see scripts/blueprint-plate.py) and the
+// depth parallax load later (components/enhance/portrait-fx.ts). Each ring spins
+// on a wrapper div because Chrome runs a rotating <svg> on the main thread
+// instead of the compositor.
 // The photo is 112% of the portrait box, which is 280/310/330/400/440px wide by breakpoint.
 const sizes = '(max-width: 380px) 314px, (max-width: 760px) 347px, (max-width: 1100px) 370px, (min-width: 1500px) 493px, 448px';
 const sources = (format: 'avif' | 'webp') => [480, 720, 960].map(width => `/hero/portrait-${width}.${format} ${width}w`).join(', ');
@@ -13,6 +15,7 @@ export function HeroPortrait() {
     <link rel="preload" as="image" type="image/avif" imageSrcSet={sources('avif')} imageSizes={sizes} fetchPriority="high"/>
     <div className="portrait">
       <div className="portrait-glow" aria-hidden="true"/>
+      <div className="portrait-plate" aria-hidden="true"><div className="plate-reveal"><div className="plate-art"/></div></div>
       <div className="portrait-arch" aria-hidden="true"/>
       <div className="portrait-dial" aria-hidden="true"><div className="ring-spin"><svg viewBox="-100 -100 200 200">
         <circle r="99" className="ring-ticks"/>

@@ -1,7 +1,8 @@
 // Hero portrait effects, loaded after the page is interactive:
 // - a blueprint scan sweeps the photo once, then every 12 s while the hero is
 //   on screen, and when the pointer comes back after a pause. The line art (a
-//   mask) is only fetched here.
+//   mask) is only fetched here, with the blueprint plate it prints behind the
+//   arch on the first pass.
 // - the portrait layers drift at different depths with the pointer.
 // Never runs with reduced motion or while motion is paused.
 
@@ -29,10 +30,9 @@ export function startPortraitFx(hero: HTMLElement, portrait: HTMLElement): () =>
     timer = window.setTimeout(() => { if (visible && !document.hidden) scan(); repeat(); }, SCAN_EVERY);
   };
 
-  // Fetch and decode the mask first, so the band never sweeps across nothing.
-  const lines = new Image();
-  lines.src = '/hero/portrait-lines.webp';
-  void lines.decode().catch(() => {}).then(() => {
+  // Fetch and decode both masks first, so the band never sweeps across nothing.
+  const decode = (src: string) => { const image = new Image(); image.src = src; return image.decode().catch(() => {}); };
+  void Promise.all([decode('/hero/portrait-lines.webp'), decode('/hero/portrait-plate.webp')]).then(() => {
     if (cancelled) return;
     portrait.classList.add('fx-ready');
     requestAnimationFrame(scan);

@@ -20,6 +20,10 @@ for (const width of [480, 720, 960]) {
 const lines = await sharp('output/hero/portrait-lines.png').webp({ quality: 70, alphaQuality: 80, effort: 6 })
   .toFile('public/hero/portrait-lines.webp');
 console.log(`Portrait lines: ${lines.size} bytes`);
+// The blueprint plate behind the portrait (scripts/blueprint-plate.py) is a mask too.
+const plate = await sharp('output/hero/blueprint-plate.png').webp({ quality: 60, alphaQuality: 70, effort: 6 })
+  .toFile('public/hero/portrait-plate.webp');
+console.log(`Portrait plate: ${plate.size} bytes`);
 for (const width of [320, 480, 800]) {
   await sharp('public/projects/zyberon-brand.webp').resize({ width })
     .webp({ quality: 82, effort: 6 }).toFile(`public/projects/zyberon-brand-${width}.webp`);

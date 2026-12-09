@@ -34,6 +34,25 @@ main-thread work (2.50 s against 1.41 s).
 - The real-photo hero scored higher in all 6 pairs.
 - The extra main-thread work in Lighthouse's window is the hero's entrance animations and its larger markup.
 
+**Blueprint plate (same day).** A drafting-sheet drawing behind the arch, printed in by the first scan.
+- The drawing is decorative line art from ChatGPT image generation. It shows no person and has no text.
+- It is a 36 KB WebP mask, decoded with the scan art only when the effects start, so no Lighthouse run requested it.
+  It never loads with reduced motion.
+- Its reveal is two counter-moving transforms. Chrome's animation trace shows every portrait animation composited.
+- `check:performance` keeps it out of the HTML and under 48 KiB.
+
+Six alternating mobile pairs against `e2ef70b` (the hero without the plate), on a noisy machine (CPU index 1171–2765):
+
+| | `e2ef70b` | With plate |
+| --- | --- | --- |
+| Scores | 92 90 89 91 89 60 | 91 90 91 92 90 90 |
+| Median score | 89.5 | 90.5 |
+| Median LCP | 3.51 s | 3.41 s |
+
+- The baseline's 60 was a machine stall (2.1 s TBT, CPU index 1171).
+- The plate build was higher in 4 pairs, tied 1 and lower by one point in 1. This is within noise, as expected for an
+  asset that loads after the measured window.
+
 ## Note — sections below the fold render on demand, 9 December 2026
 
 The comparison below this note was within noise, so the home page's load was traced to find where its main-thread

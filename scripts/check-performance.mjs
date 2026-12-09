@@ -13,7 +13,7 @@ let cssBytes = 0;
 for (const path of cssPaths) cssBytes += gzipSync(await readFile(nextAsset(path))).length;
 assert(cssBytes < 17 * 1024, `Homepage CSS exceeds 17 KiB gzip: ${cssBytes}`);
 assert(!home.includes('portrait-cutout.png'), 'Homepage downloads the unoptimized portrait master');
-assert(!/<link[^>]+portrait-lines/.test(home), 'The scan line art must load with the effects, not with the page');
+assert(!/<link[^>]+portrait-(lines|plate)/.test(home), 'The scan line art and blueprint plate must load with the effects, not with the page');
 assert.match(home, /<link[^>]+as="image"[^>]+imageSrcSet="\/hero\/[^>]+fetchPriority="high"/);
 assert.match(home, /<img[^>]+src="\/hero\/portrait-[^>]+fetchPriority="high"[^>]+loading="eager"/);
 
@@ -25,6 +25,7 @@ for (const font of ['manrope', 'dm-sans', 'instrument-serif-italic']) {
 for (const width of [480, 720, 960]) {
   assert((await stat(publicAsset(`/hero/portrait-${width}.avif`))).size < 60 * 1024, 'Hero portrait exceeds 60 KiB');
 }
+assert((await stat(publicAsset('/hero/portrait-plate.webp'))).size < 48 * 1024, 'Blueprint plate exceeds 48 KiB');
 
 const projectFiles = (await readdir(`${appDir}/projects`, { withFileTypes: true }))
   .filter(entry => entry.isFile() && entry.name.endsWith('.html'));

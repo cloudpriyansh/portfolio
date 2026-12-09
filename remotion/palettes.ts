@@ -9,7 +9,6 @@ export const palettes: Record<string, Palette> = {
   'voice-agent': { bg: '#060b22', floor: '#0c1535', glow: '#4a55ff', accent: '#8ef0ff', hot: '#e6fdff' },
   mychatpdf: { bg: '#1c150d', floor: '#2a2016', glow: '#d39a3f', accent: '#ffd89a', hot: '#fff3dc' },
   'workforce-engine': { bg: '#061d20', floor: '#0b2d31', glow: '#1fb3a6', accent: '#9ff3e8', hot: '#e3fffb' },
-  'top-cars-n8n': { bg: '#0f1316', floor: '#1a2025', glow: '#ff7a3d', accent: '#ffc29e', hot: '#fff0e6' },
   'hotel-social-n8n': { bg: '#121a10', floor: '#1e2a1a', glow: '#c9a14e', accent: '#f0dba4', hot: '#fff8e6' },
   'epulse-discovery': { bg: '#1c0a1c', floor: '#2a1229', glow: '#d64f91', accent: '#ffb3d6', hot: '#ffe9f3' },
   'trading-engine': { bg: '#05120f', floor: '#0a1f1a', glow: '#2fbf8a', accent: '#a9f5d2', hot: '#eafff5' },

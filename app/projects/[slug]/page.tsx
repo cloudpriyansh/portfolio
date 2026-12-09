@@ -32,7 +32,6 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     'voice-agent': { name: 'voice-agent-booked-meeting', alt: 'An AI Voice Agent workflow shows a lead call, lead qualification, and a booked meeting.' },
     zyberon: { name: 'zyberon-workspace', alt: 'Zyberon AI brings creative and campaigns, pages and funnels, customer support, and profit analytics into one Shopify workspace.' },
     'workforce-engine': { name: 'workforce-engine-workflow', alt: 'AI Workforce Engine routes a request to a specialist tool and escalates to human review.' },
-    'top-cars-n8n': { name: 'top-cars-n8n-workflow', alt: 'The Top Cars Sales Agent uses CRM context to draft a reply to an automotive sales enquiry.' },
     'hotel-social-n8n': { name: 'hotel-social-n8n-workflow', alt: 'The Hotel Social Media Agent drafts replies to inbound social messages and sends sensitive cases for Slack review.' },
     'epulse-discovery': { name: 'epulse-discovery-workflow', alt: 'EPulse discovers events, checks sources, and sends records to Sheets for review.' },
     'trading-engine': { name: 'trading-engine-workflow', alt: 'The trading engine pairs a market feed with broker checks and durable execution state.' },

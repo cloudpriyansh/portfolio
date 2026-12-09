@@ -138,7 +138,7 @@ Each project page has a **live product preview**: the project's real interface (
 - Production static export and TypeScript pass.
 - Browser checked at 1440 px desktop and 390/320 px mobile, in both themes; no page overflow in the mobile checks.
 - Mobile menu moves focus to its first item; Escape closes it and returns focus. Project cards open dedicated pages; their return links and keyboard navigation are verified. Theme and animation pause survive reload.
-- Export contains one H1, all 13 projects, valid JSON-LD, matching canonical/social URLs, local assets, and the downloadable resume.
+- Export contains one H1, all 12 projects, valid JSON-LD, matching canonical/social URLs, local assets, and the downloadable resume.
 - Current private review build correctly emits noindex and disallows crawling. Indexing remains a public-launch step.
 - The character uses a 334 KB WebP. Responsive project image byte sizes are recorded in `output/imagegen/projects/optimization.json`. These are asset measurements, not live Core Web Vitals scores.
 - Social card: `public/og.png`; generation prompt: `output/imagegen/social-card-prompt.txt`. Both image assets were generated using the built-in imagegen tool.

@@ -72,7 +72,6 @@ const LIVE: Record<string, React.ComponentType> = {
   'epulse-discovery': dynamic(() => import('./apps/epulse-discovery'), { ssr: false, loading: StageSkeleton }),
   'voice-agent': dynamic(() => import('./apps/voice-agent'), { ssr: false, loading: StageSkeleton }),
   'workforce-engine': dynamic(() => import('./apps/workforce-engine'), { ssr: false, loading: StageSkeleton }),
-  'top-cars-n8n': dynamic(() => import('./apps/top-cars-n8n'), { ssr: false, loading: StageSkeleton }),
   'hotel-social-n8n': dynamic(() => import('./apps/hotel-social-n8n'), { ssr: false, loading: StageSkeleton }),
   'wrap-quote-agent': dynamic(() => import('./apps/wrap-quote-agent'), { ssr: false, loading: StageSkeleton }),
   'social-autonomous-n8n': dynamic(() => import('./apps/social-autonomous-n8n'), { ssr: false, loading: StageSkeleton }),

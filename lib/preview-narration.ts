@@ -56,13 +56,6 @@ export const previewNarration: Record<string, PreviewChapter[]> = {
     { title: 'Resume where it paused', tag: 'Approval → resume', text: 'Approve it and the job resumes where it paused, then completes. Handoff and context boundaries stay explicit in the code.' },
     { title: 'Escalation is a path', tag: 'Escalation rules', text: 'A refund request hits an escalation keyword. A keyword rule, a confidence threshold or a tool failure can hand work to human review, and here the reviewer rejects it, so no refund runs.' },
   ],
-  'top-cars-n8n': [
-    { title: 'Context first', tag: 'n8n webhook · GoHighLevel', text: 'A customer texts the shop, and a CRM webhook starts this n8n workflow. Before it writes a word, it pulls GoHighLevel notes and conversation history.' },
-    { title: 'A coordinator agent', tag: 'AI agent · specialist tools', text: 'Nodes run in order: CRM context first, then the AI agent, which calls a specialist tool for tint instead of guessing product details.' },
-    { title: 'Every step inspectable', tag: 'Node input and output', text: 'Each step keeps its input and output, so any run can be opened and checked node by node. The items here are sample data.' },
-    { title: 'Hand off to a person', tag: 'Escalation branch', text: 'Asking for a person takes the escalation branch, so the conversation is handed off to the team instead of answered by the agent.' },
-    { title: 'Written back to the CRM', tag: 'Structured output → CRM', text: 'Structured output decides what is saved: the reply, the vehicle and the hand-off are written to the customer’s CRM contact.' },
-  ],
   'hotel-social-n8n': [
     { title: 'One shape for every event', tag: 'Webhook · normalize', text: 'A guest sends the hotel an Instagram message, and a CRM webhook starts the workflow. Each event is normalized into one shape, with CRM notes and history gathered first.' },
     { title: 'Rules before models', tag: 'Rules → LLM chain', text: 'Deterministic rules run first. No rule settles this message, so it reaches the language model, which drafts reply options.' },

@@ -67,12 +67,6 @@ export const stories: Record<string, Story> = {
     nodes: [{ id: 'req', at: [L1, BACK] }, { id: 'roles', at: [L1, FRONT] }, { id: 'stream', at: [R1, BACK] }, { id: 'human', at: [R1, FRONT] }],
     edges: [['req', 'adapter'], ['roles', 'adapter'], ['adapter', 'stream'], ['adapter', 'human']],
   },
-  'top-cars-n8n': {
-    focal: 'agent',
-    glyph: { kind: 'chips', items: ['Wrap & PPF', 'Coating & tint', 'Availability'] },
-    nodes: [{ id: 'hook', at: [L1, BACK] }, { id: 'crm', at: [L1, FRONT] }, { id: 'reply', at: [R1, BACK] }, { id: 'esc', at: [R1, FRONT] }],
-    edges: [['hook', 'crm'], ['crm', 'agent'], ['agent', 'reply'], ['agent', 'esc']],
-  },
   'hotel-social-n8n': {
     focal: 'slack',
     glyph: { kind: 'gate', items: ['Approve', 'Edit'], note: 'Nothing sensitive goes out without a person' },

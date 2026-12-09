@@ -9,6 +9,10 @@ const config: NextConfig = {
   images: { unoptimized: true },
   poweredByHeader: false,
   trailingSlash: true,
+  // Top Cars was the same workflow as the Wrap Quote Agent, so its page now points there.
+  async redirects() {
+    return [{ source: '/projects/top-cars-n8n/', destination: '/projects/wrap-quote-agent/', permanent: true }];
+  },
   ...(process.env.NODE_ENV === 'development' ? {
     async rewrites() {
       return [{ source: '/api/contact', destination: 'http://127.0.0.1:3001/api/contact' }];

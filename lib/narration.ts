@@ -134,26 +134,6 @@ export const architectures: Record<string, Architecture> = {
       { id: 'workforce-4', title: 'One shared runtime', nodes: ['stream'], text: 'Everything else streams back to the caller. Teams can build new specialized flows on one shared runtime, while handoff and context boundaries stay explicit in the code.' },
     ],
   },
-  'top-cars-n8n': {
-    nodes: [
-      n('hook', 'Webhook', 'input', 0, 1, 'Inbound lead message'),
-      n('crm', 'GHL notes & history', 'external', 1, 1, 'Earlier context'),
-      n('agent', 'AI agent', 'ai', 2, 1, 'Vehicle in view'),
-      n('docs', 'Service docs', 'data', 2, 2, 'Google Docs reference'),
-      n('ppf', 'Wrap & PPF', 'service', 3, 0, 'Sub-workflow'),
-      n('coat', 'Coating & tint', 'service', 3, 1, 'Sub-workflows'),
-      n('avail', 'Availability', 'service', 3, 2, 'Warranty · objections'),
-      n('esc', 'Escalation', 'human', 3, 3, 'Off-hours routing'),
-      n('reply', 'Reply + CRM update', 'output', 4, 1, 'Notes and fields'),
-    ],
-    edges: [['hook', 'crm'], ['crm', 'agent'], ['docs', 'agent'], ['agent', 'ppf'], ['agent', 'coat'], ['agent', 'avail'], ['agent', 'esc'], ['ppf', 'reply'], ['coat', 'reply'], ['avail', 'reply']],
-    steps: [
-      { id: 'topcars-1', title: 'Context first', nodes: ['hook', 'crm'], text: 'The Top Cars sales agent starts at an n8n webhook. Before it writes a word, it normalizes the message and pulls GoHighLevel notes and conversation history, so a repeat question builds on what was already said.' },
-      { id: 'topcars-2', title: 'A coordinator', nodes: ['agent', 'docs'], text: 'An AI agent coordinates the conversation with the customer’s vehicle in view, and uses Google Docs as service reference material instead of guessing product details.' },
-      { id: 'topcars-3', title: 'Specialist sub-workflows', nodes: ['ppf', 'coat', 'avail'], text: 'Specific questions go to specialist sub-workflows: wrap and paint protection, ceramic coating, tint, availability, warranty and objection handling, each keeping its knowledge separate from the coordinator.' },
-      { id: 'topcars-4', title: 'Reply or hand off', nodes: ['reply', 'esc'], text: 'Structured output and conditional nodes decide the reply and whether CRM fields or notes are updated, while off-hours and escalation branches change the route when a person should step in.' },
-    ],
-  },
   'hotel-social-n8n': {
     nodes: [
       n('hook', 'Social event', 'input', 0, 1, 'Comment or DM'),
@@ -281,7 +261,7 @@ export const homeTour: TourStep[] = [
   { id: 'tour-growstack', sheet: 'Work 01', title: 'Growstack AI', target: '#growstack', project: 0, text: 'Start with Growstack. Priyansh built the Python backend that turns plain-English business questions into inspectable ClickHouse filters, with linked company and people results across a three-hundred-million-record architecture.' },
   { id: 'tour-urecruits', sheet: 'Work 02', title: 'uRecruits', target: '#urecruits', project: 1, text: 'At uRecruits, he built the multi-agent service: a supervisor that routes recruiter requests to specialist agents for jobs, workflows, assessments and interview scheduling, with a confirmation gate before changes.' },
   { id: 'tour-zyberon', sheet: 'Work 03', title: 'Zyberon AI', target: '#zyberon', project: 2, text: 'And Zyberon, which he built from scratch: one Shopify workspace connecting support, product pages, ad creative, campaigns and profit analysis, with n8n automation behind a Next.js dashboard.' },
-  { id: 'tour-more', sheet: 'Work +', title: 'Thirteen case studies', target: '#more-work', text: 'Beyond these, the work runs from voice agents and document chat to n8n sales automations, trading infrastructure and personalized commerce. Every project page has a narrated live preview of how it works.' },
+  { id: 'tour-more', sheet: 'Work +', title: 'Twelve case studies', target: '#more-work', text: 'Beyond these, the work runs from voice agents and document chat to n8n sales automations, trading infrastructure and personalized commerce. Every project page has a narrated live preview of how it works.' },
   { id: 'tour-experience', sheet: 'Journey', title: 'Experience', target: '#experience', text: 'Since September 2023 he has been a software engineer in applied AI at Bitontree, building production AI across analytics, ecommerce, recruitment and automation, and owning projects from discovery to delivery.' },
   { id: 'tour-contact', sheet: 'Contact', title: 'Let’s talk', target: '#contact', text: 'If you have something in mind, the form right here goes straight to his inbox. Thanks for listening. Open any project to hear how it works, part by part.' },
 ];

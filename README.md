@@ -112,7 +112,7 @@ With `prefers-reduced-motion: reduce`, none of this is downloaded. The header's 
 
 ## Tailwind setup
 
-The homepage ships no Tailwind, to keep its CSS under the 17 KiB gzip budget. The hero launcher's few rules are plain CSS in `app/globals.css`. Everything else new is Tailwind:
+The homepage ships no Tailwind, to keep its CSS under the 21 KiB gzip budget (raised from 17 KiB in December 2026 for the drafted-sheet redesign). The hero launcher's few rules are plain CSS in `app/globals.css`. Everything else new is Tailwind:
 
 - `tailwind.preset.cjs` holds the shared tokens: CSS-variable colors, a `dark:` variant on `[data-theme="dark"]`, a `paused:` variant on `[data-motion="paused"]`, the blueprint background and the tour/edge keyframes.
 - `app/projects/workspace.css` (via `tailwind.config.cjs`) covers project pages.

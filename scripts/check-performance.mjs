@@ -11,7 +11,8 @@ const home = await readFile(`${appDir}/index.html`, 'utf8');
 const cssPaths = [...new Set([...home.matchAll(/<link[^>]+href="([^"]+\.css)"/g)].map(match => match[1]))];
 let cssBytes = 0;
 for (const path of cssPaths) cssBytes += gzipSync(await readFile(nextAsset(path))).length;
-assert(cssBytes < 17 * 1024, `Homepage CSS exceeds 17 KiB gzip: ${cssBytes}`);
+// 2026-12-09: raised from 17 to 21 KiB (user's decision) for the drafted-sheet redesign.
+assert(cssBytes < 21 * 1024, `Homepage CSS exceeds 21 KiB gzip: ${cssBytes}`);
 assert(!home.includes('portrait-cutout.png'), 'Homepage downloads the unoptimized portrait master');
 assert(!/<link[^>]+portrait-(lines|plate)/.test(home), 'The scan line art and blueprint plate must load with the effects, not with the page');
 assert.match(home, /<link[^>]+as="image"[^>]+imageSrcSet="\/hero\/[^>]+fetchPriority="high"/);

@@ -13,7 +13,7 @@
 .idName p { margin:0; font-size:14px; line-height:1.5; color:var(--muted); }.idName p:first-child { font:500 22px/1.3 var(--heading); letter-spacing:-.6px; color:var(--ink); margin-bottom:4px; }
 .spec { margin:0; }.spec > div { display:grid; grid-template-columns:92px 1fr; gap:12px; padding:13px 8px; }.spec > div + div { border-top:1px solid var(--line); }
 .spec dt { font:600 10.5px/21px var(--sans); letter-spacing:1.4px; text-transform:uppercase; color:var(--muted); }.spec dd { margin:0; font-size:14px; line-height:1.5; }
-.aboutCopy h2 { font-size:clamp(38px,4.7vw,68px); letter-spacing:-.055em; line-height:1.08; margin:22px 0 28px; }
+.aboutCopy h2 { font-size:clamp(38px,4.7vw,68px); letter-spacing:-.043em; line-height:1.16; margin:22px 0 28px; }
 .aboutCopy p { font-size:16px; line-height:1.85; color:var(--muted); max-width:650px; }.aboutCopy .lead { font-size:clamp(19px,2vw,25px); line-height:1.55; color:var(--ink); margin-bottom:24px; }
 .profileLink { display:inline-flex; align-items:center; gap:14px; min-height:44px; margin-top:16px; font-size:14px; }
 .principles { display:grid; grid-template-columns:repeat(3,1fr); gap:28px; border-top:1px solid var(--line); padding-top:28px; }.principles > div { display:flex; gap:18px; }.principles > div > span { color:var(--accent); font-size:12px; padding-top:4px; }.principles h3 { font-size:17px; margin:0 0 8px; font-weight:500; }.principles p { font-size:14px; color:var(--muted); line-height:1.6; margin:0; }
@@ -84,8 +84,17 @@
   .figure { height:112px; }.mark { width:56px; height:56px; margin-top:-12px; }.dim { width:76px; bottom:12px; font-size:8.5px; letter-spacing:.8px; gap:4px; }
   .idName { padding:0; border:0; }.idName p:first-child { font-size:19px; }.idName p { font-size:13px; }
   .spec { grid-column:1/-1; margin-top:12px; border-top:1px solid var(--line); }.spec > div { grid-template-columns:84px 1fr; padding:11px 4px; }
-  .aboutCopy h2 { font-size:42px; }.principles { grid-template-columns:1fr; gap:24px; }
+  .aboutCopy h2 { font-size:clamp(30px,10vw,52px); }.principles { grid-template-columns:1fr; gap:24px; }
   .stack:global(.section) { padding-top:28px; padding-bottom:40px; }
-  .stackIntro { position:static; }.stackIntro h2 { font-size:54px; }.stackIntro h2 br { display:none; }.stackIntro h2 > :global(.accent-serif)::before { content:' '; }.stackIntro p { max-width:100%; }.stackIntro > a,.model { display:none; }
+  .stackIntro { position:static; }.stackIntro h2 { font-size:clamp(32px,10.5vw,58px); line-height:1.12; }.stackIntro p { max-width:100%; }.stackIntro > a,.model { display:none; }
   .layer { padding:25px 0 30px; }.layer::before { display:none; }.parts { margin-top:24px; }
+}
+
+.aboutCopy h2 > span, .stackIntro h2 > span {
+  padding-inline: .075em;
+  letter-spacing: -.018em;
+}
+@media (max-width: 900px) {
+  .aboutCopy, .stackIntro { min-width: 0; }
+  .layerTop { flex-wrap: wrap; gap: 8px; }
 }

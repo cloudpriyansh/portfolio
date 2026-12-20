@@ -34,8 +34,11 @@ export default function Home() {
     <main id="main">
       <section className="hero container" aria-labelledby="hero-title">
         <div className="hero-copy"><div className="eyebrow"><span className="tiny-line"/> FULL-STACK &amp; APPLIED AI ENGINEER</div>
-          <h1 id="hero-title"><span className="line"><span>Human ideas.</span></span><span className="line"><span className="serif">Intelligent</span></span><span className="line"><span>execution<span className="accent">.</span></span></span></h1>
-          <p className="hero-intro">Hey, I’m <strong>Priyansh Dobariya.</strong> I’m a full-stack and Applied AI engineer building web products, LLM applications, and multi&#8209;agent systems. From the interface to the API. From idea to production.</p>
+          <h1 id="hero-title" aria-label={profile.name}>
+            <span className="line"><span>Priyansh</span></span>{' '}
+            <span className="line"><span className="serif">Dobariya<span className="name-dot">.</span></span></span>
+          </h1>
+          <p className="hero-intro">I build web apps and AI agents that help teams find leads, schedule interviews, and run online stores.</p>
           <div className="hero-actions"><a className="button button-primary" href="#work">Explore my work <ArrowDown size={17}/></a><TourLauncher minutes={narrationMinutes(tourByVoice, 'tour')}/></div></div>
         <div className="hero-stage" data-ambient><div className="scene-grid" aria-hidden="true"/><HeroPortrait/></div>
         {/* The base rule is the first line of the drafting sheet: a registration mark and the pen sit on it, and leaving the hero inks it (CSS scroll timeline --hero-base). */}

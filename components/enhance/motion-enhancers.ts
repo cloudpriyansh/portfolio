@@ -6,7 +6,7 @@ import { belowFold } from './below-fold';
 import { DUR, EASE, LERP, REVEAL_MARGIN, STAGGER } from '../motion-tokens';
 
 type Cleanup = () => void;
-const SPLIT = '#work-title, #more-work-title, #about-title, #skills-title, #experience-title, #contact-title, #footer-line';
+const SPLIT = '#about-title, #skills-title, #experience-title, #contact-title, #footer-line';
 
 const root = () => document.documentElement;
 const reduce = () => matchMedia('(prefers-reduced-motion: reduce)');
@@ -98,7 +98,26 @@ function magnetic(): Cleanup {
   return () => cleanups.forEach(cleanup => cleanup());
 }
 
+function hints(){
+  if(!finePointer())return ()=>{};
+  const tag=document.createElement('span');
+  tag.className='pointer-caption';tag.hidden=true;tag.ariaHidden='true';
+  const hide=()=>{tag.hidden=true;};
+  const move=(e:PointerEvent)=>{
+    const el=(e.target as HTMLElement).closest<HTMLElement>('[data-hint]');
+    if(!el||stopped()||e.pointerType!=='mouse')return hide();
+    const parent=el.closest('dialog')||document.body;
+    if(tag.parentNode!==parent)parent.append(tag);
+    tag.textContent=el.dataset.hint||'';
+    tag.hidden=false;
+    tag.style.translate=(e.clientX+16)+'px '+(e.clientY+18)+'px';
+  };
+  document.addEventListener('pointermove',move,{passive:true});
+  document.addEventListener('pointerout',hide);
+  document.addEventListener('scroll',hide);
+  return ()=>{tag.remove();document.removeEventListener('pointermove',move);document.removeEventListener('pointerout',hide);document.removeEventListener('scroll',hide);};
+}
 export function startEnhancers(): Cleanup {
-  const cleanups = [revealHeadings(), magnetic()];
+  const cleanups = [revealHeadings(), magnetic(), hints()];
   return () => cleanups.forEach(cleanup => cleanup());
 }

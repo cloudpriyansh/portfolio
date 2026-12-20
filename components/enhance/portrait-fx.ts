@@ -1,162 +1,179 @@
-// Hero portrait effects, loaded once the hero entrance has finished:
-// - `print()` prints the blueprint plate behind the arch once (called after the
-//   WebGL sheet has inked in, so the two never run together). Its line art is
-//   only fetched here.
-// - the portrait layers drift at different depths with the pointer;
-// - a drafting crosshair replaces the cursor: guide lines snapped to the 24px
-//   sheet grid, an X/Y read-out and a dimension line to the nearest ring. It is
-//   drawn inside the portrait, above the photo and below the tags, so it never
-//   runs over their labels; its box is moved to cover the whole stage;
-// - while a fine pointer is over the hero, `.hero[data-live]` lets the rings turn.
-//   Leaving, scrolling away or pausing freezes them where they are.
-// Pointer work is transforms only, batched into one animation frame, and stops
-// when the pointer rests. Never runs with reduced motion or while motion is paused.
-import '../lazy-tailwind.css';
-import { LERP } from '../motion-tokens';
-
-const GRID = 24;
-/** Ring radii in % of the portrait width (dots, orbit, dial ticks); the ring centre sits 63% down it. */
-const RINGS = [45, 54, 62.4];
-const pad = (value: number) => String(Math.max(0, Math.round(value))).padStart(4, '0');
-
-const CROSSHAIR = `
-<i data-h class="absolute left-0 top-0 h-px w-full bg-[color-mix(in_srgb,var(--draft)_70%,transparent)] [mask-image:linear-gradient(90deg,transparent,#000_14%,#000_86%,transparent)] will-change-transform"></i>
-<i data-v class="absolute left-0 top-0 h-full w-px bg-[color-mix(in_srgb,var(--draft)_70%,transparent)] [mask-image:linear-gradient(transparent,#000_12%,#000_88%,transparent)] will-change-transform"></i>
-<i data-dim class="absolute left-0 top-0 h-px w-px origin-left bg-[var(--draft)] opacity-60 will-change-transform"></i>
-<i data-end class="absolute left-0 top-0 -mt-[4.5px] h-[9px] w-px bg-[var(--draft)] opacity-80 will-change-transform"></i>
-<i data-box class="absolute left-0 top-0 -ml-[5px] -mt-[5px] h-[11px] w-[11px] border border-solid border-[var(--draft)] will-change-transform"></i>
-<output data-read class="absolute left-0 top-0 whitespace-nowrap rounded-[4px] border border-solid border-line bg-[color-mix(in_srgb,var(--surface)_90%,transparent)] px-1.5 py-[3px] font-mono text-[10.5px] leading-none tracking-[.4px] text-muted tabular-nums [contain:layout_style] will-change-transform"></output>
-<b data-gap class="absolute left-0 top-0 font-mono text-[10px] font-semibold leading-none tracking-[.4px] text-[var(--draft)] tabular-nums will-change-transform"></b>`;
-
-export type PortraitFx = { stop: () => void; print: () => void };
-
-/** Starts the parallax, crosshair and live rings on `portrait` inside `hero`. */
-export function startPortraitFx(hero: HTMLElement, portrait: HTMLElement): PortraitFx {
-  const root = document.documentElement;
-  const stage = portrait.closest<HTMLElement>('.hero-stage') ?? hero;
-  const reduce = matchMedia('(prefers-reduced-motion: reduce)');
-  const fine = matchMedia('(hover: hover) and (pointer: fine)');
-  const stopped = () => reduce.matches || root.dataset.motion === 'paused';
-  let frame = 0, cancelled = false, onScreen = true, inside = false;
-  let x = 0, y = 0, tx = 0, ty = 0;
-  let pointer: { x: number; y: number } | null = null;
-  let cx = -1, cy = -1;
-
-  // The plate prints once, after its art has been fetched and decoded.
-  let printed = false;
-  const print = () => {
-    if (printed || cancelled) return;
-    printed = true;
-    const image = new Image();
-    image.src = '/hero/portrait-plate.webp';
-    void image.decode().catch(() => {}).then(() => { if (!cancelled) portrait.classList.add('fx-ready'); });
-  };
-
-  const crosshair = document.createElement('div');
-  crosshair.setAttribute('aria-hidden', 'true');
-  crosshair.className = 'pointer-events-none absolute z-[1] opacity-0 transition-opacity duration-[var(--dur-quick)] ease-[var(--ease-out)]';
-  crosshair.innerHTML = CROSSHAIR;
-  const part = <T extends HTMLElement>(name: string) => crosshair.querySelector<T>(`[data-${name}]`)!;
-  const [h, v, dim, end, box, read, gap] = ['h', 'v', 'dim', 'end', 'box', 'read', 'gap'].map(name => part(name));
-  portrait.insertBefore(crosshair, portrait.querySelector('.portrait-tags'));
-  // The crosshair box covers the stage: the portrait's layout offset in it, negated (layout only changes on resize).
-  // The tags' boxes (stage px) too, so the read-out can sit clear of them.
-  let tags: DOMRect[] = [];
-  const cover = () => {
-    Object.assign(crosshair.style, { left: `${-portrait.offsetLeft}px`, top: `${-portrait.offsetTop}px`, width: `${stage.clientWidth}px`, height: `${stage.clientHeight}px` });
-    const origin = stage.getBoundingClientRect();
-    tags = Array.from(portrait.querySelectorAll('.portrait-tags li'), tag => { const box = tag.getBoundingClientRect(); return new DOMRect(box.x - origin.x - 8, box.y - origin.y - 8, box.width + 16, box.height + 16); });
-  };
-  const showCrosshair = (on: boolean) => { if (on && !crosshair.style.opacity) cover(); crosshair.style.opacity = on ? '1' : ''; };
-
-  const setLive = (on: boolean) => { if (on) hero.dataset.live = ''; else delete hero.dataset.live; };
-  const sync = () => setLive(inside && onScreen && fine.matches && !stopped() && !document.hidden);
-
-  const paintCrosshair = () => {
-    if (!pointer) return;
-    const heroBox = hero.getBoundingClientRect(), stageBox = stage.getBoundingClientRect(), art = portrait.getBoundingClientRect();
-    // Snap to the WebGL sheet: lines every 24px from the hero's corner, drifting 90px over the hero's height.
-    const drift = Math.max(0, Math.min(1, -heroBox.top / Math.max(1, heroBox.height))) * 90;
-    const gx = Math.round((pointer.x - heroBox.left) / GRID) * GRID;
-    const gy = Math.round((pointer.y - heroBox.top + drift) / GRID) * GRID - drift;
-    const sx = heroBox.left + gx - stageBox.left, sy = heroBox.top + gy - stageBox.top;
-    if (cx < 0) { cx = sx; cy = sy; }
-    cx += (sx - cx) * LERP * 2.5; cy += (sy - cy) * LERP * 2.5;
-    if (Math.abs(sx - cx) < .3) cx = sx;
-    if (Math.abs(sy - cy) < .3) cy = sy;
-    h.style.transform = `translate3d(0,${cy.toFixed(1)}px,0)`;
-    v.style.transform = `translate3d(${cx.toFixed(1)}px,0,0)`;
-    box.style.transform = `translate3d(${cx.toFixed(1)}px,${cy.toFixed(1)}px,0)`;
-    read.textContent = `X ${pad(gx)} · Y ${pad(gy + drift)}`;
-    // The read-out (about 120 × 18) goes below right of the cross, else the first corner clear of the tags and the stage edge.
-    const spots: [number, number][] = [[cx + 12, cy + 12], [cx - 132, cy + 12], [cx + 12, cy - 30], [cx - 132, cy - 30]];
-    const [rx, ry] = spots.find(([sx, sy]) => sx > 0 && sx + 124 < stageBox.width && !tags.some(tag => sx < tag.right && sx + 124 > tag.left && sy < tag.bottom && sy + 20 > tag.top)) ?? spots[cx > stageBox.width - 150 ? 1 : 0];
-    read.style.transform = `translate3d(${rx.toFixed(1)}px,${ry.toFixed(1)}px,0)`;
-    // Dimension line from the crosshair to the nearest ring, along the radius.
-    const ox = art.left + art.width / 2 - stageBox.left, oy = art.top + art.width * .63 - stageBox.top;
-    const dx = cx - ox, dy = cy - oy, distance = Math.hypot(dx, dy) || 1;
-    const radius = RINGS.map(r => r * art.width / 100).reduce((best, r) => Math.abs(r - distance) < Math.abs(best - distance) ? r : best);
-    const length = radius - distance, angle = Math.atan2(dy, dx);
-    const ex = ox + Math.cos(angle) * radius, ey = oy + Math.sin(angle) * radius;
-    const near = Math.abs(length) > 6 && Math.abs(length) < art.width * .4;
-    dim.style.opacity = end.style.opacity = gap.style.opacity = near ? '' : '0';
-    if (near) {
-      const degrees = (angle * 180) / Math.PI + (length < 0 ? 180 : 0);
-      dim.style.transform = `translate3d(${cx.toFixed(1)}px,${cy.toFixed(1)}px,0) rotate(${degrees.toFixed(2)}deg) scaleX(${Math.abs(length).toFixed(1)})`;
-      end.style.transform = `translate3d(${ex.toFixed(1)}px,${ey.toFixed(1)}px,0) rotate(${((angle * 180) / Math.PI).toFixed(2)}deg)`;
-      gap.textContent = `Δ ${Math.round(Math.abs(length))}`;
-      gap.style.transform = `translate3d(${((cx + ex) / 2 + 8).toFixed(1)}px,${((cy + ey) / 2 - 14).toFixed(1)}px,0)`;
+// A moving ribbon projected onto the space behind the portrait.
+// Use one low-resolution surface. Letter transforms are only written when the page scrolls.
+import { motionReduced } from '../tour/motion';
+import { saveData } from '../studio/hooks';
+export function startPortraitFx(hero: HTMLElement, portrait: HTMLElement) {
+  const surface = portrait.querySelector<HTMLCanvasElement>('.current-field')!;
+  const ctx = surface.getContext('2d');
+  const html = document.documentElement;
+  const title = hero.querySelector('h1')!;
+  const letters = Array.from(title.querySelectorAll<HTMLElement>('.glyph'));
+  const media = matchMedia('(prefers-reduced-motion: reduce)');
+  let t = 0,
+    last = 0,
+    frame = 0,
+    active = false,
+    w = 0,
+    h = 0,
+    dx = 0,
+    dy = 0,
+    x = 0,
+    y = 0;
+  let still = false,
+    dark = false,
+    travel = 0,
+    first = 0,
+    amount = -1;
+  const clamp = (v: number) => Math.max(0, Math.min(1, v));
+  const { sin, cos, PI } = Math;
+  function measure() {
+    w = surface.clientWidth;
+    h = surface.clientHeight;
+    const d = Math.min(1.75, devicePixelRatio);
+    if (w && h) {
+      surface.width = Math.round(w * d);
+      surface.height = Math.round(h * d);
+      ctx?.setTransform(surface.width / 600, 0, 0, surface.height / 534, surface.width / 2, surface.height * 0.51);
     }
-    return Math.abs(sx - cx) + Math.abs(sy - cy) > .3;
-  };
-
-  const step = () => {
+    const rect = title.getBoundingClientRect();
+    first = Math.max(0, scrollY + rect.top - 220);
+    travel = Math.max(220, rect.height * 0.9);
+    amount = -1;
+    redraw();
+  }
+  function split() {
+    const p = still || !active ? 0 : clamp((scrollY - first) / travel);
+    if (p === amount) return;
+    amount = p;
+    title.classList.toggle('parting', !!p);
+    letters.forEach((l, i) => {
+      if (!p) {
+        l.style.removeProperty('transform');
+        l.style.removeProperty('opacity');
+        return;
+      }
+      const bottom = i >= 8;
+      const a = bottom ? i - 12 : i - 3.5;
+      const k = clamp((p - (bottom ? 0.13 : 0) - 0.032 * Math.abs(a)) / 0.75);
+      const z = k * k;
+      l.style.transform =
+        'translate(' +
+        a * 95 * z +
+        '%, ' +
+        -z * (65 + 8 * a) +
+        '%) rotate(' +
+        a * (bottom ? -6 : 6) * z +
+        'deg) scale(' +
+        (1 + 2.25 * z) +
+        ')';
+      l.style.opacity = String(1 - clamp((z - 0.05) * 2.08));
+    });
+  }
+  function trace(c: CanvasRenderingContext2D) {
+    c.clearRect(-300, -280, 600, 550);
+    const phase = t * 0.57 + x * 0.67;
+    const ink = c.createLinearGradient(-290, -150, 265, 177);
+    const palette = dark
+      ? ['#75c6c3', '#cdfaa8', '#def1ff', '#f8b080', '#a3f5dc']
+      : ['#176255', '#277b65', '#77a069', '#dd713b', '#995028'];
+    palette.forEach((color, i) => ink.addColorStop(i / 4, color));
+    const light = c.createRadialGradient(x * 220, y * 180, 0, x * 220, y * 180, 229);
+    light.addColorStop(0, dark ? '#83fadb36' : '#ffd77c75');
+    light.addColorStop(1, '#76dbc500');
+    c.fillStyle = light;
+    c.fillRect(-300, -270, 600, 546);
+    c.strokeStyle = ink;
+    const n = w < 460 ? 30 : 47,
+      segments = w < 460 ? 94 : 136;
+    const spin = amount * 0.7 + 0.09 * sin(phase);
+    for (let i = 0; i < n; i++) {
+      const u = i / (n - 1),
+        f = u - 0.5;
+      c.beginPath();
+      c.lineWidth = i % 9 === 0 ? 1.32 : 0.82;
+      c.globalAlpha = 0.23 + 0.44 * (1 - Math.abs(f) * 1.43);
+      for (let j = 0; j <= segments; j++) {
+        const a = (2 * PI * j) / segments,
+          twist = a * 3 + phase;
+        const z = sin(twist) * 47 + f * 128 * cos(twist + phase * 0.48);
+        const radius = 199 + 23 * cos(a * 3 - phase) + f * (72 + 67 * sin(twist)) + 7 * sin(phase + a * 5);
+        const k = ((1 + amount * 0.38) * 650) / (650 - z);
+        const X = radius * cos(a + spin) + 25 * cos(phase + a * 2) + x * z * 0.36;
+        const Y = radius * sin(a + spin) * 0.84 + 33 * sin(a * 2 + phase) + 13 * y + z * 0.14;
+        c.lineTo(X * k, Y * k);
+      }
+      c.closePath();
+      c.stroke();
+    }
+    c.globalAlpha = 1;
+    for (let i = 0; i < 17; i++) {
+      const a = t * (0.21 + (i % 5) * 0.039) + i * 2.4,
+        r = 209 + sin(i * 7 + a * 3) * 38;
+      const X = cos(a) * r,
+        Y = sin(a) * r * 0.89;
+      c.beginPath();
+      c.arc(X + x * 9, Y + y * 12, i % 4 === 0 ? 3.6 : 1.42, 0, 2 * PI);
+      c.fillStyle = i % 3 === 0 ? '#ee6b30' : palette[1];
+      c.fill();
+    }
+  }
+  function draw(now: number) {
     frame = 0;
-    x += (tx - x) * LERP; y += (ty - y) * LERP;
-    if (Math.abs(tx - x) + Math.abs(ty - y) < .001) { x = tx; y = ty; }
-    portrait.style.setProperty('--px', x.toFixed(3));
-    portrait.style.setProperty('--py', y.toFixed(3));
-    const moving = paintCrosshair() || x !== tx || y !== ty;
-    if (moving) frame = requestAnimationFrame(step);
+    if (!active || document.hidden) return;
+    split();
+    if (!last || now - last >= 32) {
+      t += last ? Math.min(60, now - last) / 1000 : 0;
+      last = now;
+      x += (dx - x) * 0.1;
+      y += (dy - y) * 0.1;
+      if (ctx && w && h) trace(ctx);
+    }
+    if (!still && ctx) frame = requestAnimationFrame(draw);
+  }
+  function redraw() {
+    last = 0;
+    if (!frame && active) frame = requestAnimationFrame(draw);
+  }
+  function move(e: PointerEvent) {
+    if (still || e.pointerType === 'touch') return;
+    const rect = portrait.getBoundingClientRect();
+    dx = 2 * clamp((e.clientX - rect.x) / rect.width) - 1;
+    dy = 2 * clamp((e.clientY - rect.y) / rect.height) - 1;
+  }
+  const leave = () => {
+    dx = dy = 0;
   };
-  const kick = () => { if (!frame) frame = requestAnimationFrame(step); };
-
-  const onMove = (event: PointerEvent) => {
-    if (event.pointerType !== 'mouse' || !fine.matches || stopped()) return;
-    if (!inside) { inside = true; sync(); }
-    const art = portrait.getBoundingClientRect();
-    const half = Math.max(art.width, 1);
-    tx = Math.max(-1, Math.min(1, (event.clientX - (art.left + art.width / 2)) / half));
-    ty = Math.max(-1, Math.min(1, (event.clientY - (art.top + art.height / 2)) / half));
-    const area = stage.getBoundingClientRect();
-    const over = event.clientX >= area.left && event.clientX <= area.right && event.clientY >= area.top && event.clientY <= area.bottom;
-    pointer = over ? { x: event.clientX, y: event.clientY } : null;
-    if (!over) cx = cy = -1;
-    showCrosshair(over);
-    kick();
-  };
-  const onLeave = () => { inside = false; tx = ty = 0; pointer = null; cx = cy = -1; showCrosshair(false); sync(); kick(); };
-  const view = new IntersectionObserver(([entry]) => { onScreen = entry.isIntersecting; sync(); });
-  const prefs = new MutationObserver(() => { if (stopped()) { tx = ty = 0; pointer = null; showCrosshair(false); kick(); } sync(); });
-
-  hero.addEventListener('pointermove', onMove, { passive: true });
-  hero.addEventListener('pointerleave', onLeave);
-  document.addEventListener('visibilitychange', sync);
-  prefs.observe(root, { attributes: true, attributeFilter: ['data-motion'] });
-  view.observe(hero);
-
-  const stop = () => {
-    cancelled = true;
+  function settings() {
+    still = motionReduced() || saveData() || !!html.dataset.tour;
+    dark = html.dataset.theme === 'dark';
+    if (still) leave();
+    split();
+    redraw();
+  }
+  const size = new ResizeObserver(measure);
+  size.observe(surface);
+  size.observe(title);
+  const observer = new IntersectionObserver(([e]) => {
+    active = e.isIntersecting;
+    if (active) redraw();
+    else split();
+  });
+  observer.observe(hero);
+  const watch = new MutationObserver(settings);
+  watch.observe(html, { attributes: true, attributeFilter: ['data-theme', 'data-motion', 'data-tour'] });
+  media.addEventListener('change', settings);
+  hero.addEventListener('pointermove', move);
+  hero.addEventListener('pointerleave', leave);
+  document.addEventListener('visibilitychange', redraw);
+  settings();
+  return () => {
+    watch.disconnect();
+    observer.disconnect();
+    size.disconnect();
     cancelAnimationFrame(frame);
-    view.disconnect(); prefs.disconnect();
-    hero.removeEventListener('pointermove', onMove);
-    hero.removeEventListener('pointerleave', onLeave);
-    document.removeEventListener('visibilitychange', sync);
-    crosshair.remove();
-    setLive(false);
-    portrait.classList.remove('fx-ready');
-    portrait.style.removeProperty('--px');
-    portrait.style.removeProperty('--py');
+    document.removeEventListener('visibilitychange', redraw);
+    hero.removeEventListener('pointermove', move);
+    hero.removeEventListener('pointerleave', leave);
+    media.removeEventListener('change', settings);
   };
-  return { stop, print };
 }

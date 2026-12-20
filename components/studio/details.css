@@ -1,0 +1,233 @@
+.proof-photo {
+  position: relative;
+  overflow: hidden;
+  border-radius: 10px;
+  background: radial-gradient(ellipse, #f0e3bf, #9eb49a);
+  margin: 0;
+}
+.proof-photo img {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 310px;
+  object-fit: contain;
+  object-position: center bottom;
+  padding-top: 12px;
+}
+.proof-photo figcaption,
+.proof-note span {
+  font: italic 26px/1.04 var(--serif);
+  letter-spacing: -0.01em;
+  color: var(--accent);
+}
+.proof-photo figcaption {
+  position: absolute;
+  bottom: 15px;
+  right: 10px;
+  rotate: -5deg;
+  padding: 10px 14px;
+  background: #fffbe7;
+  color: #234537;
+  box-shadow: 0 5px 12px #13271d33;
+}
+.proof-note,
+.year-proof,
+.suggestion {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  flex-wrap: wrap;
+  margin: 20px 0;
+}
+.proof-note img,
+.year-proof img,
+.suggestion img {
+  border-radius: 6px;
+  box-shadow: 0 6px 8px #0d251e30;
+}
+.proof-note img {
+  rotate: -5deg;
+}
+.proof-note span {
+  flex: 1;
+  min-width: 148px;
+  max-width: 285px;
+  rotate: 2deg;
+}
+.year-proof {
+  color: var(--accent);
+  font-weight: 650;
+}
+.tech-proof > div:first-child,
+.tech-proof section {
+  display: flex;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+.tech-proof button,
+.suggestion button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  background: var(--bg);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  font: 500 14px var(--sans);
+  min-height: 36px;
+  padding: 5px 11px;
+  cursor: pointer;
+}
+.tech-proof button:is(:hover, [aria-pressed='true']) {
+  background: var(--accent);
+  color: var(--bg);
+}
+.tech-proof section {
+  margin-top: 16px;
+}
+.tech-proof a {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 14px;
+  line-height: 1.2;
+  color: var(--accent);
+  max-width: 235px;
+  padding: 4px;
+}
+.tech-proof img {
+  border-radius: 7px;
+}
+.tech-proof .technology-mark {
+  width: 16px;
+  height: 16px;
+  background: currentColor;
+}
+.part-link {
+  position: absolute;
+  inset: 0 auto auto 0;
+  width: 142px;
+  height: 53px;
+  z-index: 2;
+}
+#toolkit [class*='part']:has(> .part-link) {
+  pointer-events: none;
+}
+.part-link {
+  pointer-events: auto;
+}
+.part-link + svg {
+  filter: drop-shadow(2px 7px 5px #10292042);
+}
+.part-link:is(:hover, :focus-visible) + svg {
+  transform: translateY(-10px);
+  color: #db6f40;
+}
+.suggestion {
+  flex-wrap: nowrap;
+  gap: 10px;
+  background: var(--accent-soft);
+  padding: 8px;
+  border-radius: 10px;
+}
+.suggestion button {
+  margin-left: auto;
+  font-size: 22px;
+}
+.tb-foot details {
+  max-width: 400px;
+  line-height: 1.4;
+}
+.tb-foot summary {
+  cursor: pointer;
+}
+.pointer-caption {
+  position: fixed;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+  color: var(--bg);
+  background: var(--ink);
+  padding: 5px 12px;
+  font-weight: 600;
+  font-size: 13px;
+  border-radius: 24px;
+  z-index: 999;
+}
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-motion='paused']) {
+    .revealed .proof-photo {
+      animation: sheet-flip 0.86s var(--ease-out) both;
+      transform-origin: left;
+    }
+    .revealed .proof-photo figcaption,
+    .tech-proof a,
+    .suggestion {
+      animation: catch 0.48s var(--ease-out) both;
+    }
+    .revealed .proof-photo figcaption {
+      animation-delay: 0.46s;
+    }
+    #top:target + .site-header .brand-symbol {
+      animation: blueprint 0.64s var(--ease-out);
+    }
+    .part-link + svg {
+      transition: transform 0.32s;
+    }
+  }
+  @supports (animation-timeline: view()) {
+    html:not([data-motion='paused']) .year-proof img {
+      animation: from-file both linear;
+      animation-timeline: view();
+      animation-range: entry 0% cover 60%;
+    }
+  }
+}
+@keyframes from-file {
+  from {
+    transform: translateX(48px) rotate(12deg);
+  }
+  to {
+    transform: rotate(-4deg);
+  }
+}
+@keyframes sheet-flip {
+  from {
+    transform: perspective(900px) rotateY(-72deg) translateZ(30px);
+    opacity: 0;
+  }
+}
+@keyframes blueprint {
+  from {
+    transform: rotate(-95deg) scale(0.65);
+    color: #397cb5;
+  }
+}
+@media (max-width: 450px) {
+  .proof-note img {
+    width: 100px;
+    height: auto;
+  }
+  .proof-note span {
+    font-size: 22px;
+  }
+  .tb-foot {
+    flex-wrap: wrap;
+  }
+}
+
+@media (max-width: 650px) {
+  .proof-photo figcaption {
+    position: static;
+    transform: none;
+    rotate: none;
+    font-size: 17px;
+    text-align: center;
+    line-height: 1.1;
+    padding: 6px 4px;
+  }
+  .proof-photo img {
+    padding-top: 6px;
+  }
+}

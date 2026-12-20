@@ -87,6 +87,7 @@ export function Stage({ title, address, accent, width = 1280, height = 800, comp
   const [fit, setFit] = useState<Fit | null>(null);
   const [expanded, setExpanded] = useState(false);
   const [visible, setVisible] = useState(false);
+  const resumeAt=useRef(0);
   const [caption, setCaption] = useState({ text: '', chapter: -1 });
   const [pointer, setPointer] = useState<Pointer>({ x: 0, y: 0, down: false, visible: false, ms: 0 });
   const [rings, setRings] = useState<{ id: number; x: number; y: number }[]>([]);
@@ -100,7 +101,7 @@ export function Stage({ title, address, accent, width = 1280, height = 800, comp
   const spotTargets = useRef<string[] | null>(null);
   const [spot, setSpot] = useState<Spot>({ x: 0, y: 0, w: 0, h: 0, on: false, jump: true });
 
-  const reduced = useCallback(() => matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.dataset.motion === 'paused', []);
+  const reduced = useCallback(() => Boolean((navigator as Navigator & {connection?:{saveData?:boolean}}).connection?.saveData) || matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.dataset.motion === 'paused', []);
 
   // Fit the app to the stage (fit.ts), or to the screen when expanded. Narrow stages get the app's compact layout.
   // Before paint, so the first frame already has the right size and layout.
@@ -189,6 +190,7 @@ export function Stage({ title, address, accent, width = 1280, height = 800, comp
       onPointer: setPointer,
       onClick: (x, y) => { const id = Date.now() + Math.random(); setRings(list => [...list, { id, x, y }]); setTimeout(() => setRings(list => list.filter(ring => ring.id !== id)), 650); },
       onCaption: (text, chapter) => {
+        resumeAt.current=chapter;
         setCaption({ text, chapter });
         linkRef.current?.onChapter(chapter);
         if (!narrated) return;
@@ -260,6 +262,14 @@ export function Stage({ title, address, accent, width = 1280, height = 800, comp
     offscreenPause.current = false;
     if (mode === 'playing') { pilot.current.pause(); narrator.pause(); setMode('paused'); } else { pilot.current.resume(); narrator.resume(); setMode('playing'); }
   };
+  useEffect(()=>{
+    const pause=()=>{if(mode==='playing'){pilot.current?.pause();narrator.pause();setMode('paused');}};
+    const hide=()=>{if(document.hidden)pause();};
+    const prefs=new MutationObserver(()=>{if(document.documentElement.dataset.motion==='paused')pause();});
+    prefs.observe(document.documentElement,{attributes:true,attributeFilter:['data-motion']});
+    addEventListener('portfolio:takeover',pause);document.addEventListener('visibilitychange',hide);
+    return ()=>{prefs.disconnect();removeEventListener('portfolio:takeover',pause);document.removeEventListener('visibilitychange',hide);};
+  },[mode,narrator]);
   const watchWithVoice = () => { narrator.setMuted(false); begin(mode !== 'idle'); };
 
   // Expanded view: Escape closes, focus moves in and comes back, the page stops scrolling.
@@ -301,6 +311,7 @@ export function Stage({ title, address, accent, width = 1280, height = 800, comp
         : mode === 'idle'
           ? <button type="button" className={primary} onClick={narrated ? watchWithVoice : () => begin(false)}><Play size={14}/> {narrated ? 'Watch with voice' : 'Watch it run'}</button>
           : <button type="button" className={button} onClick={() => begin(true)}><RotateCcw size={14}/> Replay</button>}
+      {mode==='user'&&narrated&&<button type="button" className={primary} title="Restarts this chapter with the original sample" onClick={()=>begin(true,resumeAt.current)}>Restart chapter</button>}
       {mode === 'done' && link?.next && <SheetLink slug={link.next.id} query="?play=1" className={primary} onClick={() => narrator.stop()}>Next: {link.next.name} <ArrowRight size={14}/></SheetLink>}
     </div>
     <CaptionStack lines={lines}>
@@ -339,7 +350,7 @@ export function Stage({ title, address, accent, width = 1280, height = 800, comp
               : <button type="button" className={`${chromeButton} size-7`} onClick={() => setExpanded(true)} aria-label="Open full screen"><Expand size={13}/></button>}
           </div>
           <div ref={frame} className="relative overflow-hidden bg-white" style={{ '--demo-accent': accent, height: scale ? appHeight * scale : undefined, aspectRatio: scale ? undefined : `${width} / ${height}` } as CSSProperties}>
-            <div ref={app} key={run} data-stage-app="" className="absolute left-0 top-0 origin-top-left [&_:is(button,input,textarea,select)]:[font-family:inherit]" style={{ width: appWidth, height: appHeight, transform: `scale(${scale || 1})`, visibility: scale ? 'visible' : 'hidden' }}>
+            <div data-speaking={voice.speaking&&!voice.muted&&!voice.paused} ref={app} key={run} data-stage-app="" className="absolute left-0 top-0 origin-top-left [&_:is(button,input,textarea,select)]:[font-family:inherit]" style={{ width: appWidth, height: appHeight, transform: `scale(${scale || 1})`, visibility: scale ? 'visible' : 'hidden' }}>
               <StageLayout.Provider value={layout}>{children}</StageLayout.Provider>
             </div>
             <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-50">

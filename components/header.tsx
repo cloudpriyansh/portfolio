@@ -1,4 +1,5 @@
 'use client';
+import { Sound } from './studio/sound';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { BrandMark } from './brand-mark';
 import { usePathname } from 'next/navigation';
@@ -187,7 +188,7 @@ export function Header() {
       await reveal.finished; await transition.finished;
     } catch { if (root.dataset.theme !== next) update(); } finally { sweep.remove(); changing.current = false; }
   }
-  function toggleMotion() { const next = !paused; setPaused(next); document.documentElement.dataset.motion = next ? 'paused' : 'running'; try { localStorage.setItem('portfolio-motion', next ? 'paused' : 'running'); } catch {} }
+  function toggleMotion() { const next = !paused; if(next)dispatchEvent(new Event('portfolio:takeover')); setPaused(next); document.documentElement.dataset.motion = next ? 'paused' : 'running'; try { localStorage.setItem('portfolio-motion', next ? 'paused' : 'running'); } catch {} }
 
   const shown = sheets[Math.max(0, sheet)];
   return <><div id="top" className="top-anchor" aria-hidden="true"/><header ref={header} className={`site-header${entering ? ' is-entering' : ''}`} onBlur={e => { if (menu && e.relatedTarget && !e.currentTarget.contains(e.relatedTarget as Node)) setMenu(false); }}>
@@ -200,10 +201,10 @@ export function Header() {
     </span></a>
     <nav ref={nav} id="main-navigation" className={menu ? 'is-open' : ''} aria-label="Main navigation" onPointerLeave={untrace}>
       <span ref={pill} className="nav-pill" aria-hidden="true"/><span ref={ghost} className="nav-ghost" aria-hidden="true"/>
-      {links.map((link, i) => <a key={link.id} data-section={link.id} href={`${home}#${link.id}`} style={v({ '--i': i + 1 })} aria-current={active === link.id ? 'location' : undefined} onPointerEnter={trace} onClick={() => go(link.id)}><span className="nav-no" aria-hidden="true">{pad(i + 1)}</span><span className="nav-indicator"/>{link.label}</a>)}
+      {links.map((link, i) => <a key={link.id} data-section={link.id} href={`${home}#${link.id}`} style={v({ '--i': i + 1 })} aria-current={active === link.id ? 'location' : undefined} onPointerEnter={trace} onClick={() => go(link.id)}><span className="nav-no" aria-hidden="true">{pad(i + 1)}</span><span className="nav-indicator"/>{home && link.id === 'work' ? 'All work' : link.label}</a>)}
       <a className="mobile-nav-contact" href={`${home}#contact`} style={v({ '--i': links.length + 1 })} onClick={() => go('contact')}>Let’s talk <Arrow size={17}/></a>
     </nav>
-    <div className="header-tools"><div className="nav-preferences" style={v({ '--i': 5 })}><button className="icon-button motion-toggle" onClick={toggleMotion} aria-label={paused ? 'Resume animations' : 'Pause animations'} aria-pressed={paused} title={paused ? 'Resume animations' : 'Pause animations'}>{paused ? <Play size={15}/> : <Pause size={15}/>}</button><button className="theme-toggle" onClick={toggleTheme} aria-label={`Switch to ${theme === 'light' ? 'night' : 'day'} mode`} title={`Switch to ${theme === 'light' ? 'night' : 'day'} mode`}><span className="theme-track"><span className="theme-sun"><Sun size={14}/></span><span className="theme-moon"><Moon size={13}/></span><span className="theme-knob"/></span></button></div><a className="nav-contact" href={`${home}#contact`} style={v({ '--i': 6 })}>Let’s talk <Arrow size={16}/></a><button ref={menuButton} className="icon-button menu-toggle" style={v({ '--i': 6 })} aria-expanded={menu} aria-controls="main-navigation" aria-label={menu ? 'Close menu' : 'Open menu'} onClick={() => setMenu(!menu)}><span className="menu-icon" aria-hidden="true"><i/><i/><i/></span></button></div>
+    <div className="header-tools"><div className="nav-preferences" style={v({ '--i': 5 })}><Sound/><button className="icon-button motion-toggle" onClick={toggleMotion} aria-label={paused ? 'Resume animations' : 'Pause animations'} aria-pressed={paused} title={paused ? 'Resume animations' : 'Pause animations'}>{paused ? <Play size={15}/> : <Pause size={15}/>}</button><button className="theme-toggle" onClick={toggleTheme} aria-label={`Switch to ${theme === 'light' ? 'night' : 'day'} mode`} title={`Switch to ${theme === 'light' ? 'night' : 'day'} mode`}><span className="theme-track"><span className="theme-sun"><Sun size={14}/></span><span className="theme-moon"><Moon size={13}/></span><span className="theme-knob"/></span></button></div><a className="nav-contact" href={`${home}#contact`} style={v({ '--i': 6 })}>Let’s talk <Arrow size={16}/></a><button ref={menuButton} className="icon-button menu-toggle" style={v({ '--i': 6 })} aria-expanded={menu} aria-controls="main-navigation" aria-label={menu ? 'Close menu' : 'Open menu'} onClick={() => setMenu(!menu)}><span className="menu-icon" aria-hidden="true"><i/><i/><i/></span></button></div>
     <div className="header-ruler" aria-hidden="true"><span className="ruler-fill"/>{stops.length > 0 && <span className="ruler-stops">{stops.map((at, i) => <i key={sheets[i].id} className={i <= sheet ? 'is-inked' : undefined} style={v({ '--at': at })}/>)}</span>}</div>
   </header><div className={`menu-scrim${menu ? ' is-open' : ''}`} aria-hidden="true"/></>;
 }

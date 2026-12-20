@@ -1,0 +1,71 @@
+.spatial {
+  margin-top: 24px;
+  position: relative;
+  background: radial-gradient(ellipse at 49% 53%, #31524b, #0b2023 70%);
+  color: #fffbef;
+  border-radius: 20px;
+  overflow: clip;
+}
+.space-world {
+  position: relative;
+  perspective: 1050px;
+  height: clamp(335px, 60svh, 732px);
+  overflow: clip;
+  cursor: grab;
+  touch-action: pan-y;
+  user-select: none;
+}
+.space-world:active {
+  cursor: grabbing;
+}
+.space-world article {
+  position: absolute;
+  width: min(65%, 49svh, 410px);
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  font-weight: 700;
+  text-align: center;
+}
+.space-world figure {
+  margin: 0 0 11px;
+  border: 1px solid #ebffe656;
+  border-radius: 12px;
+  overflow: hidden;
+  box-shadow: 0 18px 55px #030c1055;
+}
+.space-world img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.space-world a {
+  display: block;
+  cursor: inherit;
+}
+.space-world a:focus-visible {
+  outline: 3px solid #ebffba;
+}
+.spatial nav {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  position: relative;
+  z-index: 101;
+  background: #0b2023;
+  padding: 12px;
+  text-align: center;
+}
+.spatial nav button {
+  border: none;
+  background: none;
+  width: 45px;
+  height: 45px;
+  color: inherit;
+}
+@media (prefers-reduced-motion: reduce) {
+  .space-world article {
+    transition: none;
+  }
+}

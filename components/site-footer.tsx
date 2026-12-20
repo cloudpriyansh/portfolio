@@ -50,6 +50,6 @@ export function SiteFooter({ close, discipline, number, back }: Props = {}) {
           children: <><span className="tb-label">{back.label}</span><span className="tb-value">{back.value}</span>{back.icon}</> })
         : <a className="tb-cell tb-return draw-link" href="#top" style={{ '--i': cells.length + 1, '--nx': '0px', '--ny': '-3px' } as CSSProperties}><span className="tb-label">Return to sheet 01</span><span className="tb-value">Back to top</span><ArrowUp size={18}/></a>}
     </div>
-    <div className="tb-foot"><p>© {year} {profile.name}</p><span>Built with intention. And a little AI.</span></div>
+    <div className="tb-foot"><p>© {year} {profile.name}</p><details><summary>Credits</summary><p>Manrope, DM Sans and Instrument Serif. Project art uses interface recreations and architecture drawings. Walkthroughs use sample data and recorded narration.</p></details></div>
   </footer>;
 }

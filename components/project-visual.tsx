@@ -6,12 +6,6 @@ type Props = {
   id: string;
   sizes?: string;
   priority?: boolean;
-  /**
-   * `view` plays the motion loop while the art is on screen (and not covered by
-   * another sheet); `rail` plays it while its rail card is the focused one;
-   * `hover` waits for hover or focus.
-   */
-  motion?: 'view' | 'rail' | 'hover' | 'none';
 };
 
 /**
@@ -21,7 +15,7 @@ type Props = {
  * On phones the plate shows in a 4:3 frame: interface plates crop in on their
  * focal point (lib/plate-geometry.ts), the rest sit whole on their own colour.
  */
-export function ProjectVisual({ id, sizes = '(max-width: 760px) 120vw, 640px', priority = false, motion = 'view' }: Props) {
+export function ProjectVisual({ id, sizes = '(max-width: 760px) 120vw, 640px', priority = false }: Props) {
   const plate = projectPlate(id);
   if (!plate) return <figure className={`project-visual ${styles.cover}`}/>;
   const focal = plateFocal(id);
@@ -33,7 +27,7 @@ export function ProjectVisual({ id, sizes = '(max-width: 760px) 120vw, 640px', p
       <img className={styles.image} data-project-image src={plateSrc(id, 800)} srcSet={set('webp')} sizes={sizes} width={1280} height={800}
         alt={plate.alt} loading={priority ? 'eager' : 'lazy'} fetchPriority={priority ? 'high' : undefined} decoding="async"/>
     </picture>
-    {plate.video && motion !== 'none' && <video className={styles.video} data-plate-video={motion} data-src={plate.video}
+    {plate.video && <video className={styles.video} data-plate-video="view" data-src={plate.video}
       muted loop playsInline preload="none" disablePictureInPicture aria-hidden="true" tabIndex={-1}/>}
   </figure>;
 }

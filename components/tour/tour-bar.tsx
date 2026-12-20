@@ -107,6 +107,7 @@ export function useTourKeys(active: boolean, keys: { toggle: () => void; prev: (
       const target = event.target instanceof Element ? event.target : document.body;
       if (target.closest('input, textarea, select, [contenteditable="true"], [role="slider"], [role="tablist"], dialog')) return;
       const onControl = Boolean(target.closest('button, a, summary'));
+      if (event.defaultPrevented) return;
       if (event.key === 'Escape') { latest.current.close(); return; }
       if (event.key === ' ' && !onControl) { event.preventDefault(); latest.current.toggle(); }
       else if (event.key === 'ArrowRight') { event.preventDefault(); latest.current.next(); }

@@ -250,3 +250,22 @@ By default for requests using this guide, leave changes local and reviewable. Do
 ## Final quality bar
 
 A visitor should understand **what the project does, what Priyansh contributed, how the important parts work, and what the evidence supports**. The result must be implemented in the portfolio, not only described in a response or left in this Markdown file.
+
+## Motion and walkthrough checklist
+
+The project list in `lib/content.ts` determines project page numbers. Keep old slugs stable and store each caseStudy directly on its project object so reordering preserves the write-up. The homepage film and index follow `components/studio/film/sequence.ts` to match the outgoing and incoming objects. New projects appear after the hand-picked sequence automatically. A project without a custom scene uses its linked poster. Add a 480px AVIF and WebP through the existing plate process, or supply a poster in the project catalog.
+
+For a new scene, fill in this brief with public, verified evidence.
+
+- **Identity** — Project title, slug, category, technology tags and one sentence describing the outcome.
+- **Motion** — Starting input, the one object that changes, three named stops and the final state. Include approved assets and alt text. Declare any sample values.
+- **Decision** — One alternate input, which check changes the result and what a person sees. Keep the sample offline.
+- **System** — Three technical steps, their trade-offs, supporting sources and a chapter for each. Include a related project and why it belongs next.
+
+Add the slug to `lib/scenes.ts`. Give each spoken chapter a permanent key in `keys` and an architecture step index in `chapters` in the same order as `lib/preview-narration.ts`. Several chapters can highlight the same step. Share links use `/projects/<slug>/?step=<key>`. Preserve the original voice cast and turn when moving a tour segment. Add custom artwork in `components/studio/scene-art.tsx` and optional alternate controls in `components/studio/lab.tsx`. The timeline remains usable with a native keyboard and with motion switched off.
+
+For a custom homepage animation, add the slug and palette in `components/studio/film/sequence.ts`. Register a Three.js chapter in `film/three/director.ts` and supply a Canvas 2D fallback in `film/scenes.ts`. A chapter builds its objects once using `Kit` and returns a function that updates their poses from progress. Register custom geometry, materials and textures with the kit to release them when the chapter leaves the cache. Avoid adding a second renderer or animation loop. Use the three normalized `cuts` to preview the input, processing and result. Draw the scene from its progress alone so reverse scrolling, narration and keyboard skipping work together. Test the narrow composition separately. Keep an object transition in `bridge` only if the following project still matches. These cuts are visual transitions between independent demos.
+
+The highlights reel is a curated 12-cut edition. Edit the slug and start time pairs in `lib/reel.json`, then run `node scripts/build-reel.mjs` with FFmpeg installed. Rebuild the MP4 whenever its manifest changes. The reel loads only after Play highlights.
+
+Run `npm run test:scenes`, `npm run typecheck`, `npm run build` and `npm run check:performance`. Check the film, list, grid and Space views, mobile controls, caption timing, alternative outcomes, Back, and the project reference in Contact.

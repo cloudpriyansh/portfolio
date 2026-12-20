@@ -46,6 +46,7 @@ export function Journey() {
           <div className="timeline-meta"><span>SEP 2023 — PRESENT</span><span className="current-badge">Current</span></div>
           <h3>Software Engineer&nbsp;— Applied AI</h3><span className="company-link">Bitontree</span>
           <p>Building production AI across analytics, ecommerce, recruitment, and automation. Owning projects from requirement discovery and architecture to deployment and client delivery.</p>
+          <a className="year-proof" href="/projects/growstack/?step=sql"><img loading="lazy" src="/projects/plates/growstack-480.webp" alt="" width={120} height={75}/>Explore my analytics work ↗</a>
           <p>Working directly with stakeholders to connect LLMs, APIs, databases, and cloud services into reliable business workflows.</p>
         </div>
       </article>
@@ -54,7 +55,7 @@ export function Journey() {
         <div className="entry-body">
           <div className="timeline-meta"><span>2021 — 2025</span></div>
           <h3>B.Tech in Information Technology</h3><span className="company-link">Dharmsinh Desai University</span>
-          <p>Building the foundation. CPI: 8.04 / 10.</p>
+          <p>Graduated with a CPI of 8.04 / 10.</p>
         </div>
       </article>
     </div>

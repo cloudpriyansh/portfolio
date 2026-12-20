@@ -29,10 +29,14 @@
 .decisions li::before { content: ''; position: absolute; left: 0; top: .85em; width: 12px; height: 1px; background: var(--accent); }
 .decisions li + li { margin-top: 14px; }
 .body > .boundary { margin-top: 20px; padding-left: 16px; border-left: 2px solid var(--accent); font-size: 15px; }
-.capabilities { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; margin: 26px 0; }
-.capabilities article { padding-top: 16px; border-top: 1px solid var(--line); }
-.capabilities h3 { font: 500 17px/1.3 var(--heading); letter-spacing: -.01em; margin: 0 0 8px; text-wrap: balance; }
-.capabilities p { margin: 0; font-size: 15px; line-height: 1.65; color: var(--muted); }
+.workflows { margin: 24px 0 12px; border-bottom: 1px solid var(--line); }
+.workflows details { border-top: 1px solid var(--line); }
+.workflows summary { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 15px; cursor: pointer; list-style: none; padding: 20px 2px; font: 550 clamp(17px, 1.48vw, 21px)/1.3 var(--heading); letter-spacing: -.025em; color: var(--ink); }
+.workflows summary::-webkit-details-marker { display: none; }
+.workflows summary svg, .workflows summary:hover, .workflows [open] summary { color: var(--accent); }
+.workflows [open] summary svg:last-child { transform: rotate(180deg); }
+.workflows p { margin: 0 0 13px; padding-inline: clamp(0px, 5vw - 22px, 38px); font-size: 16px; color: var(--muted); line-height: 1.68; }
+.workflows p:last-child { margin-bottom: 25px; }
 .source { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; color: var(--accent); }
 .credit { display: block; margin-top: 8px; font-size: 13px; line-height: 1.6; color: var(--muted); }
 
@@ -54,7 +58,6 @@
 }
 @media (max-width: 760px) {
   .body > p, .details p, .decisions li { font-size: 16px; }
-  .capabilities { grid-template-columns: 1fr; gap: 12px; }
 }
 
 /* The sheet close (idea 4): the set's index, the previous drawing and the next one. The close is a named view

@@ -1,0 +1,94 @@
+.paper-flight {
+  position: fixed;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  z-index: 40;
+  pointer-events: none;
+  user-select: none;
+  will-change: transform;
+  color: #286d68;
+}
+.paper-flight * {
+  pointer-events: none !important;
+}
+.paper-flight .paper-craft {
+  position: absolute;
+  left: -60px;
+  top: -60px;
+  width: 120px;
+  height: 120px;
+  will-change: transform;
+}
+.paper-flight svg {
+  overflow: visible;
+  display: block;
+}
+.paper-flight .paper-wake {
+  position: absolute;
+  top: 0;
+  left: 0;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  fill: none;
+  stroke-linecap: round;
+  opacity: 0;
+}
+.paper-wake path:first-child {
+  stroke-width: 8;
+  opacity: 0.1;
+}
+.paper-wake path:last-child {
+  stroke-dasharray: 4 7;
+  opacity: 0.76;
+}
+.paper-flight.is-local {
+  position: absolute;
+  z-index: 3;
+}
+.portrait > .paper-flight.is-local,
+.film-screen > .paper-flight.is-behind {
+  z-index: auto;
+}
+[data-theme='dark'] .paper-flight,
+.film-screen .paper-flight {
+  color: #baf4df;
+}
+[data-theme='dark'] .paper-craft > svg {
+  filter: drop-shadow(0 0 8px #98e7df33);
+}
+.paper-flight:not(.is-sent) .sent-tick {
+  opacity: 0;
+}
+.paper-flight.is-cruising .paper-craft > svg {
+  animation: flight-breeze 3.9s ease-in-out infinite alternate;
+}
+@keyframes flight-breeze {
+  from {
+    transform: translateY(0) rotate(0);
+  }
+  to {
+    transform: translateY(-6px) rotate(3deg);
+  }
+}
+[data-touring='paused'] .paper-flight * {
+  animation-play-state: paused !important;
+}
+@media print, (prefers-reduced-motion: reduce) {
+  .paper-flight {
+    display: none !important;
+  }
+}
+[data-motion='paused'] .paper-flight,
+body:has(dialog[open], .site-header .is-open) .paper-flight {
+  display: none;
+}
+
+html[data-flight] [data-paper-dock] svg,
+[data-message-state='success'] [data-paper-dock] svg {
+  opacity: 0;
+}
+#about .paper-flight.is-behind {
+  z-index: -1;
+}

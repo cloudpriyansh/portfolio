@@ -21,9 +21,9 @@ type Props = Omit<ComponentProps<typeof Link>, 'href' | 'onNavigate'> & {
 const BUDGET = 450;   // ms the new view may wait for covers and the loop hand-off
 const GIVE_UP = 1200; // ms before a slow route skips the transition
 
-const plateIn = (scope: Element | null) => scope?.querySelector<HTMLElement>('figure.project-visual') ?? null;
+const plateIn = (scope: Element | null) => scope?.querySelector<HTMLElement>('figure.project-visual,[data-film-art],.space-world figure') ?? null;
 // Rendering (and so requestAnimationFrame) is suspended while a view transition waits for
-// its update callback: poll with timers until the stack or rail has scrolled the card on screen.
+// its update callback: poll with timers until the work selector has scrolled the card on screen.
 const onScreen = (target: Element, ms: number) => new Promise<void>(done => {
   const until = performance.now() + ms;
   const check = () => {
@@ -36,10 +36,7 @@ const within = (ms: number, work: Promise<unknown>) => Promise.race([work, new P
 
 /** Covers in and around the destination are decoded before the new view is captured. */
 function decodeCovers(target: Element) {
-  const rail = target.closest('[data-rail-track]');
-  const scope = rail ? Array.from(rail.children).filter(item => Math.abs(Array.prototype.indexOf.call(rail.children, item) - Array.prototype.indexOf.call(rail.children, target)) <= 1)
-    : target.closest('[data-project-stack]') ? [target.closest('[data-project-stack]')!] : [target];
-  const images = scope.flatMap(node => Array.from(node.querySelectorAll<HTMLImageElement>('img[data-project-image]')));
+  const images=Array.from(target.querySelectorAll<HTMLImageElement>('img[data-project-image]'));
   return Promise.all(images.map(image => { image.loading = 'eager'; return image.decode().catch(() => {}); }));
 }
 
@@ -76,8 +73,8 @@ function animatePages() {
 export function ProjectLink({ slug, returning = false, onPointerEnter, ...props }: Props) {
   const router = useRouter();
   const navigating = useRef(false);
-  const href = returning ? '/#' + slug : '/projects/' + slug + '/';
-  const card = '#' + slug + '[data-project-step]';
+  const href = returning ? '/?work=' + encodeURIComponent(slug) + '#work' : '/projects/' + slug + '/';
+  const card = '#' + slug + '[data-project-step],#work-stage[data-selected="' + slug + '"]';
   const detail = 'main[data-project-detail="' + slug + '"]';
 
   return <Link {...props} href={href} onPointerEnter={event => { router.prefetch(href); onPointerEnter?.(event); }} onNavigate={event => {
@@ -95,6 +92,16 @@ export function ProjectLink({ slug, returning = false, onPointerEnter, ...props 
       element.style.viewTransitionName = value;
       named.push(element);
     };
+    const adjacent=Array.from(source?.closest('.covers')?.querySelectorAll<HTMLElement>('figure')||[]);
+    if(adjacent.length){
+      const rect=plate.getBoundingClientRect();
+      for(const neighbor of adjacent){
+        if(neighbor===plate)continue;
+        const box=neighbor.getBoundingClientRect();
+        if(box.bottom<0||box.top>innerHeight)continue;
+        neighbor.animate([{transform:'none'},{transform:'translate('+((box.left-rect.left)*.1)+'px,'+((box.top-rect.top)*.1)+'px) scale(.94)',opacity:.3}],{duration:260,easing:EASE.out});
+      }
+    }
     name(plate, 'project-art');
     // The header is the same on both pages: keep it still instead of crossfading it with the page.
     name(document.querySelector<HTMLElement>('.site-header'), 'site-header');
@@ -105,7 +112,7 @@ export function ProjectLink({ slug, returning = false, onPointerEnter, ...props 
       const arrive = async (target: Element) => {
         arrived = true;
         observer.disconnect();
-        // Home: let the stack or rail scroll the card into place before measuring and capturing.
+        // Home: let the work selector scroll the card into place before measuring and capturing.
         if (returning) await onScreen(target, 200);
         await within(BUDGET - (performance.now() - started), Promise.all([decodeCovers(target), handOff(source, target)]));
         name(plateIn(target), 'project-art');
@@ -119,7 +126,7 @@ export function ProjectLink({ slug, returning = false, onPointerEnter, ...props 
         const target = !arrived && document.querySelector(returning ? card : detail);
         if (target) void arrive(target);
       });
-      observer.observe(document.body, { childList: true, subtree: true });
+      observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['id','data-selected'] });
       // A slow route should never leave the current screen frozen.
       const timeout = window.setTimeout(() => {
         observer.disconnect();
@@ -130,7 +137,11 @@ export function ProjectLink({ slug, returning = false, onPointerEnter, ...props 
     }));
     transition.ready.then(animatePages, () => {});
     void transition.finished.finally(() => {
-      named.forEach(element => element.style.removeProperty('view-transition-name'));
+      named.forEach(element => {
+        element.style.removeProperty('view-transition-name');
+        const id=element.closest('.covers article')?.id;
+        if(id)element.style.viewTransitionName='cover-'+id;
+      });
       navigating.current = false;
     });
   }} />;

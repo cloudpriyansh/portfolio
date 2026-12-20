@@ -21,20 +21,18 @@ type Mark = { at: number; phrase: string; range: Range | null; lines: HTMLElemen
 /** What each step frames: CSS selectors (several are joined into one window). Default: the step's target. */
 const FRAMES: Record<string, { frame: string; phone?: string }> = {
   'tour-hero': { frame: '#main .hero-copy, #main .hero-stage', phone: '#main .hero-stage' },
-  'tour-more': { frame: '#more-work > *' },
   'tour-about': { frame: '#about [class*="aboutGrid"]' },
-  'tour-toolkit': { frame: '#toolkit header' },
+  'tour-toolkit': { frame: '#toolkit header, #toolkit .stack-board' },
   'tour-experience': { frame: '#experience' },
   'tour-contact': { frame: '#contact > div' },
 };
 
 /** Ink underlines: when the voice reaches the first word, the page phrase (inside the frame) is underlined. */
 const MARKS: Record<string, [said: string, page: string][]> = {
-  'tour-hero': [['full-stack', 'full-stack and Applied AI engineer'], ['web', 'web products'], ['multi-agent', 'multi-agent systems'], ['interface', 'From the interface to the API.']],
+  'tour-hero': [['Priyansh','Priyansh'],['full-stack','Full-stack'],['web','web products']],
   'tour-growstack': [['Python', 'Python analytics backend'], ['ClickHouse', 'ClickHouse filters'], ['three-hundred-million-record', '300M+ record architecture']],
   'tour-urecruits': [['multi-agent', 'multi-agent service'], ['routes', 'routes recruiter requests'], ['specialist', 'specialist agents']],
   'tour-zyberon': [['Shopify', 'Shopify-focused SaaS platform'], ['support', 'customer support'], ['profit', 'profit analysis']],
-  'tour-more': [['voice', 'AI Voice Agent'], ['document', 'MyChatPDF']],
   'tour-about': [['interface', 'the interface'], ['services', 'the systems'], ['intelligence', 'the intelligence']],
   'tour-toolkit': [['whole', 'The whole stack.'], ['interfaces', 'Frontend'], ['services', 'Backend'], ['applied', 'Applied AI']],
   'tour-experience': [['September', 'SEP 2023 — PRESENT'], ['engineer', 'Software Engineer — Applied AI'], ['discovery', 'requirement discovery']],
@@ -177,7 +175,7 @@ export class TourCamera {
     const target = document.querySelector<HTMLElement>(step.target);
     if (!target) return;
     const spec = FRAMES[step.id];
-    const selector = spec ? (phone() && spec.phone ? spec.phone : spec.frame) : step.project !== undefined ? `${step.target} [data-project-card]` : step.target;
+    const selector = spec ? (phone() && spec.phone ? spec.phone : spec.frame) : step.target;
     this.frames = Array.from(document.querySelectorAll<HTMLElement>(selector));
     if (!this.frames.length) this.frames = [target];
     // The landing never replays an entrance: whatever waits to reveal in the target shows now.
@@ -186,19 +184,17 @@ export class TourCamera {
 
     const { top: availTop, bottom: availBottom } = this.area();
     document.documentElement.style.scrollPaddingBottom = `${innerHeight - availBottom + 10}px`;
-    const box = union(this.frames) ?? union([target])!;
     const room = availBottom - availTop;
+    if (step.project) target.style.setProperty('--tour-room', (room-2*this.padding())+'px');
+    const box = union(this.frames) ?? union([target])!;
     this.crop = step.project !== undefined ? null : this.cropFor(step, box);
     // The window's own top and height: the frame (padded) or its crop, centred in the room when it is shorter.
     const view = this.crop ?? { top: -this.padding(), bottom: box.h + this.padding() };
-    const destination = step.project !== undefined
-      ? target.getBoundingClientRect().top + scrollY - availTop
-      : box.y + view.top + scrollY - availTop - Math.max(0, (room - (view.bottom - view.top)) / 2);
+    const destination = box.y + view.top + scrollY - availTop - Math.max(0, (room - (view.bottom - view.top)) / 2);
     const far = Math.abs(destination - scrollY) > innerHeight * 1.5;
     const behavior: ScrollBehavior = still || far ? 'instant' : scrollBehavior();
     const go = () => {
-      if (step.project !== undefined) dispatchEvent(new CustomEvent('portfolio:show-project', { detail: { index: step.project, behavior } }));
-      else scrollTo({ top: Math.max(0, destination), behavior });
+      scrollTo({ top: Math.max(0, destination), behavior });
     };
 
     this.travelling = true;

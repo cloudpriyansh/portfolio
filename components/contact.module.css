@@ -38,7 +38,7 @@
 .note { display:flex; justify-content:space-between; gap:12px; margin-top:8px; font-size:12px; line-height:1.5; color:var(--muted); }.field:has(:user-invalid) .note { color:var(--warn); }.count { font-variant-numeric:tabular-nums; }
 .actions { display:flex; align-items:center; gap:20px; justify-content:space-between; }.actions p { font-size:12px; line-height:1.7; color:var(--muted); max-width:220px; margin:0; }
 .send { display:flex; align-items:center; gap:14px; }
-.penEnd { width:9px; height:9px; flex-shrink:0; border-radius:50%; background:var(--accent); box-shadow:0 0 0 4px color-mix(in srgb,var(--accent) 20%,transparent); }
+.dock { width:54px; height:42px; flex-shrink:0; display:grid;place-items:center;color:var(--accent) }
 .send button { display:inline-flex; align-items:center; justify-content:center; gap:12px; min-height:50px; border:0; border-radius:8px; background:var(--accent); color:var(--bg); padding:15px 20px; font:500 14px var(--sans); cursor:pointer; white-space:nowrap; transition:transform var(--dur-quick) var(--ease-out),box-shadow var(--dur-quick) var(--ease-out); }
 .send button svg { transition:transform var(--dur-quick) var(--ease-out); }
 .send button:hover:not(:disabled) { transform:translateY(calc(var(--lift) * -1)); box-shadow:0 12px 24px -14px color-mix(in srgb,var(--accent) 80%,transparent); }.send button:hover:not(:disabled) svg { transform:translate(2px,-2px); }
@@ -49,14 +49,13 @@
 .stamp { display:inline-block; padding:1px 10px; border:var(--stroke-ink) solid currentColor; border-radius:4px; font:700 12px/1.7 var(--sans); letter-spacing:1.6px; text-transform:uppercase; transform:rotate(-4deg); animation:stamp var(--dur-base) var(--ease-out) both; }
 @keyframes stamp { from { opacity:0; transform:rotate(-4deg) scale(1.4); } }
 .spinner { animation:spin 1s linear infinite; }@keyframes spin { to { transform:rotate(360deg); } }
-/* Entrance: outline ink first, then the fields 1 → 6 a stagger apart, then the pen settles by Send. */
+/* Entrance: outline ink first, then the fields 1 → 6 a stagger apart. */
 .field,.actions { transition:opacity var(--dur-enter) var(--ease-out),transform var(--dur-enter) var(--ease-out); transition-delay:calc(var(--reveal-delay,0ms) + var(--dur-base) + var(--i,0) * var(--stagger)); }
-.penEnd { transition:transform var(--dur-base) var(--ease-out) calc(var(--reveal-delay,0ms) + var(--dur-scene)); }
 :global(html:not([data-motion=paused])) .form:global(.will-reveal):not(:global(.revealed)) :is(.field,.actions) { opacity:0; transform:translateY(var(--rise)); }
 :global(html:not([data-motion=paused])) .form:global(.will-reveal):not(:global(.revealed)) .outline rect { stroke-dashoffset:1; }
-:global(html:not([data-motion=paused])) .form:global(.will-reveal):not(:global(.revealed)) .penEnd { transform:scale(0); }
 :global(html:not([data-motion=paused])) .form:global(.revealed) .outline rect { animation:outline var(--dur-scene) var(--ease-inout) both; animation-delay:var(--reveal-delay,0ms); }
 @keyframes outline { from { stroke-dashoffset:1; } }
 @media(max-width:850px) { .grid { grid-template-columns:1fr; row-gap:35px; }.section { padding:28px 0 64px; }.intro > p { max-width:550px; } }
 @media(max-width:500px) { .row { grid-template-columns:1fr; gap:0; }.form { padding:22px; }.actions { align-items:stretch; flex-direction:column; gap:10px; }.actions p { max-width:100%; }.send button { flex:1; }.intro h2 { font-size:49px; } }
 @media(prefers-reduced-motion:reduce) { .spinner { animation:none; } }
+@media (min-width:851px) and (max-width:1040px){.actions{flex-wrap:wrap}}

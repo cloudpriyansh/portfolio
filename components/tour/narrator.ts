@@ -72,12 +72,16 @@ class Narrator {
   }
 
   setRate(rate: number) {
+    const timed = this.state.mode === "silent" && !this.state.paused;
+    if(timed)this.pause();
     this.set({ rate });
+    if(timed)this.resume();
     if (this.audio) this.audio.playbackRate = rate;
   }
 
   setMuted(muted: boolean) {
     this.set({ muted });
+    if (this.audio && this.state.mode === "audio") { this.audio.muted=muted; return; }
     if (!this.line || !this.state.speaking) return;
     if (this.state.paused) { this.restartOnResume = true; return; }
     this.play(this.line, this.onEnd ?? undefined);
@@ -110,6 +114,7 @@ class Narrator {
   private playAudio(id: string, token: number, finish: () => void) {
     if (!this.audio) this.audio = new Audio();
     const audio = this.audio;
+    audio.muted=this.state.muted;
     audio.src = `${CLIP_BASE}/${id}.mp3`;
     audio.playbackRate = this.state.rate;
     audio.preservesPitch = true;

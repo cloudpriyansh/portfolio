@@ -1,0 +1,245 @@
+body:has(.lab[open]) {
+  overflow: hidden;
+}
+.lab {
+  position: fixed;
+  inset: 0;
+  padding: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  max-height: 91svh;
+  width: min(96vw, 1050px);
+  margin: auto;
+  background: var(--bg);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 20px;
+}
+.lab::backdrop {
+  background: #061e19bf;
+  backdrop-filter: blur(10px);
+}
+.lab article {
+  padding: clamp(16px, 3vw, 40px);
+}
+.lab header,
+.lab .choices,
+.lab button,
+.lab a {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.lab header {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  background: var(--bg);
+  padding: 6px 0;
+  justify-content: space-between;
+  flex-wrap: nowrap;
+  margin-bottom: 20px;
+}
+.lab-grid,
+.compare-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4%;
+  align-items: center;
+}
+.lab h2 {
+  font: 700 clamp(29px, 3.3vw, 46px)/1.04 var(--heading);
+  letter-spacing: -0.05em;
+  margin-bottom: 15px;
+  white-space: normal;
+}
+.lab h3 {
+  font: 700 23px/1.2 var(--heading);
+  margin: 24px 0 16px;
+  letter-spacing: -0.04em;
+}
+.lab :is(p, blockquote, details, label) {
+  line-height: 1.55;
+  font-size: 16px;
+  margin: 14px 0;
+  color: var(--ink);
+  min-height: 0;
+}
+.lab button {
+  font: 600 14px var(--sans) !important;
+  cursor: pointer;
+  color: inherit;
+  background: var(--bg);
+  border-radius: 40px;
+  border: 1px solid var(--line);
+  min-height: 40px;
+  padding: 8px 14px;
+}
+.lab button:is(:hover, [aria-pressed='true']) {
+  background: var(--accent);
+  color: var(--bg);
+}
+.lab .choices {
+  margin: 12px 0;
+}
+.lab .what {
+  border-color: var(--accent);
+}
+.lab a {
+  font-size: 15px;
+  color: var(--accent);
+  font-weight: 700;
+  margin-top: 20px;
+}
+.lab input {
+  display: block;
+  width: 100%;
+  accent-color: var(--accent);
+  cursor: ew-resize;
+  min-height: 24px;
+}
+.bench {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  position: relative;
+  border-radius: 18px;
+  background:
+    radial-gradient(ellipse, #7a978055, #1e503509), linear-gradient(90deg, var(--line) 1px, transparent 1px),
+    linear-gradient(var(--line) 1px, transparent 1px);
+  background-size:
+    auto,
+    23px 23px,
+    23px 23px;
+}
+.bench .orb {
+  width: 100%;
+  display: grid;
+  place-items: center;
+}
+.bench .face {
+  box-shadow:
+    inset 0 0 10px #08281c,
+    0 0 0 5px #e3e0d1,
+    0 0 0 7px #9e9e8f,
+    0 12px 23px #081f1944;
+}
+.bench .cutaway {
+  position: relative;
+  width: 86%;
+  height: 84%;
+  perspective: 900px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.bench .cutaway button {
+  display: grid;
+  place-items: center;
+  position: relative;
+  width: 90%;
+  flex: 1;
+  border-radius: 14px;
+  background: linear-gradient(145deg, #e0efd9ed, #91b7a5f5);
+  color: #173e31;
+  border: 1px solid white;
+  transform: rotateX(43deg) rotateZ(-11deg);
+  box-shadow:
+    0 7px #658279,
+    0 8px #032816,
+    0 20px 25px #001e1938;
+  transition: transform 0.45s var(--ease-spring);
+}
+.bench .cutaway button[aria-pressed='true'] {
+  transform: translateZ(58px) translateX(7%) rotateX(16deg) rotateZ(-3deg);
+  background: #194532;
+  color: #e6fad0;
+  z-index: 2;
+}
+.cutaway span {
+  font: 650 12px var(--sans);
+  text-transform: uppercase;
+  letter-spacing: 0.16em;
+}
+.cutaway b {
+  font-size: clamp(17px, 1.6vw, 24px);
+}
+.cutaway i {
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  background: #e77634;
+  border: 2px solid #fc9;
+  box-shadow: 0 0 5px coral;
+  border-radius: 50%;
+  left: 6%;
+  top: 48%;
+}
+.compare {
+  margin-top: 24px;
+  border-top: 1px solid var(--line);
+}
+.compare-grid section {
+  border: 1px solid var(--line);
+  padding: 15px;
+  border-radius: 12px;
+  align-self: stretch;
+}
+.lab .compare-tabs {
+  display: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-motion='paused']) .compare-grid p {
+    animation: catch 0.4s both;
+  }
+  .compare-grid p:nth-child(3) {
+    animation-delay: 0.28s !important;
+  }
+  .compare-grid p:nth-child(4) {
+    animation-delay: 0.5s !important;
+  }
+}
+@media (max-width: 760px) {
+  .lab-grid,
+  .compare-grid {
+    grid-template-columns: 1fr;
+    gap: 22px;
+  }
+  .bench {
+    width: min(100%, 32svh);
+    margin: auto;
+  }
+  .bench:has(.cutaway) {
+    width: 100%;
+    aspect-ratio: auto;
+  }
+  .bench .cutaway {
+    height: auto;
+    width: 100%;
+    gap: 4px;
+  }
+  .lab .bench .cutaway button {
+    transform: none;
+    box-shadow: 0 3px #7a9585;
+  }
+  .lab .compare-tabs {
+    display: flex;
+  }
+  .compare-grid [data-active='false'] {
+    display: none;
+  }
+  .lab h2 {
+    font-size: 26px;
+  }
+  .lab .choices {
+    gap: 5px;
+  }
+  .lab button {
+    font-size: 13px !important;
+    padding: 7px 10px;
+  }
+  .lab .eyebrow {
+    font-size: 10px;
+  }
+}

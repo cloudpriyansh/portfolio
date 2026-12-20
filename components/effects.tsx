@@ -19,7 +19,6 @@ export function Effects() {
   useEffect(() => {
     const root = document.documentElement;
     const reduce = matchMedia('(prefers-reduced-motion: reduce)');
-    const hover = matchMedia('(hover: hover) and (pointer: fine)');
     const saveData = Boolean((navigator as Navigator & { connection?: Connection }).connection?.saveData);
     const stopped = () => reduce.matches || root.dataset.motion === 'paused';
     let scrollFrame = 0;
@@ -62,6 +61,14 @@ export function Effects() {
       target?.querySelectorAll('.will-reveal:not(.revealed)').forEach((el, index) => show(el, index));
     };
     document.addEventListener('click', renderAll, true);
+    // A native anchor creates an entry with null state. Let the App Router
+    // register that same entry so Back from a project restores the home route.
+    const registerAnchor = () => {
+      if (history.state === null && location.pathname === pathname) {
+        history.replaceState({}, '', location.href);
+      }
+    };
+    window.addEventListener('hashchange', registerAnchor);
 
     // The header's ruler draws reading progress in CSS where scroll timelines exist (the bar is hidden there),
     // so this fallback only runs elsewhere. The page height is measured on resize, never per scroll frame:
@@ -76,23 +83,10 @@ export function Effects() {
     const onScroll = () => { if (!cssProgress && !scrollFrame) scrollFrame = requestAnimationFrame(paintScroll); };
     const onResize = () => { maxScroll = root.scrollHeight - innerHeight; onScroll(); };
 
-    // Plate loops: the source loads only when a plate is about to play.
-    // `view` loops play while mostly on screen and not under another sheet ([data-covered]);
-    // `rail` loops while their card is the focused sheet ([data-current], after the rail settles)
-    // or, in the wide grid, while hovered; `hover` loops on hover or focus. Losing a condition
-    // pauses in place: the loop keeps .playing and holds its frame, so poster and video never
-    // show at once. Only a plate that leaves the screen rewinds (to frame 0, the poster).
+    // Project page plate, suspended when the interactive sample covers it.
     const videos = Array.from(document.querySelectorAll<HTMLVideoElement>('video[data-plate-video]'));
     const seen = new Map<HTMLVideoElement, number>();
-    const hovered = new Set<HTMLVideoElement>();
-    const settling = new Map<HTMLVideoElement, number>();
-    const wanted = (video: HTMLVideoElement) => {
-      if (stopped() || saveData || document.hidden) return false;
-      const ratio = seen.get(video) ?? 0;
-      if (video.dataset.plateVideo === 'view') return ratio >= .6 && !video.closest('[data-covered]');
-      if (video.dataset.plateVideo === 'rail') return ratio > 0 && (!!video.closest('[data-current]') || (hovered.has(video) && !!video.closest('[data-mode=grid]')));
-      return ratio > 0 && hovered.has(video);
-    };
+    const wanted=(video:HTMLVideoElement)=>!stopped()&&!saveData&&!document.hidden&&!video.hasAttribute('data-covered')&&(seen.get(video)??0)>=.6;
     const play = (video: HTMLVideoElement) => {
       if (!video.src) video.src = video.dataset.src!;
       // A loop that is not showing starts from frame 0, the poster (a hand-off from another page keeps its time).
@@ -107,14 +101,10 @@ export function Effects() {
     const sync = () => videos.forEach(video => {
       if (stopped()) return rewind(video);
       if (!wanted(video)) {
-        clearTimeout(settling.get(video)); settling.delete(video);
         if (!video.paused) video.pause();
         return;
       }
-      if (!video.paused || settling.has(video)) return;
-      // The focused rail sheet waits for the rail to come to rest before it decodes its loop.
-      if (video.dataset.plateVideo !== 'rail' || hovered.has(video)) return play(video);
-      settling.set(video, window.setTimeout(() => { settling.delete(video); if (wanted(video)) play(video); }, 250));
+      if(video.paused)play(video);
     });
     const inView = new IntersectionObserver(entries => {
       entries.forEach(entry => {
@@ -124,33 +114,11 @@ export function Effects() {
       });
       sync();
     }, { threshold: [0, .6] });
-    // Sheets covering each other and the rail's focus arrive as attributes (project-scroll.tsx, rail-scroll.tsx).
-    const marks = new MutationObserver(sync);
-    marks.observe(document.body, { subtree: true, attributes: true, attributeFilter: ['data-covered', 'data-current', 'data-mode'] });
-    const hoverCleanups = videos.map(video => {
+    const marks=new MutationObserver(sync);
+    videos.forEach(video=>{
       inView.observe(video);
-      if (video.dataset.plateVideo === 'view') return () => {};
-      const card = video.closest<HTMLElement>('a') ?? video.parentElement!;
-      let intent = 0;
-      const start = () => { intent = 0; hovered.add(video); sync(); };
-      // A real pointer movement that rests on the card. Cards sliding under a
-      // still cursor while the page scrolls never load their loop.
-      const move = (event: PointerEvent) => {
-        if (!hover.matches || hovered.has(video) || intent || (!event.movementX && !event.movementY)) return;
-        intent = window.setTimeout(start, 220);
-      };
-      const leave = () => { clearTimeout(intent); intent = 0; if (hovered.delete(video)) sync(); };
-      card.addEventListener('pointermove', move, { passive: true });
-      card.addEventListener('pointerleave', leave);
-      card.addEventListener('focusin', start);
-      card.addEventListener('focusout', leave);
-      return () => {
-        clearTimeout(intent);
-        card.removeEventListener('pointermove', move); card.removeEventListener('pointerleave', leave);
-        card.removeEventListener('focusin', start); card.removeEventListener('focusout', leave);
-      };
+      marks.observe(video,{attributes:true,attributeFilter:['data-covered']});
     });
-    hoverCleanups.push(() => { marks.disconnect(); settling.forEach(timer => clearTimeout(timer)); });
 
     const onPreference = () => {
       if (stopped()) document.querySelectorAll('.will-reveal').forEach(el => el.classList.add('revealed'));
@@ -174,9 +142,10 @@ export function Effects() {
     onPreference();
     return () => {
       document.removeEventListener('click', renderAll, true);
+      window.removeEventListener('hashchange', registerAnchor);
       document.removeEventListener('visibilitychange', onPageVisibility);
       reveal.disconnect(); inView.disconnect(); preferences.disconnect();
-      hoverCleanups.forEach(cleanup => cleanup());
+      marks.disconnect();
       videos.forEach(video => video.pause());
       cancelAnimationFrame(scrollFrame);
       reduce.removeEventListener('change', onPreference);

@@ -1,3 +1,4 @@
+import { scenes } from '@/lib/scenes';
 import { Fragment, type CSSProperties } from 'react';
 import { architectures, type Architecture } from '@/lib/narration';
 import { projects } from '@/lib/content';
@@ -120,6 +121,7 @@ function Drawing({ arch, layout, mode, slug }: { arch: Architecture; layout: Lay
           style={{ left: pct(nd.box.x / layout.vw * 100), top: pct(nd.box.y / layout.vh * 100),
             width: pct(nd.box.w / layout.vw * 100), height: pct(nd.box.h / layout.vh * 100),
             ...r(inkR(i, .55, 1.05), cover(nd.box.y, 22, nd.box.y, 40)) } as Vars}>
+          {scenes[slug]&&<button className="arch-target" aria-label={'Play chapter for '+nd.label} data-node-step={Math.max(0,scenes[slug].chapters.indexOf(arch.steps.findIndex(s=>s.nodes.includes(nd.id))))} data-node-band={arch.steps.findIndex(s=>s.nodes.includes(nd.id))}/>}
           <span className={styles.kind}>{KIND[nd.kind]}</span>
           <span className={styles.label}>{nd.label}</span>
           {nd.note && <span className={styles.note}>{nd.note}</span>}

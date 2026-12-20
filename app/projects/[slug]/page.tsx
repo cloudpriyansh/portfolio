@@ -1,3 +1,8 @@
+import { ZyberonWorkflows } from '@/components/project-sheet/zyberon';
+import {Result} from '@/components/studio/result';
+import { Inspect } from '@/components/studio/inspect';
+import { scenes } from '@/lib/scenes';
+import { architectures } from '@/lib/narration';
 import type { CSSProperties } from 'react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
@@ -59,6 +64,8 @@ export default async function ProjectPage({ params }: Props) {
   if (!set) notFound();
   const { current: { project, no }, prev, next, of } = set;
   // Each project explains itself in its narrated live preview.
+  const item={id:slug,name:project.name,title:project.title,technologies:project.technologies,no,poster:'/projects/plates/'+slug+'-480.webp'};
+  const scene=scenes[slug];
   const chapters = previewNarration[project.id];
   const minutes = chapters && narrationMinutes(chapters, 'walkthrough');
   const caseStudy = project.caseStudy;
@@ -90,7 +97,7 @@ export default async function ProjectPage({ params }: Props) {
       <section className={styles.hero} aria-labelledby="project-title">
         <div className={`${styles.cell} ${styles.plate}`} style={cell(0)}>
           <span className={styles.label}>Fig. {no}.1 · Plate</span>
-          <div className={styles.heroMount}><ProjectVisual id={project.id} priority sizes={HERO_SIZES}/></div>
+          <div className={styles.heroMount}><ProjectVisual id={project.id} priority sizes={HERO_SIZES}/><Result item={item}/></div>
         </div>
         <div className={styles.titleCol}>
           <div className={`${styles.cell} ${styles.head}`} style={cell(1)}>
@@ -98,7 +105,8 @@ export default async function ProjectPage({ params }: Props) {
             <h1 id="project-title" data-project-name className={project.name.length > 24 ? styles.long : undefined}>{project.name}<span className="accent">.</span></h1>
             {/* System plates print this headline on the plate already (remotion/SystemPlate.tsx): say it once. */}
             {previews[project.id] && <p className={styles.tagline}>{project.title}</p>}
-            <p className={styles.summary}>{project.description}</p>
+            <p className={styles.summary}>{scene?.result || project.description}</p>
+            <div className="case-controls"><a className="inspect" href="#walkthrough">Try demo ↓</a><Inspect item={item} arch={architectures[slug]}/></div>
           </div>
           <div className={styles.cells}>
             <div className={styles.cell} style={cell(2)}><span className={styles.label}>Discipline</span><span className={styles.value}>{project.category}</span></div>
@@ -115,20 +123,16 @@ export default async function ProjectPage({ params }: Props) {
         </div>
       </section>
 
-      <DemoLauncher slug={project.id} name={project.id === 'urecruits' ? 'uR Agent' : project.name}
+      <DemoLauncher number={no} slug={project.id} name={project.id === 'urecruits' ? 'uR Agent' : project.name}
         chapters={chapters} minutes={minutes} next={{ id: next.project.id, name: next.project.name }}/>
 
       {/* The spec sheet: one grid for the whole case study, the label column beside the body column. */}
       <div className={spec.sheet}>
-        {project.id === 'zyberon' && <SpecSection id="product-title" refNo={ref()} eyebrow="THE PRODUCT" title="One workspace. A connected AI workforce.">
-          <p>Zyberon brings Shopify workflows together across marketing, customer service, and business operations.</p>
-          <div className={spec.capabilities}>
-            <article><h3>Creative & campaigns</h3><p>Generate image and video ads, build Meta campaigns from product links, and plan social content.</p></article>
-            <article><h3>Store experiences</h3><p>Create pages, quiz funnels, and lifecycle emails, with customer support informed by Shopify order context.</p></article>
-            <article><h3>Business intelligence</h3><p>Research products, track profit, and coordinate tasks across the store’s AI tools.</p></article>
-          </div>
+        {project.id === 'zyberon' && <SpecSection id="product-title" refNo={ref()} sticky eyebrow="HOW WE BUILT IT" title={<>Nine workflows for <span className="accent-serif">Shopify stores.</span></>}>
+          <p>I built these nine tools on n8n. A Shopify store owner can take a product from a supplier link to a published page, prepare ads, answer customers and see how much profit each sale brings in.</p>
+          <ZyberonWorkflows/>
           <a href="https://zyberon.ai/" target="_blank" rel="noopener noreferrer" className={spec.source}>Explore Zyberon <ArrowUpRight size={16}/></a>
-          <small className={spec.credit}>Product overview and brand logo sourced from Zyberon’s official website.</small>
+          <small className={spec.credit}>Brand logo from Zyberon’s official website.</small>
         </SpecSection>}
         <SpecSection id="overview-title" refNo={ref()} sticky eyebrow={caseStudy?.role ? 'MY CONTRIBUTION' : 'PROJECT OVERVIEW'}
           title={<>Behind the <span className="accent-serif">build.</span></>} className="project-overview">
@@ -151,6 +155,11 @@ export default async function ProjectPage({ params }: Props) {
         </>}
       </div>
 
+      <nav className="next-case" aria-label="Continue exploring">
+        <ProjectLink returning slug={slug}>← All work</ProjectLink>
+        {scene&&<Link href={'/projects/'+scene.related+'/'+(scene.group==='Workflows'&&scene.related.includes('social')?'?message=0#compare':'')}>{scene.link} ↗</Link>}
+        <Link href={'/?project='+slug+'#contact'}>Discuss a similar build ↗</Link>
+      </nav>
       <SheetClose current={set.current} prev={prev} next={next} of={of}/>
     </main>
     <SiteFooter close={{ label: `No. ${no} · ${project.name}`, line: <>{tagline.lead} <span className="accent-serif">{tagline.last}</span></> }}

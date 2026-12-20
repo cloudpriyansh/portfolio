@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react';
 import { ArrowUpRight, Mail, LoaderCircle, ChevronDown } from 'lucide-react';
+import { cue } from './studio/sound';
 import { profile } from '@/lib/content';
 import { SheetHead } from './sheet-head';
 import styles from './contact.module.css';
@@ -18,7 +19,26 @@ function Field({ n, label, optional, hint, hintId, note, children }: { n: number
   </label>;
 }
 
-export function Contact() {
+// Keep a draft only in this tab's memory across Next.js route changes.
+let draft:Record<string,string>={};
+export function Contact({subjects}:{subjects:{id:string;name:string}[]}) {
+  const [context,setContext]=useState('');
+  const subject=subjects.find(s=>s.id===context);
+  const prefix=subject?'About '+subject.name+'\n\n':'';
+  useEffect(()=>{
+    const node=form.current!;
+    const url=new URL(location.href);
+    setContext(url.searchParams.get('project')||'');
+    for(const [field,value] of Object.entries(draft)){
+      const el=node.elements.namedItem(field);
+      if(el instanceof HTMLInputElement||el instanceof HTMLTextAreaElement||el instanceof HTMLSelectElement)el.value=value;
+    }
+    setCount(draft.message?.length||0);
+    const save=()=>{draft=Object.fromEntries([...new FormData(node)].filter(([k])=>k!=='website').map(([k,v])=>[k,String(v)]));};
+    const clear=(e:MouseEvent)=>{if((e.target as Element)?.closest('a[href="#contact"]'))setContext('');};
+    node.addEventListener('input',save);document.addEventListener('click',clear);
+    return ()=>{node.removeEventListener('input',save);document.removeEventListener('click',clear);};
+  },[]);
   const [status, setStatus] = useState<'idle' | 'sending' | 'success' | 'error'>('idle');
   const [error, setError] = useState('');
   const [count, setCount] = useState(0);
@@ -57,10 +77,13 @@ export function Contact() {
     busy.current = true; setStatus('sending'); setError('');
     const form = event.currentTarget; const data = Object.fromEntries(new FormData(form));
     try {
+      data.message=prefix+data.message;
+      if(data.message.length>MAX_MESSAGE)throw new Error('Please shorten the message or remove the project suggestion.');
       const response = await fetch('/api/contact', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data), signal: AbortSignal.timeout(20000) });
       const result = await response.json();
-      if (!response.ok) throw new Error(result.error || 'Your message could not be sent. Please try again or email me directly.');
-      setStatus('success'); form.reset(); setCount(0);
+      if (!response.ok || result?.ok !== true) throw new Error(result?.error || 'Your message could not be sent. Please try again or email me directly.');
+      if (form.isConnected) dispatchEvent(new Event('portfolio:message-sent'));
+      setStatus('success'); draft={}; form.reset(); setCount(0);setContext('');cue('done');
     } catch (err) { setStatus('error'); setError(err instanceof Error && err.name === 'TimeoutError' ? 'The request timed out. Please email me directly if you do not receive a reply.' : err instanceof Error ? err.message : 'Please try again or email me directly.'); }
     finally { busy.current = false; }
   }
@@ -74,7 +97,7 @@ export function Contact() {
       <a className={`${styles.email} draw-link`} data-reveal href={`mailto:${profile.email}`}><Mail size={19}/><span>{profile.email}</span></a>
       <a className={`${styles.linkedin} draw-link`} data-reveal href={profile.linkedin} target="_blank" rel="noopener noreferrer"><span>Connect on LinkedIn</span><ArrowUpRight size={17}/></a>
     </div>
-    <form ref={form} className={styles.form} data-reveal onSubmit={submit} aria-busy={status === 'sending'}>
+    <form data-message-state={status} onInput={()=>{if(status==='success')setStatus('idle');}} ref={form} className={styles.form} data-reveal onSubmit={submit} aria-busy={status === 'sending'}>
       <span ref={lamp} className={styles.lamp} aria-hidden="true"/>
       <svg className={styles.outline} aria-hidden="true"><rect pathLength={1}/></svg>
       <div className={styles.row}>
@@ -83,15 +106,16 @@ export function Contact() {
       </div>
       <Field n={3} label="Company or team" optional><input name="company" autoComplete="organization" maxLength={120} placeholder="Your company, startup, or team"/></Field>
       <Field n={4} label="What can I help with?" optional><select name="projectType" defaultValue=""><option value="" disabled>Select a project type</option><option>Full-stack development</option><option>AI agents & RAG</option><option>Automation & integrations</option><option>Something else</option></select><ChevronDown className={styles.chevron} size={18} aria-hidden="true"/></Field>
-      <Field n={5} label="Tell me about your project" note={<span className={styles.note}><span id="contact-message-note">At least {MIN_MESSAGE} characters.</span><span className={styles.count} aria-hidden="true">{count < MIN_MESSAGE ? `${count} / ${MIN_MESSAGE} min` : `${count} / ${MAX_MESSAGE}`}</span></span>}>
-        <textarea name="message" required minLength={MIN_MESSAGE} maxLength={MAX_MESSAGE} rows={5} placeholder="The idea, the challenge, and what you have in mind…" aria-describedby="contact-message-note" onInput={event => setCount(event.currentTarget.value.length)}/>
+      {subject&&<div className="suggestion"><img width="65" height="41" src={'/projects/plates/'+subject.id+'-480.webp'} alt=""/>{subject.name}<button type="button" aria-label="Remove project" disabled={status==='sending'} onClick={()=>setContext('')}>×</button></div>}
+      <Field n={5} label="Tell me about your project" note={<span className={styles.note}><span id="contact-message-note">At least {MIN_MESSAGE} characters.</span><span className={styles.count} aria-hidden="true">{count < MIN_MESSAGE ? `${count} / ${MIN_MESSAGE} min` : `${count} / ${MAX_MESSAGE-prefix.length}`}</span></span>}>
+        <textarea name="message" required minLength={MIN_MESSAGE} maxLength={MAX_MESSAGE-prefix.length} rows={5} placeholder="The idea, the challenge, and what you have in mind…" aria-describedby="contact-message-note" onInput={event => setCount(event.currentTarget.value.length)}/>
       </Field>
       <div className={styles.trap} aria-hidden="true"><label>Website<input name="website" tabIndex={-1} autoComplete="off"/></label></div>
       <div className={styles.actions} style={{ '--i': 6 } as CSSProperties}>
         <p>I’ll use these details only to respond to your enquiry.</p>
-        <div className={styles.send}><span id="ink-pen-end" className={styles.penEnd} aria-hidden="true"/><button type="submit" data-magnetic disabled={status === 'sending'}>{status === 'sending' ? <><LoaderCircle className={styles.spinner} size={18}/> Sending…</> : <>Send message <ArrowUpRight size={18}/></>}</button></div>
+        <div className={styles.send}><span data-paper-dock="" className={styles.dock} aria-hidden="true"><Mail size={25}/></span><button type="submit" data-magnetic disabled={status === 'sending'}>{status === 'sending' ? <><LoaderCircle className={styles.spinner} size={18}/> Sending…</> : <>Send message <ArrowUpRight size={18}/></>}</button></div>
       </div>
-      <div role="status" aria-live="polite">{status === 'success' && <p className={styles.success}><span className={styles.stamp} aria-hidden="true">Received.</span> Your message has been sent. Thanks for reaching out!</p>}{status === 'error' && <p className={styles.error}>{error} <a href={`mailto:${profile.email}`}>Email me directly</a>.</p>}</div>
+      <div role="status" aria-live="polite">{status === 'success' && <p className={styles.success}><span className={styles.stamp} aria-hidden="true">Sent</span> Your message has been sent. Thanks for reaching out!</p>}{status === 'error' && <p className={styles.error}>{error} <a href={`mailto:${profile.email}`}>Email me directly</a>.</p>}</div>
     </form>
   </div></section>;
 }

@@ -12,9 +12,7 @@ import { BAR, COUNTER, CaptionStack, HEAD, PROGRESS, TOOLS } from './stage/capti
 const pad = (value: number) => String(value).padStart(2, '0');
 const useBeforePaint = typeof window === 'undefined' ? useEffect : useLayoutEffect;
 
-/** Project numbers, in the order of `projects` in lib/content.ts (the page's "NO. 07"): the stage is figure 2 of
- *  its sheet. Listed here so the page bundle does not carry the project copy. */
-const SHEETS = ['growstack', 'urecruits', 'zyberon', 'voice-agent', 'mychatpdf', 'workforce-engine', 'hotel-social-n8n', 'epulse-discovery', 'trading-engine', 'sketchapaw', 'wrap-quote-agent', 'social-autonomous-n8n'];
+import {scenes} from '@/lib/scenes';
 const IDLE = ['Press Watch with voice to hear how it works, or just start clicking.', 'Your turn. Every control works, with sample data.'];
 
 /** Holds the stage's place (window, app area and caption bar) until its code arrives. It is sized like the stage
@@ -119,6 +117,7 @@ const LIVE: Record<string, React.ComponentType> = {
 };
 
 type Props = {
+  number:string;
   slug: string;
   name: string;
   /** Narrated previews: the spoken chapters. The preview is then the project's walkthrough. */
@@ -127,16 +126,16 @@ type Props = {
   next?: { id: string; name: string };
 };
 
-export function DemoLauncher({ slug, name, chapters, minutes = 1, next }: Props) {
+export function DemoLauncher({ number,slug, name, chapters, minutes = 1, next }: Props) {
   const Live = LIVE[slug];
   const [request, setRequest] = useState<NarrationRequest | null>(null);
   const [current, setCurrent] = useState(-1);
   const [visited, setVisited] = useState<number[]>([]);
   const stageBox = useRef<HTMLDivElement>(null);
 
-  const start = useCallback((chapter: number) => {
+  const start = useCallback((chapter: number,voice=true) => {
     setVisited([]);
-    setRequest({ chapter, voice: true, key: performance.now() });
+    setRequest({ chapter, voice, key: performance.now() });
     stageBox.current?.scrollIntoView({ block: 'center', behavior: scrollBehavior() });
   }, []);
   const total = chapters?.length ?? 0;
@@ -147,8 +146,36 @@ export function DemoLauncher({ slug, name, chapters, minutes = 1, next }: Props)
   }, [total]);
   const lines = useMemo(() => chapters?.map(chapter => chapter.text), [chapters]);
   const link = useMemo<NarrationLinkValue>(() => ({ request, onChapter, next, lines }), [request, onChapter, next, lines]);
-  const sheet = SHEETS.indexOf(slug);
-  const figure = sheet < 0 ? '' : `Fig. ${pad(sheet + 1)}.2 · `;
+  const figure='Fig. '+number+'.2 · ';
+  const scene=scenes[slug];
+  const [copied,mark]=useState('');
+  const [jump,select]=useState(0);
+  useEffect(()=>{if(current>=0)select(current);},[current]);
+  useEffect(()=>{
+    const nodes=document.querySelectorAll<HTMLButtonElement>('[data-node-step]');
+    const go=(e:Event)=>{start(Number((e.currentTarget as HTMLElement).dataset.nodeStep));stageBox.current?.focus({preventScroll:true});};
+    nodes.forEach(node=>node.addEventListener('click',go));
+    return ()=>nodes.forEach(node=>node.removeEventListener('click',go));
+  },[start]);
+  useEffect(()=>{
+    mark('');
+    document.querySelectorAll<HTMLElement>('[data-node-band]').forEach(node=>{
+      if(current>=0&&Number(node.dataset.nodeBand)===scene?.chapters[current])node.setAttribute('aria-current','step');
+      else node.removeAttribute('aria-current');
+    });
+  },[scene,current]);
+  const href='?step='+(scene?.keys[jump]||jump);
+  useEffect(()=>{
+    function open(){
+      const key=new URL(location.href).searchParams.get('step');
+      const index=key?scene?.keys.indexOf(key):-1;
+      if(index!=null&&index>=0){select(index);start(index,false);}
+    }
+    open();
+    addEventListener('popstate',open);
+    addEventListener('portfolio:chapter',open);
+    return ()=>{removeEventListener('popstate',open);removeEventListener('portfolio:chapter',open);};
+  },[scene,start]);
 
   // Arriving from the home tour or the previous walkthrough with ?play=1.
   useEffect(() => {
@@ -174,8 +201,17 @@ export function DemoLauncher({ slug, name, chapters, minutes = 1, next }: Props)
       </button>
     </div>
     <Sheet label={`${figure}Narrated walkthrough · Sample data`} open>
-      <div ref={stageBox}><NarrationLink.Provider value={link}><NearView force={!!request}><Live/></NearView></NarrationLink.Provider></div>
+      <div ref={stageBox} tabIndex={-1}><NarrationLink.Provider value={link}><NearView force={!!request}><Live/></NearView></NarrationLink.Provider></div>
     </Sheet>
+    {scene&&<div className="chapter-tools">
+      <span>Inside the system　/　{chapters[jump]?.tag}</span>
+      <a href="#architecture-title">Locate in drawing ↓</a>
+      <button onClick={async()=>{
+        const link=new URL(href,location.href).href;
+        try{await navigator.clipboard.writeText(link);mark('Chapter link copied');}catch{mark(link);}
+      }}>Copy chapter link ↗</button>
+      <span role="status">{copied}</span>
+    </div>}
     {/* The drawing index: one ruled row per chapter. The line itself is read in the caption bar above. */}
     <ol className="m-0 -mx-5 list-none overflow-hidden border-0 border-b border-solid border-line bg-bg p-0 sm:mx-0 sm:rounded-b-[14px] sm:border-x" aria-label="Chapters">
       {chapters.map((chapter, index) => {

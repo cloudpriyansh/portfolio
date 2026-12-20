@@ -4,6 +4,7 @@
 // sample price tiers, the way the workflow's pricing node does, and no model
 // is called.
 import data from '../n8n/data/wrap-quote-agent.json';
+import { frontTint, fullTint } from './prices';
 import type { Item, Scenario, Workflow } from '../n8n/types';
 import type { Past } from '../n8n/kit';
 
@@ -35,8 +36,8 @@ const CATEGORY_MAP: [RegExp, string, Category][] = [
 ];
 type Service = { id: string; name: string; test: RegExp; prices: number[]; chunk: string };
 const SERVICES: Service[] = [
-  { id: 'tint_front', name: 'Window tint · front two', test: /front (two|2|windows)/i, prices: [149, 169, 189, 229], chunk: 'Tint: front-door coverage and the legal shade limits.' },
-  { id: 'tint_full', name: 'Window tint · full car', test: /tint|window/i, prices: [299, 349, 399, 499], chunk: 'Tint: full-car coverage, film types and curing time.' },
+  { id: 'tint_front', name: 'Window tint · front two', test: /front (two|2|windows)/i, prices: frontTint, chunk: 'Tint: front-door coverage and the legal shade limits.' },
+  { id: 'tint_full', name: 'Window tint · full car', test: /tint|window/i, prices: fullTint, chunk: 'Tint: full-car coverage, film types and curing time.' },
   { id: 'ceramic', name: 'Ceramic coating', test: /ceramic|coating/i, prices: [699, 849, 999, 1299], chunk: 'Ceramic: prep, layers and the first-week care.' },
   { id: 'ppf', name: 'PPF · front end', test: /ppf|paint protection|clear bra/i, prices: [1199, 1399, 1599, 1999], chunk: 'PPF: front-end coverage and self-healing film.' },
   { id: 'wrap', name: 'Full colour wrap', test: /wrap|colou?r change|satin|matte/i, prices: [2799, 3299, 3899, 4999], chunk: 'Wraps: colour change, finishes and panel prep.' },

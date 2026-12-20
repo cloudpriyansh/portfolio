@@ -16,7 +16,7 @@ const chapters = previewNarration['mychatpdf'];
 const script = [
   narrate(chapters[0]),
   click(at('sample-agreement')),
-  until(at('processing-steps'), 6000), move(at('processing-card')), spot(at('processing-card')), // rests beside the live steps, off the PDF text and the labels
+  until(at('processing-steps')+','+at('doc-ready'), 6000), move(at('processing-card')+','+at('doc-ready')), spot(at('processing-card')), // rests beside the live steps, off the PDF text and the labels
   until(at('doc-ready'), 12000), wait(900),
   narrate(chapters[1]),
   type(at('composer'), 'How much notice is needed to terminate?'), spot(at('composer')),

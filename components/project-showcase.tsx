@@ -53,7 +53,7 @@ export function ProjectShowcase() {
                 <h3 id={`${project.id}-title`} data-project-name>{project.name}</h3>
                 <p className={styles.description}>{project.description}</p>
                 <ul className="tech-tags" aria-label="Technologies">{project.technologies.map(tech => <li key={tech}>{tech}</li>)}</ul>
-                {project.caseStudy?.role && <p className={styles.role}><span>My part</span>{project.caseStudy.role.match(/^[^.]+./)?.[0]}</p>}
+                <p className={styles.role}><span>My part</span>{project.short}</p>
                 <div className={styles.cta}><span id={`${project.id}-cta`}>Explore project</span><span className={styles.arrow}><ArrowUpRight size={22}/></span></div>
               </div>
               <span className={styles.lampClip} aria-hidden="true"><span className={styles.lamp} data-lamp-light/></span>
@@ -81,7 +81,7 @@ export function ProjectShowcase() {
           <div className={styles.railBody}>
             <div className={styles.meta}><span>{project.category}</span><span className={styles.number}>{pad(index + FEATURED + 1)}<span> / {TOTAL}</span></span></div>
             <h3 id={`${project.id}-title`} data-project-name>{project.name}</h3>
-            <p className={styles.railDesc}>{project.description}</p>
+            <p className={styles.railDesc}>{project.short}</p>
             <span className={styles.railCta} aria-hidden="true">Explore <ArrowUpRight size={17}/></span>
           </div>
           <span className={styles.lampClip} aria-hidden="true"><span className={styles.lamp} data-lamp-light/></span>

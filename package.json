@@ -11,6 +11,7 @@
     "test:contact": "node --test server/contact.test.mjs",
     "voice": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/generate-voice.mjs",
     "voice:samples": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/voice-samples.mjs",
+    "sheets": "node scripts/table-sheets.mjs",
     "plates": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/render-project-plates.mjs"
   },
   "dependencies": {

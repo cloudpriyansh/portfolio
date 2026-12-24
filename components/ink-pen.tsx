@@ -22,10 +22,14 @@ export function InkPen() {
     const main = element?.offsetParent as HTMLElement | null;
     if (!element || !main) return;
     let frame = 0;
-    // Layout position inside <main>, ignoring transforms.
+    // Layout position inside <main>, ignoring transforms. Contact is pinned while the drafting table shows
+    // (enhance/table.ts): it starts where the section before it ends.
     const top = (node: HTMLElement) => {
       let y = 0;
-      for (let at: HTMLElement | null = node; at && at !== main; at = at.offsetParent as HTMLElement | null) y += at.offsetTop;
+      for (let at: HTMLElement | null = node; at && at !== main; at = at.offsetParent as HTMLElement | null) {
+        const before = at.id === 'contact' ? at.previousElementSibling as HTMLElement | null : null;
+        y += before ? before.offsetTop + before.offsetHeight : at.offsetTop;
+      }
       return y;
     };
     const middle = (node: HTMLElement) => top(node) + node.offsetHeight / 2;

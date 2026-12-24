@@ -1,6 +1,7 @@
 import { ArrowUpRight } from 'lucide-react';
 import { profile } from '@/lib/content';
 import { Monogram } from './monogram';
+import { principleArt } from './principle-art';
 import { SheetHead } from './sheet-head';
 import styles from './profile-sections.module.css';
 
@@ -24,6 +25,6 @@ export function About() {
         <a className={`${styles.profileLink} draw-link`} data-reveal href={profile.linkedin} target="_blank" rel="noopener noreferrer"><span>More about me on LinkedIn</span><ArrowUpRight size={18}/></a>
       </div>
     </div>
-    <div className={styles.principles}>{principles.map(([n, t, d]) => <div key={n} data-reveal><span>{n}</span><div><h3>{t}</h3><p>{d}</p></div></div>)}</div>
+    <div className={styles.principles}>{principles.map(([n, t, d], i) => { const Art = principleArt[i]; return <div key={n} data-reveal><Art/><span>{n}</span><div><h3>{t}</h3><p>{d}</p></div></div>; })}</div>
   </div></section>;
 }

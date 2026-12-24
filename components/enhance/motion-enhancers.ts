@@ -4,7 +4,10 @@
 import '../lazy-tailwind.css';
 import { belowFold } from './below-fold';
 import { greenSheet, headerBand } from './sheets';
+import { drawPrinciples } from './principles';
 import { openStamp } from './stamp';
+import { sheetTable } from './table';
+import { rollYears } from './years';
 import { DUR, EASE, LERP, REVEAL_MARGIN, STAGGER } from '../motion-tokens';
 
 type Cleanup = () => void;
@@ -127,6 +130,8 @@ function magnetic(): Cleanup {
 }
 
 export function startEnhancers(): Cleanup {
-  const cleanups = [revealHeadings(), pencilToInk(), headerBand(), greenSheet(stopped), openStamp(stopped), magnetic()];
+  // One effect a browser cannot run must not take the others with it.
+  const cleanups = [revealHeadings, pencilToInk, drawPrinciples, rollYears, sheetTable, headerBand, greenSheet, openStamp, magnetic]
+    .map(effect => { try { return effect(stopped); } catch { return () => {}; } });
   return () => cleanups.forEach(cleanup => cleanup());
 }

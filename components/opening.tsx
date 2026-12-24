@@ -67,7 +67,8 @@ export function Opening() {
       const start = `translate(${px(from.x)},${px(from.y)}) scale(1)`, end = `translate(${px(x)},${px(y)}) scale(${k.toFixed(4)})`;
       // It lands a little early, then the label takes over in place, so the two never show side by side.
       scrub(flyer, [{ transform: start }, { transform: end, offset: .9 }, { transform: end }], 0, travel);
-      scrub(flyer, [{ opacity: 0 }, { opacity: 1, offset: .004 }, { opacity: 1, offset: .92 }, { opacity: 0 }], 0, travel);
+      // Without a name in the header the word would land on the logo: it is gone before it gets there.
+      scrub(flyer, [{ opacity: 0 }, { opacity: 1, offset: .004 }, { opacity: 1, offset: named ? .92 : .5 }, { opacity: 0, offset: named ? 1 : .8 }, { opacity: 0 }], 0, travel);
       scrub(word, [{ opacity: 1 }, { opacity: 0, offset: .004 }, { opacity: 0 }], 0, travel);
       if (named) scrub(copy, [{ opacity: 0 }, { opacity: 0, offset: .9 }, { opacity: 1 }], 0, travel);
     };

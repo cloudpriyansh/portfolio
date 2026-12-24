@@ -117,7 +117,8 @@ export function RailScroll({ count, first, total, ticks, children }: { count: nu
       const target = event.target as HTMLElement;
       if (target.matches(':focus-visible')) reveal(items.findIndex(item => item.contains(target)));
     };
-    const onHash = () => {
+    const onHash = (event?: Event) => {
+      if (event && root.style.scrollBehavior === 'auto') return; // Back or Forward: the browser has done it (project-scroll.tsx)
       const index = items.findIndex(item => `#${item.id}` === location.hash);
       if (index < 0) return;
       // Synchronous, like the stack: a returning view transition captures before the next frame.
@@ -125,6 +126,7 @@ export function RailScroll({ count, first, total, ticks, children }: { count: nu
       if (!reveal(index)) items[index].scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' });
       if (mode === 'pinned') paint();
     };
+    const toHash = () => onHash();
 
     // Swipe mode: the sheet crossing the middle of the track is the focused one.
     const centre = new IntersectionObserver(entries => {
@@ -134,7 +136,7 @@ export function RailScroll({ count, first, total, ticks, children }: { count: nu
     }, { root: track, rootMargin: '0px -45% 0px -45%' });
     items.forEach(item => centre.observe(item));
     // Each time the rail comes near, refresh its page offset (sections above may have rendered since measure()).
-    const view = new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; outerTop = entry.boundingClientRect.top + scrollY; schedule(); }, { rootMargin: '100px' });
+    const view = new IntersectionObserver(entries => { const entry = entries[entries.length - 1]; visible = entry.isIntersecting; outerTop = entry.boundingClientRect.top + scrollY; schedule(); }, { rootMargin: '100px' });
     const size = new ResizeObserver(scheduleMeasure);
     const prefs = new MutationObserver(scheduleMeasure);
     const stopLamp = lamp(outer);
@@ -145,6 +147,7 @@ export function RailScroll({ count, first, total, ticks, children }: { count: nu
     addEventListener('scroll', schedule, { passive: true });
     addEventListener('resize', scheduleMeasure, { passive: true });
     addEventListener('hashchange', onHash);
+    addEventListener('portfolio:to-hash', toHash);
     track.addEventListener('scroll', onSwipe, { passive: true });
     outer.addEventListener('focusin', onFocus);
     measure();
@@ -157,6 +160,7 @@ export function RailScroll({ count, first, total, ticks, children }: { count: nu
       removeEventListener('scroll', schedule);
       removeEventListener('resize', scheduleMeasure);
       removeEventListener('hashchange', onHash);
+      removeEventListener('portfolio:to-hash', toHash);
       track.removeEventListener('scroll', onSwipe);
       outer.removeEventListener('focusin', onFocus);
     };

@@ -4,7 +4,7 @@ import { useEffect, useRef } from 'react';
 import { usePathname } from 'next/navigation';
 import { belowFold } from './enhance/below-fold';
 import { REVEAL_MARGIN } from './motion-tokens';
-import { backTo, savedPlace, savePlace, whereNow, type Place } from './hold-place';
+import { backTo, cameToSection, savedPlace, savePlace, whereNow, type Place } from './hold-place';
 
 type Connection = { saveData?: boolean };
 
@@ -202,15 +202,17 @@ export function Effects() {
     addEventListener('scrollend', onScrollEnd);
     // Reloading: the browser puts the visitor back before the pinned scenes have their height, so the same offset is
     // another section by the time the page is complete. Go back to the section itself each time the page grows, until
-    // it has settled or the visitor moves on.
-    let returning = savedPlace();
-    const moveOn = () => { returning = null; clearTimeout(returnTimer); inputs.forEach(type => removeEventListener(type, moveOn)); };
+    // it has settled or the visitor moves on. The same goes for a link from elsewhere straight to a section: the
+    // sections know where their own anchors are (components/project-scroll.tsx, components/rail-scroll.tsx).
+    let returning = savedPlace(), aiming = !returning && cameToSection();
+    const settleIn = () => { if (returning) backTo(returning); else if (aiming) dispatchEvent(new Event('portfolio:to-hash')); };
+    const moveOn = () => { returning = null; aiming = false; clearTimeout(returnTimer); inputs.forEach(type => removeEventListener(type, moveOn)); };
     const inputs = ['wheel', 'touchstart', 'keydown', 'pointerdown'];
     const returnTimer = window.setTimeout(moveOn, 2500);
-    if (returning) { inputs.forEach(type => addEventListener(type, moveOn, { passive: true })); backTo(returning); }
+    if (returning || aiming) { inputs.forEach(type => addEventListener(type, moveOn, { passive: true })); settleIn(); }
     addEventListener('pagehide', savePlace);
     // The page grows and shrinks as deferred sections render: keep the bar's maximum current.
-    const resized = new ResizeObserver(() => { onResize(); if (returning) backTo(returning); }); resized.observe(document.body);
+    const resized = new ResizeObserver(() => { onResize(); settleIn(); }); resized.observe(document.body);
     window.addEventListener('resize', onResize, { passive: true });
     document.addEventListener('visibilitychange', onPageVisibility);
     onPageVisibility();

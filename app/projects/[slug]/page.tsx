@@ -88,13 +88,13 @@ export default async function ProjectPage({ params }: Props) {
       <ProjectLink slug={project.id} returning className={styles.back}><ArrowLeft size={17}/> All projects</ProjectLink>
 
       {/* The title block. The plate is the home card cover's view-transition target (components/project-link.tsx). */}
-      <section className={styles.hero} aria-labelledby="project-title">
-        <div className={`${styles.cell} ${styles.plate}`} style={cell(0)}>
+      <section className={styles.hero} data-ruled="frame" aria-labelledby="project-title">
+        <div className={`${styles.cell} ${styles.plate}`} data-ruled="cell" style={cell(0)}>
           <span className={styles.label}>Fig. {no}.1 · Plate</span>
           <div className={styles.heroMount}><ProjectVisual id={project.id} priority sizes={HERO_SIZES}/></div>
         </div>
         <div className={styles.titleCol}>
-          <div className={`${styles.cell} ${styles.head}`} style={cell(1)}>
+          <div className={`${styles.cell} ${styles.head}`} data-ruled="cell" style={cell(1)}>
             <span className={styles.label}>No. {no} / {of}</span>
             <h1 id="project-title" data-project-name className={project.name.length > 24 ? styles.long : undefined}>{project.name}<span className="accent">.</span></h1>
             {/* System plates print this headline on the plate already (remotion/SystemPlate.tsx): say it once. */}
@@ -102,10 +102,10 @@ export default async function ProjectPage({ params }: Props) {
             <p className={styles.summary}>{project.description}</p>
           </div>
           <div className={styles.cells}>
-            <div className={styles.cell} style={cell(2)}><span className={styles.label}>Discipline</span><span className={styles.value}>{project.category}</span></div>
-            <div className={styles.cell} style={cell(3)}><span className={styles.label}>Drawn by</span><span className={styles.value}><Link href="/#about" className={styles.byline}>{profile.name}</Link></span></div>
-            <div className={`${styles.cell} ${styles.stack}`} style={cell(4)}><span className={styles.label}>Stack</span><span className={styles.value}>{project.technologies.join(' · ')}</span></div>
-            <a href={chapters ? '#walkthrough' : '#interactive-workspace'} className={`${styles.cell} ${styles.walk}`} style={cell(5)}>
+            <div className={styles.cell} data-ruled="cell" style={cell(2)}><span className={styles.label}>Discipline</span><span className={styles.value}>{project.category}</span></div>
+            <div className={styles.cell} data-ruled="cell" style={cell(3)}><span className={styles.label}>Drawn by</span><span className={styles.value}><Link href="/#about" className={styles.byline}>{profile.name}</Link></span></div>
+            <div className={`${styles.cell} ${styles.stack}`} data-ruled="cell" style={cell(4)}><span className={styles.label}>Stack</span><span className={styles.value}>{project.technologies.join(' · ')}</span></div>
+            <a href={chapters ? '#walkthrough' : '#interactive-workspace'} className={`${styles.cell} ${styles.walk}`} data-ruled="cell" style={cell(5)}>
               <span className={styles.label}>Fig. {no}.2 · {chapters ? 'Narrated walkthrough' : 'Live preview'}</span>
               <span className={styles.walkRow}>
                 <span>{chapters ? 'Watch it work, with voice' : 'Try it on sample data'}</span>

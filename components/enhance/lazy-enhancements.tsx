@@ -12,6 +12,15 @@ const TRIGGERS = ['pointermove', 'pointerdown', 'keydown', 'wheel', 'touchstart'
 /** The hero entrance (globals.css "Hero") ends by about here, measured from navigation start. */
 const ENTRANCE_MS = DUR.scene + DUR.enter;
 
+/** Resolves once lazy-tailwind.css is in effect: a script can arrive before its styles, and what it builds would show bare. */
+async function styled() {
+  const probe = document.createElement('i');
+  probe.className = 'aspect-[8/5]'; probe.style.cssText = 'position:absolute;visibility:hidden';
+  document.body.append(probe);
+  for (const end = performance.now() + 4000; !getComputedStyle(probe).aspectRatio.includes('8') && performance.now() < end;) await new Promise(resolve => setTimeout(resolve, 30));
+  probe.remove();
+}
+
 export function LazyEnhancements() {
   useEffect(() => {
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
@@ -23,11 +32,12 @@ export function LazyEnhancements() {
       if (!hero || !portrait) return;
       void Promise.all([
         import('./portrait-fx'),
+        import('./sketch'),
         'WebGLRenderingContext' in window ? import('./hero-shader') : Promise.resolve(null),
-      ]).then(([fx, shader]) => {
+      ]).then(([fx, sketch, shader]) => {
         if (cancelled) return;
         const effects = fx.startPortraitFx(hero, portrait);
-        cleanups.push(effects.stop);
+        cleanups.push(effects.stop, sketch.photoToSketch(portrait, () => matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.dataset.motion === 'paused'));
         if (shader) cleanups.push(shader.startHeroShader(hero, effects.print)); else effects.print();
       });
     };
@@ -36,7 +46,7 @@ export function LazyEnhancements() {
       if (started || cancelled) return;
       started = true;
       heroTimer = window.setTimeout(startHero, Math.max(0, ENTRANCE_MS - performance.now()));
-      void import('./motion-enhancers').then(({ startEnhancers }) => { if (!cancelled) cleanups.push(startEnhancers()); });
+      void import('./motion-enhancers').then(async ({ startEnhancers }) => { await styled(); if (!cancelled) cleanups.push(startEnhancers()); });
     };
     const idle = () => ('requestIdleCallback' in window ? requestIdleCallback(start, { timeout: 2500 }) : start());
     const arm = () => {

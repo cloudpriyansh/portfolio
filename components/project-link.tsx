@@ -63,14 +63,17 @@ function handOff(source: Element | null, target: Element | null) {
   });
 }
 
+/** Returns its animations: they hold their last frame, so they must be cancelled before another transition (the theme's) runs. */
 function animatePages() {
   const root = document.documentElement;
-  root.animate({ opacity: [1, 0], transform: ['none', 'scale(.985)'] },
-    { duration: DUR.quick, easing: EASE.exit, fill: 'both', pseudoElement: '::view-transition-old(root)' });
-  root.animate({ opacity: [0, 1], transform: ['translateY(20px)', 'none'] },
-    { duration: DUR.base, delay: DUR.instant, easing: EASE.out, fill: 'both', pseudoElement: '::view-transition-new(root)' });
-  root.animate({ clipPath: ['inset(-10% 100% -10% 0)', 'inset(-10% 0 -10% 0)'], transform: ['translateX(-12px)', 'none'] },
-    { duration: DUR.enter, delay: DUR.base, easing: EASE.out, fill: 'both', pseudoElement: '::view-transition-new(project-name)' });
+  return [
+    root.animate({ opacity: [1, 0], transform: ['none', 'scale(.985)'] },
+      { duration: DUR.quick, easing: EASE.exit, fill: 'both', pseudoElement: '::view-transition-old(root)' }),
+    root.animate({ opacity: [0, 1], transform: ['translateY(20px)', 'none'] },
+      { duration: DUR.base, delay: DUR.instant, easing: EASE.out, fill: 'both', pseudoElement: '::view-transition-new(root)' }),
+    root.animate({ clipPath: ['inset(-10% 100% -10% 0)', 'inset(-10% 0 -10% 0)'], transform: ['translateX(-12px)', 'none'] },
+      { duration: DUR.enter, delay: DUR.base, easing: EASE.out, fill: 'both', pseudoElement: '::view-transition-new(project-name)' }),
+  ];
 }
 
 export function ProjectLink({ slug, returning = false, onPointerEnter, ...props }: Props) {
@@ -128,8 +131,10 @@ export function ProjectLink({ slug, returning = false, onPointerEnter, ...props 
       }, GIVE_UP);
       router.push(href);
     }));
-    transition.ready.then(animatePages, () => {});
+    let running: Animation[] = [];
+    transition.ready.then(() => { running = animatePages(); }, () => {});
     void transition.finished.finally(() => {
+      running.forEach(animation => animation.cancel());
       named.forEach(element => element.style.removeProperty('view-transition-name'));
       navigating.current = false;
     });

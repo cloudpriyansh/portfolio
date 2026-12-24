@@ -62,6 +62,8 @@ export default function HomeTour({ onClose }: { onClose: () => void }) {
     run.current++;
     narrator.stop();
     void camera.current?.hide();
+    // The page takes its own shape back (components/enhance/table.ts) while the bar still covers its end.
+    delete document.documentElement.dataset.tour;
     if (motionReduced()) onClose(); else setLeaving(true);
   }, [narrator, onClose]);
 

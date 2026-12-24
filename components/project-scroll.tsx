@@ -57,12 +57,13 @@ export function ProjectScroll({ children }: { children: ReactNode }) {
     };
     // ResizeObserver and viewport changes can arrive together: measure once, outside the observer callback.
     const scheduleMeasure = () => { if (!measureFrame) measureFrame = requestAnimationFrame(measure); };
-    const scrollToStep = (index: number, behavior: ScrollBehavior = 'instant') => {
-      if (index < 0) return;
+    /** Where the page stands when sheet `index` has just come to the top of the stack. */
+    const stepTop = (index: number) => {
       if (measureFrame || !offsets.length) { cancelAnimationFrame(measureFrame); measure(); }
       const pinned = enabled ? top + index * TAB : 84; // clear of the phone header
-      window.scrollTo({ top: stack.getBoundingClientRect().top + scrollY + offsets[index] - pinned, behavior });
+      return stack.getBoundingClientRect().top + scrollY + offsets[index] - pinned;
     };
+    const scrollToStep = (index: number, behavior: ScrollBehavior = 'instant') => { if (index >= 0) window.scrollTo({ top: stepTop(index), behavior }); };
 
     const onFocus = (event: FocusEvent) => {
       const target = event.target as HTMLElement;
@@ -75,7 +76,9 @@ export function ProjectScroll({ children }: { children: ReactNode }) {
       const tab = (event.target as Element).closest<HTMLElement>('[data-sheet-tab]');
       if (tab) scrollToStep(Number(tab.dataset.sheetTab), still() ? 'instant' : 'smooth');
     };
-    const onHash = () => {
+    const onHash = (event?: Event) => {
+      // Back and Forward (components/effects.tsx marks them): the browser has already put the visitor where they were.
+      if (event && root.style.scrollBehavior === 'auto') return;
       const index = steps.findIndex(step => `#${step.id}` === window.location.hash);
       const anchor = document.getElementById(window.location.hash.slice(1));
       // The "More systems" rail handles its own anchors (components/rail-scroll.tsx).
@@ -91,11 +94,9 @@ export function ProjectScroll({ children }: { children: ReactNode }) {
       }
       anchor.scrollIntoView({ block: 'start', behavior: 'instant' });
     };
-    // The narrated home tour asks for a card by index (see components/tour/home-tour.tsx).
-    const onShow = (event: Event) => {
-      const { index, behavior } = (event as CustomEvent<{ index: number; behavior?: ScrollBehavior }>).detail;
-      scrollToStep(index, behavior);
-    };
+    const toHash = () => onHash(); // a link from elsewhere, each time the page grows (components/effects.tsx)
+    // The narrated home tour asks where a sheet comes to the top (components/tour/camera.ts): the answer goes into the event.
+    const onAsk = (event: Event) => { const { detail } = event as CustomEvent<{ index: number; top?: number }>; detail.top = stepTop(detail.index); };
 
     const halves = new IntersectionObserver(entries => {
       entries.forEach(entry => { over[steps.indexOf(entry.target as HTMLElement)] = entry.isIntersecting; });
@@ -130,7 +131,8 @@ export function ProjectScroll({ children }: { children: ReactNode }) {
     preferences.observe(root, { attributes: true, attributeFilter: ['data-motion'] });
     window.addEventListener('resize', scheduleMeasure, { passive: true });
     window.addEventListener('hashchange', onHash);
-    window.addEventListener('portfolio:show-project', onShow);
+    window.addEventListener('portfolio:to-hash', toHash);
+    window.addEventListener('portfolio:project-top', onAsk);
     reduced.addEventListener('change', scheduleMeasure);
     stack.addEventListener('focusin', onFocus);
     stack.addEventListener('click', onClick);
@@ -142,7 +144,8 @@ export function ProjectScroll({ children }: { children: ReactNode }) {
       stopLamp();
       window.removeEventListener('resize', scheduleMeasure);
       window.removeEventListener('hashchange', onHash);
-      window.removeEventListener('portfolio:show-project', onShow);
+      window.removeEventListener('portfolio:to-hash', toHash);
+      window.removeEventListener('portfolio:project-top', onAsk);
       reduced.removeEventListener('change', scheduleMeasure);
       stack.removeEventListener('focusin', onFocus);
       stack.removeEventListener('click', onClick);

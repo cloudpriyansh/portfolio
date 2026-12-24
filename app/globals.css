@@ -130,9 +130,9 @@ h1{font:600 clamp(64px,6.5vw,94px)/1.05 var(--heading);letter-spacing:-5.5px;mar
 @supports(animation-timeline:view()){@media screen and (prefers-reduced-motion:no-preference){
   .timeline{view-timeline-name:--thread}
   html:not([data-motion=paused]) .timeline::before{animation:draw linear both;animation-timeline:--thread;animation-range:cover 45vh cover calc(100% - 55vh)}
-  html:not([data-motion=paused]) .survey-dot{display:block;position:sticky;top:55vh;z-index:3;width:0;height:0;margin-left:calc(-1 * var(--rail-gap));animation:dot-in linear both;animation-timeline:--thread;animation-range:cover calc(45vh - 12px) cover 45vh}
+  html:not([data-motion=paused]) .survey-dot{display:block;position:sticky;top:55vh;z-index:1;width:0;height:0;margin-left:calc(-1 * var(--rail-gap));animation:dot-in linear both;animation-timeline:--thread;animation-range:cover calc(45vh - 12px) cover 45vh}
   .survey-dot::before{content:'';position:absolute;left:-4px;top:-4.5px;width:9px;height:9px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 4px color-mix(in srgb,var(--accent) 20%,transparent)}
-  .survey-tag{position:absolute;right:16px;top:-12px;padding:1px 8px;border:1px solid color-mix(in srgb,var(--accent) 35%,var(--line));border-radius:4px;background:var(--bg);font:600 11px/20px var(--sans);letter-spacing:1.4px;color:var(--accent);white-space:nowrap}
+  .survey-tag{position:absolute;right:24px;top:-12px;padding:1px 8px;border:1px solid color-mix(in srgb,var(--accent) 35%,var(--line));border-radius:4px;background:var(--bg);font:600 11px/20px var(--sans);letter-spacing:1.4px;color:var(--accent);white-space:nowrap}
   .survey-roll{display:block;height:20px;overflow:clip;text-align:center}.survey-roll span{display:block}.survey-roll span span span{height:20px}
   html:not([data-motion=paused]) .survey-roll>span{animation:roll-a steps(var(--steps),jump-end) both;animation-timeline:--e1;animation-range:cover 45vh cover calc(100% - 55vh)}
   html:not([data-motion=paused]) .survey-roll>span>span{animation:roll-b steps(2,jump-end) both;animation-timeline:--e2;animation-range:cover 45vh cover calc(100% - 55vh)}
@@ -143,7 +143,7 @@ h1{font:600 clamp(64px,6.5vw,94px)/1.05 var(--heading);letter-spacing:-5.5px;mar
 }}
 @keyframes draw{from{transform:scaleY(0)}}@keyframes dot-in{from{opacity:0}}@keyframes entry-light{from{opacity:.88}}@keyframes light{from{opacity:.38}}@keyframes roll-a{to{transform:translateY(calc(var(--steps) * -20px))}}@keyframes roll-b{to{transform:translateY(-40px)}}@keyframes scale-a{to{transform:translateX(calc(var(--joined) - 100%))}}@keyframes scale-b{to{transform:translateX(calc(var(--joined) * -1))}}
 @media(max-width:1100px){.experience-section.section{--gap:65px}}
-@media(max-width:900px){.survey-tag{display:none}.survey-scale{max-width:440px}.survey-lane:not(.is-study) span{left:auto;right:0;padding-right:0}}
+@media(max-width:900px){.survey-tag{display:none}.survey-scale{max-width:min(440px,100% - 5px)}.survey-lane:not(.is-study) span{left:auto;right:0;padding-right:0}}
 @media(max-width:760px){.experience-section.section{grid-template-columns:1fr;row-gap:35px;padding-top:28px}.experience-intro{position:static}.experience-intro .section-lede br{display:none}.survey-scale{margin-top:32px}.timeline{--rail-gap:30px;margin-left:20px}.education-entry{margin-top:36px}.timeline-meta{flex-wrap:wrap;gap:6px 10px;font-size:clamp(10px,2.9vw,12px);letter-spacing:.06em}.timeline h3{font-size:21px}.timeline p{font-size:15px}}
 
 /* Footer and shared marks */
@@ -181,10 +181,6 @@ html:not([data-motion=paused]) .title-block.will-reveal:not(.revealed) .tb-cell>
 .theme-knob{position:absolute;width:21px;height:21px;border-radius:100%;background:var(--surface);left:2px;top:2px;box-shadow:0 1px 3px #0002;transition:transform var(--dur-enter) var(--ease-inout)}.theme-toggle:hover .theme-track{border-color:var(--accent)}
 [data-theme=dark] .theme-knob{transform:translateX(23px)}[data-theme=dark] .theme-moon{color:#cfe6f5;rotate:0deg}[data-theme=dark] .theme-sun{rotate:120deg;opacity:.5}
 ::view-transition-old(root),::view-transition-new(root){animation:none;mix-blend-mode:normal}::view-transition-new(root){z-index:2}
-/* The sweep's leading edge: a soft ring drawn above both snapshots (its own view-transition layer, components/header.tsx). */
-.theme-sweep{--glow:#fff3d2;position:fixed;inset:0;z-index:100;pointer-events:none;overflow:hidden;view-transition-name:theme-sweep}[data-theme=dark] .theme-sweep{--glow:#bfe4ff}
-.theme-sweep>i{position:absolute;left:var(--x);top:var(--y);width:300px;height:300px;border-radius:50%;transform:translate(-50%,-50%) scale(0);background:radial-gradient(closest-side,transparent 88%,color-mix(in srgb,var(--glow) 55%,transparent) 95%,var(--glow) 97.5%,transparent)}
-::view-transition-new(theme-sweep){animation:none}
 .reading-progress{position:fixed;top:0;left:0;width:100%;height:3px;transform:scaleX(0);transform-origin:left;background:var(--accent);z-index:90;pointer-events:none}
 @supports(animation-timeline:scroll()){.reading-progress{display:none}}
 
@@ -262,10 +258,10 @@ html:not([data-motion=paused]) .title-block.will-reveal:not(.revealed) .tb-cell>
 [data-motion=paused] .will-reveal{opacity:1;transform:none;clip-path:none;transition:none}[data-motion=paused] .timeline::before{transform:none}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*:before,*:after{animation-duration:.01ms!important;animation-iteration-count:1!important;animation-delay:0s!important;transition-duration:.01ms!important;transition-delay:0s!important;scroll-behavior:auto!important}.will-reveal{opacity:1;transform:none;clip-path:none}.timeline::before{transform:none}}
 /* Home sections below the first screen (about, toolkit, experience, contact) skip rendering until they come near it,
-   so the first layout covers only what is on screen. Until a section has rendered once, its height is a placeholder:
+   so the first layout covers only what is on screen. Until a section has rendered once, its height is a placeholder (--cis, without its padding):
    the first in-page link (components/effects.tsx) and the narrated tour render them all, so smooth jumps land exactly. */
-.defer-render{content-visibility:auto;contain-intrinsic-size:auto var(--cis,1000px)}#about{--cis:956px}#experience{--cis:765px}#contact{--cis:910px}
-@media(max-width:760px){#about{--cis:1348px}#experience{--cis:1087px}#contact{--cis:1370px}}:root[data-rendered] .defer-render,:root[data-tour] .defer-render{content-visibility:visible}
+.defer-render{content-visibility:auto;contain-intrinsic-size:auto var(--cis,1000px)}#about{--cis:1018px}#experience{--cis:629px}#contact{--cis:778px}
+@media(max-width:760px){#about{--cis:1750px}#experience{--cis:1050px}#contact{--cis:1278px}}:root[data-rendered] .defer-render,:root[data-tour] .defer-render{content-visibility:visible}
 /* Ink pen ("Drafted, then built", components/ink-pen.tsx): one line in the left margin, drawn by scrolling from the end of the hero's
    base rule to the Contact sheet's rule. Its tip rides 60% down the viewport and hides over the Journey, whose own thread carries the ink;
    a plain tick marks each sheet rule as the tip passes. Phones have no margin for it. */
@@ -287,7 +283,7 @@ main{position:relative}
   .ink-pen-mark::after{animation:pen-mark linear both;animation-timeline:--mark;animation-range:cover 38vh cover 42vh}
 }}
 @keyframes pen-draw{to{transform:none}}@keyframes pen-lead{to{transform:none}}@keyframes pen-tip{0%{transform:translateY(-100%);opacity:0}2%,to{opacity:1}to{transform:none}}@keyframes pen-hide{0%,to{opacity:1}8%,92%{opacity:0}}@keyframes pen-mark{to{opacity:1}}
-@media print{.skip-link,.header-tools,.hero-stage,.reading-progress,.ink-pen{display:none}.will-reveal{opacity:1!important;transform:none!important;clip-path:none!important}.hero,.experience-section{display:block}.container{width:100%}.section{padding:30px 0}body{background:white;color:black}.site-footer{padding:20px 0}a{color:inherit}.site-header{position:static}#main-navigation{display:none}}
+@media print{.skip-link,.header-tools,.hero-stage,.reading-progress,.ink-pen{display:none}.will-reveal{opacity:1!important;transform:none!important;clip-path:none!important}.hero,.experience-section{display:block}.container{width:100%}.section{padding:30px 0}body{background:white;color:black}.site-footer{padding:20px 0}a{color:inherit}.site-header{position:static}#main-navigation{display:none}.survey-scale,.timeline-entry{break-inside:avoid}}
 
 /* Keep both name lines proportional to the available column. */
 .hero-copy { min-width: 0; container-type: inline-size; align-self: center; }

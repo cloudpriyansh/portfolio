@@ -146,7 +146,7 @@ export function startPortraitFx(hero: HTMLElement, portrait: HTMLElement): Portr
     kick();
   };
   const onLeave = () => { inside = false; tx = ty = aim = 0; pointer = null; cx = cy = -1; showCrosshair(false); sync(); kick(); };
-  const view = new IntersectionObserver(([entry]) => { onScreen = entry.isIntersecting; sync(); });
+  const view = new IntersectionObserver(entries => { onScreen = entries[entries.length - 1].isIntersecting; sync(); });
   const prefs = new MutationObserver(() => { if (stopped()) { tx = ty = aim = 0; pointer = null; showCrosshair(false); kick(); } sync(); });
 
   hero.addEventListener('pointermove', onMove, { passive: true });

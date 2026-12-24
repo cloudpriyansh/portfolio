@@ -46,8 +46,9 @@ function compile(gl: WebGLRenderingContext, type: number, source: string) {
   return gl.getShaderParameter(shader, gl.COMPILE_STATUS) ? shader : null;
 }
 
-/** Detail of `portfolio:theme-sweep`: the sweep's centre and final radius (viewport px) and its running animation. */
-export type ThemeSweep = { x: number; y: number; radius: number; animation: Animation };
+/** Detail of `portfolio:theme-sweep`: the sweep's centre and final radius (viewport px), its running animation, and how
+    far the edge has come (0..1) at a given progress of it. */
+export type ThemeSweep = { x: number; y: number; radius: number; animation: Animation; reach: (progress: number) => number };
 
 /** Mounts the shader behind `hero`. `onInked` fires once the sheet has inked in. Returns a cleanup function. */
 export function startHeroShader(hero: HTMLElement, onInked?: () => void): () => void {
@@ -123,7 +124,8 @@ export function startHeroShader(hero: HTMLElement, onInked?: () => void): () => 
       const timing = sweep.animation.effect?.getComputedTiming();
       const progress = typeof timing?.progress === 'number' ? timing.progress : 1;
       band[0] = sweep.x - sweep.left; band[1] = sweep.y - sweep.top;
-      band[2] = sweep.radius * progress; band[3] = Math.sin(Math.PI * progress) * .9;
+      const reach = sweep.reach(progress);
+      band[2] = sweep.radius * reach; band[3] = Math.sin(Math.PI * reach) * .9;
       if (timing?.progress == null || sweep.animation.playState === 'finished') sweep = null; else again = true;
     }
     gl.uniform2f(uniforms.size, width, height);
@@ -154,7 +156,7 @@ export function startHeroShader(hero: HTMLElement, onInked?: () => void): () => 
   };
   const onPrefs = () => { colors(); invalidate(); };
   const size = new ResizeObserver(() => { measure(); invalidate(); });
-  const view = new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; if (visible) onScroll(); invalidate(); });
+  const view = new IntersectionObserver(entries => { visible = entries[entries.length - 1].isIntersecting; if (visible) onScroll(); invalidate(); });
   const prefs = new MutationObserver(onPrefs);
   size.observe(hero); view.observe(hero);
   prefs.observe(root, { attributes: true, attributeFilter: ['data-theme', 'data-motion'] });

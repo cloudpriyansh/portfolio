@@ -84,7 +84,7 @@ function NearView({ children, force = false }: { children: ReactNode; force?: bo
     const element = holder.current;
     if (!element || near) return;
     // A transition: the preview's first render yields to scrolling and input instead of one long task.
-    const io = new IntersectionObserver(([entry]) => { if (entry.isIntersecting) startTransition(() => setNear(true)); }, { rootMargin: '900px 0px' });
+    const io = new IntersectionObserver(entries => { if (entries.some(entry => entry.isIntersecting)) startTransition(() => setNear(true)); }, { rootMargin: '900px 0px' });
     io.observe(element);
     return () => io.disconnect();
   }, [near]);

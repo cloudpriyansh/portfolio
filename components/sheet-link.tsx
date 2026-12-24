@@ -41,8 +41,8 @@ export function SheetLink({ slug, query = '', warm, onPointerEnter, onFocus, ...
   useEffect(() => {
     const element = link.current;
     if (!warm || !element) return;
-    const observer = new IntersectionObserver(([entry]) => {
-      if (!entry?.isIntersecting) return;
+    const observer = new IntersectionObserver(entries => {
+      if (!entries.some(entry => entry.isIntersecting)) return;
       observer.disconnect();
       router.prefetch(href);
       warmPlate(warm);
@@ -113,8 +113,10 @@ export function SheetLink({ slug, query = '', warm, onPointerEnter, onFocus, ...
         }, GIVE_UP);
         router.push(href);
       }));
-      transition.ready.then(() => morph ? animateFlood(from!, to) : animateSheets(), () => {});
+      let running: Animation[] = [];
+      transition.ready.then(() => { running = morph ? animateFlood(from!, to) : animateSheets(); }, () => {});
       void transition.finished.finally(() => {
+        running.forEach(animation => animation.cancel());
         named.forEach(unname);
         if (flood) { flood.remove(); header()?.style.removeProperty('--band'); }
         navigating.current = false;

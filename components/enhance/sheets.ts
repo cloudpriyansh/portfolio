@@ -15,19 +15,24 @@ const root = document.documentElement;
 /** The header's band follows the sheet that crosses the top of the screen. */
 export function headerBand(): Cleanup {
   const header = document.querySelector<HTMLElement>('.site-header');
-  const sheets = ['toolkit', 'contact'].map(id => document.getElementById(id)).filter(sheet => !!sheet);
+  const sheets: Element[] = ['toolkit', 'contact'].map(id => document.getElementById(id)).filter(sheet => !!sheet);
   if (!header || !sheets.length) return () => {};
   const under = new Set<Element>();
   const paint = () => {
-    const sheet = sheets.find(item => under.has(item));
+    // Behind Contact as it draws back lies the table (table.ts).
+    const sheet = sheets.find(item => under.has(item) && !item.hasAttribute('data-away')) ?? [...under].filter(item => item.isConnected).sort((a, b) => Number(b.matches('[data-table]')) - Number(a.matches('[data-table]')))[0];
     if (sheet) header.style.setProperty('--band', getComputedStyle(sheet).getPropertyValue('--bg')); else header.style.removeProperty('--band');
   };
   // A line two percent down the screen, inside the band.
   const line = new IntersectionObserver(entries => { entries.forEach(entry => { if (entry.isIntersecting) under.add(entry.target); else under.delete(entry.target); }); paint(); }, { rootMargin: '-2% 0px -97.9% 0px' });
-  sheets.forEach(sheet => line.observe(sheet));
+  const watch = () => [...sheets, ...document.querySelectorAll('[data-table]')].forEach(sheet => line.observe(sheet));
+  watch();
+  const tables = new MutationObserver(() => { watch(); paint(); });
+  tables.observe(document.getElementById('main')!, { childList: true });
+  sheets.forEach(sheet => tables.observe(sheet, { attributes: true, attributeFilter: ['data-away'] }));
   const theme = new MutationObserver(paint);
   theme.observe(root, { attributes: true, attributeFilter: ['data-theme'] });
-  return () => { line.disconnect(); theme.disconnect(); header.style.removeProperty('--band'); };
+  return () => { line.disconnect(); tables.disconnect(); theme.disconnect(); header.style.removeProperty('--band'); };
 }
 
 /** Contact's green bloom and its exit. */
@@ -52,7 +57,7 @@ export function greenSheet(stopped: () => boolean): Cleanup {
     sheet.prepend(layer);
     // Until the green arrives the sheet is paper; clip-path keeps the layer inside its rounded corners, and paint
     // containment keeps what is cut off from making the page longer.
-    Object.assign(sheet.style, { background: 'none', overflow: 'visible', clipPath: 'inset(0 round 28px)', contain: 'paint', transformOrigin: '50% 100%' });
+    Object.assign(sheet.style, { background: 'none', overflow: 'visible', clipPath: 'inset(0 round 28px)', contain: 'paint' });
     const scrub = (element: Element, keyframes: Keyframe[], rangeStart: string, rangeEnd: string) =>
       element.animate(keyframes, { timeline, rangeStart, rangeEnd, fill: 'both' } as KeyframeAnimationOptions);
     const animations = [
@@ -61,12 +66,14 @@ export function greenSheet(stopped: () => boolean): Cleanup {
       ...[...sheet.querySelectorAll('[data-sheet-rule]')].map(rule => scrub(rule.parentElement!, [{ opacity: 0 }, { opacity: 1 }], 'entry 26%', 'entry 38%')),
     ];
     // The narrated tour frames the form here, so the sheet lies still for it.
-    const lifts = root.dataset.tour === undefined;
+    // Where the drafting table ends the page, the sheet draws back all the way (table.ts).
+    const lifts = root.dataset.tour === undefined && !document.querySelector('[data-table=camera]');
+    if (lifts) sheet.style.transformOrigin = '50% 100%';
     if (lifts) animations.push(scrub(sheet, [{ transform: 'none', easing: EASE.inout }, { transform: 'scale(.94)' }], 'exit 0%', 'exit 60%'));
     // The band above the header narrows with the sheet, or it would stick out on both sides of it.
     const band = (share: number) => `inset(0 calc(50% - ${width * share}px))`;
     if (lifts && header) animations.push(header.animate([{ clipPath: band(.5), easing: EASE.inout }, { clipPath: band(.47) }], { pseudoElement: '::before', timeline, rangeStart: 'exit 0%', rangeEnd: 'exit 60%', fill: 'both' } as KeyframeAnimationOptions));
-    clear = () => { animations.forEach(animation => animation.cancel()); layer.remove(); Object.assign(sheet.style, { background: '', overflow: '', clipPath: '', contain: '', transformOrigin: '' }); };
+    clear = () => { animations.forEach(animation => animation.cancel()); layer.remove(); Object.assign(sheet.style, { background: '', overflow: '', clipPath: '', contain: '', ...(lifts && { transformOrigin: '' }) }); };
   };
   setup();
   const prefs = new MutationObserver(setup);
@@ -75,5 +82,6 @@ export function greenSheet(stopped: () => boolean): Cleanup {
   reduce.addEventListener('change', setup);
   const onResize = () => { if (root.clientWidth !== width) setup(); };
   addEventListener('resize', onResize, { passive: true });
-  return () => { prefs.disconnect(); removeEventListener('resize', onResize); reduce.removeEventListener('change', setup); clear(); };
+  addEventListener('portfolio:table', setup);
+  return () => { prefs.disconnect(); removeEventListener('resize', onResize); removeEventListener('portfolio:table', setup); reduce.removeEventListener('change', setup); clear(); };
 }

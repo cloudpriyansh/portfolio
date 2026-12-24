@@ -3,8 +3,8 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProp
 import { BrandMark } from './brand-mark';
 import { usePathname } from 'next/navigation';
 import { ArrowUpRight, Moon, Sun, Pause, Play } from 'lucide-react';
-import { backTo, whereNow } from './hold-place';
-import { DUR, EASE, springEase } from './motion-tokens';
+import { backTo, whereNow, type Place } from './hold-place';
+import { DUR, springEase } from './motion-tokens';
 
 // The header is the drawing's title block. On the home page the brand line rolls over to the current section
 // ("02 / 05 · About": the number turns like a counter and the name is plotted in by a pen sweep). A project page
@@ -59,6 +59,7 @@ export function Header() {
   const [menu, setMenu] = useState(false);
   const [paused, setPaused] = useState(false);
   const changing = useRef(false);
+  const held = useRef<{ place: Place | null; y?: number } | null>(null);
   const menuButton = useRef<HTMLButtonElement>(null);
   const sheet = sheets.findIndex(item => item.id === active);
 
@@ -95,7 +96,10 @@ export function Header() {
       if (current && !lock.current) setActive(current.id);
     }, { rootMargin: `-18% 0px -${100 - BAND * 100}% 0px`, threshold: 0 });
     sections.forEach(section => observer.observe(section));
-    return () => observer.disconnect();
+    // On the drafting table Contact lies in the middle of the screen, outside the band.
+    const onTable = () => { seen.current = 'contact'; if (!lock.current) setActive('contact'); };
+    addEventListener('portfolio:table-shown', onTable);
+    return () => { observer.disconnect(); removeEventListener('portfolio:table-shown', onTable); };
   }, [pathname]);
 
   // Ruler stations: where each section becomes current, as a fraction of the page's scroll range (the ruler fill's own scale).
@@ -107,7 +111,8 @@ export function Header() {
       frame = 0;
       const range = document.documentElement.scrollHeight - innerHeight;
       if (range <= 0) return;
-      const next = sheets.map(({ id }) => { const section = document.getElementById(id); return section ? Math.min(1, Math.max(0, Math.round((section.getBoundingClientRect().top + scrollY - innerHeight * BAND) / range * 1e4) / 1e4)) : 0; });
+      // Contact is pinned while the drafting table shows (enhance/table.ts): its place is where the section before it ends.
+      const next = sheets.map(({ id }) => { const section = document.getElementById(id), box = (id === 'contact' ? section?.previousElementSibling : section)?.getBoundingClientRect(); return box ? Math.min(1, Math.max(0, Math.round(((id === 'contact' ? box.bottom : box.top) + scrollY - innerHeight * BAND) / range * 1e4) / 1e4)) : 0; });
       setStops(previous => previous.join() === next.join() ? previous : next);
     };
     const queue = () => { if (!frame) frame = requestAnimationFrame(measure); };
@@ -167,31 +172,38 @@ export function Header() {
     return () => { document.removeEventListener('pointerdown', outside); window.removeEventListener('resize', onResize); };
   }, [menu]);
 
-  // Day/night: a cyanotype sweep. The new theme grows from the toggle in a circle whose leading edge
-  // glows (a ring above both snapshots), and the hero's drafting grid flashes as the edge passes it.
+  // Day/night: a blueprint wave leaves the switch (enhance/blueprint.ts). It loads once the page is idle, or as the
+  // pointer or the focus reaches the switch; without it, with reduced motion or while paused the colors simply change.
+  const wave = useRef<Promise<typeof import('./enhance/blueprint') | null> | null>(null);
+  const loadWave = useCallback(() => wave.current ??= import('./enhance/blueprint').then(module => { module.warm(); return module; }, () => { wave.current = null; return null; }), []);
+  useEffect(() => {
+    const timer = setTimeout(() => ('requestIdleCallback' in window ? requestIdleCallback(() => void loadWave()) : void loadWave()), DUR.scene * 2.5);
+    return () => clearTimeout(timer);
+  }, [loadWave]);
   async function toggleTheme(e: React.MouseEvent<HTMLButtonElement>) {
     if (changing.current) return;
-    const next = theme === 'light' ? 'dark' : 'light'; const root = document.documentElement;
-    const rect = e.currentTarget.getBoundingClientRect(); const x = e.clientX || rect.x + rect.width / 2; const y = e.clientY || rect.y + rect.height / 2;
-    const update = () => { root.dataset.theme = next; setTheme(next); try { localStorage.setItem('portfolio-theme', next); } catch {} };
-    if (!document.startViewTransition || matchMedia('(prefers-reduced-motion: reduce)').matches || paused) { update(); return; }
     changing.current = true;
-    const radius = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
-    const sweep = document.createElement('div');
-    sweep.className = 'theme-sweep'; sweep.setAttribute('aria-hidden', 'true');
-    sweep.style.setProperty('--x', `${x}px`); sweep.style.setProperty('--y', `${y}px`);
-    const ring = document.createElement('i'); sweep.append(ring);
+    const next = theme === 'light' ? 'dark' : 'light', root = document.documentElement;
+    const track = e.currentTarget.getBoundingClientRect(), x = e.clientX || track.x + track.width / 2, y = e.clientY || track.y + track.height / 2;
+    const update = () => { root.dataset.theme = next; setTheme(next); try { localStorage.setItem('portfolio-theme', next); } catch {} };
     try {
-      const transition = document.startViewTransition(() => { update(); document.body.append(sweep); });
-      await transition.ready;
-      const timing = { duration: DUR.enter * 1.25, easing: EASE.inout };
-      const reveal = root.animate({ clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${radius}px at ${x}px ${y}px)`] }, { ...timing, pseudoElement: '::view-transition-new(root)' });
-      ring.animate([{ transform: 'translate(-50%,-50%) scale(0)', opacity: 1 }, { opacity: 1, offset: .7 }, { transform: `translate(-50%,-50%) scale(${radius / 150})`, opacity: 0 }], timing);
-      dispatchEvent(new CustomEvent('portfolio:theme-sweep', { detail: { x, y, radius, animation: reveal } }));
-      await reveal.finished; await transition.finished;
-    } catch { if (root.dataset.theme !== next) update(); } finally { sweep.remove(); changing.current = false; }
+      // Nor does it run while the tour covers the page between two sections: it would photograph the wrong one.
+      const module = 'startViewTransition' in document && !still() && !document.querySelector('[data-dip=on]') ? await Promise.race([loadWave(), new Promise<null>(resolve => setTimeout(resolve, DUR.quick, null))]) : null;
+      if (module) await module.expose(x, y, update); else update();
+    } catch { if (root.dataset.theme !== next) update(); } finally { changing.current = false; }
   }
-  function toggleMotion() { const next = !paused, place = whereNow(); setPaused(next); document.documentElement.dataset.motion = next ? 'paused' : 'running'; backTo(place); try { localStorage.setItem('portfolio-motion', next ? 'paused' : 'running'); } catch {} }
+  function toggleMotion() {
+    // Paused, the page has no drafting table: whoever stood there and has not moved since goes back to it.
+    const next = !paused, before = held.current, place = before && Math.abs(scrollY - (before.y ?? scrollY)) < 4 ? before.place : whereNow();
+    held.current = null;
+    setPaused(next); document.documentElement.dataset.motion = next ? 'paused' : 'running'; backTo(place);
+    if (next) {
+      const stay: { place: Place | null; y?: number } = held.current = { place };
+      setTimeout(() => { stay.y = scrollY; }, DUR.enter); // the page has settled
+      ['wheel', 'touchmove'].forEach(type => addEventListener(type, () => { if (held.current === stay) held.current = null; }, { once: true, passive: true }));
+    }
+    try { localStorage.setItem('portfolio-motion', next ? 'paused' : 'running'); } catch {}
+  }
 
   const shown = sheets[Math.max(0, sheet)];
   return <><div id="top" className="top-anchor" aria-hidden="true"/><header ref={header} className={`site-header${entering ? ' is-entering' : ''}`} onBlur={e => { if (menu && e.relatedTarget && !e.currentTarget.contains(e.relatedTarget as Node)) setMenu(false); }}>
@@ -207,7 +219,7 @@ export function Header() {
       {links.map((link, i) => <a key={link.id} data-section={link.id} href={`${home}#${link.id}`} style={v({ '--i': i + 1 })} aria-current={active === link.id ? 'location' : undefined} onPointerEnter={trace} onClick={() => go(link.id)}><span className="nav-no" aria-hidden="true">{pad(i + 1)}</span><span className="nav-indicator"/>{link.label}</a>)}
       <a className="mobile-nav-contact" href={`${home}#contact`} style={v({ '--i': links.length + 1 })} onClick={() => go('contact')}>Let’s talk <Arrow size={17}/></a>
     </nav>
-    <div className="header-tools"><div className="nav-preferences" style={v({ '--i': 5 })}><button className="icon-button motion-toggle" onClick={toggleMotion} aria-label={paused ? 'Resume animations' : 'Pause animations'} aria-pressed={paused} title={paused ? 'Resume animations' : 'Pause animations'}>{paused ? <Play size={15}/> : <Pause size={15}/>}</button><button className="theme-toggle" onClick={toggleTheme} aria-label={`Switch to ${theme === 'light' ? 'night' : 'day'} mode`} title={`Switch to ${theme === 'light' ? 'night' : 'day'} mode`}><span className="theme-track"><span className="theme-sun"><Sun size={14}/></span><span className="theme-moon"><Moon size={13}/></span><span className="theme-knob"/></span></button></div><a className="nav-contact" href={`${home}#contact`} style={v({ '--i': 6 })}>Let’s talk <Arrow size={16}/></a><button ref={menuButton} className="icon-button menu-toggle" style={v({ '--i': 6 })} aria-expanded={menu} aria-controls="main-navigation" aria-label={menu ? 'Close menu' : 'Open menu'} onClick={() => setMenu(!menu)}><span className="menu-icon" aria-hidden="true"><i/><i/><i/></span></button></div>
+    <div className="header-tools"><div className="nav-preferences" style={v({ '--i': 5 })}><button className="icon-button motion-toggle" onClick={toggleMotion} aria-label={paused ? 'Resume animations' : 'Pause animations'} aria-pressed={paused} title={paused ? 'Resume animations' : 'Pause animations'}>{paused ? <Play size={15}/> : <Pause size={15}/>}</button><button className="theme-toggle" onClick={toggleTheme} onKeyDown={e => { if (e.repeat) e.preventDefault(); /* a held key is one press */ }} onPointerEnter={() => void loadWave().then(module => { if (module && !still()) module.prepare(); })} onFocus={() => void loadWave()} aria-label={`Switch to ${theme === 'light' ? 'night' : 'day'} mode`} title={`Switch to ${theme === 'light' ? 'night' : 'day'} mode`}><span className="theme-track"><span className="theme-sun"><Sun size={14}/></span><span className="theme-moon"><Moon size={13}/></span><span className="theme-knob"/></span></button></div><a className="nav-contact" href={`${home}#contact`} style={v({ '--i': 6 })}>Let’s talk <Arrow size={16}/></a><button ref={menuButton} className="icon-button menu-toggle" style={v({ '--i': 6 })} aria-expanded={menu} aria-controls="main-navigation" aria-label={menu ? 'Close menu' : 'Open menu'} onClick={() => setMenu(!menu)}><span className="menu-icon" aria-hidden="true"><i/><i/><i/></span></button></div>
     <div className="header-ruler" aria-hidden="true"><span className="ruler-fill"/>{stops.length > 0 && <span className="ruler-stops">{stops.map((at, i) => <i key={sheets[i].id} className={i <= sheet ? 'is-inked' : undefined} style={v({ '--at': at })}/>)}</span>}</div>
   </header><div className={`menu-scrim${menu ? ' is-open' : ''}`} aria-hidden="true"/></>;
 }

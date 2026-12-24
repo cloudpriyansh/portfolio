@@ -57,11 +57,12 @@ export function floodLayer(cell: Element) {
 /**
  * Next cell → its page: the cell's circle keeps growing until its colour fills the screen, the pages change under it,
  * then the colour drains into the plate, which has landed in the hero meanwhile. The name writes itself in last.
+ * Returns its animations: cancel them when the transition has finished, or they take hold of the next one's pictures.
  */
 export function animateFlood(from: DOMRect, to: DOMRect | undefined) {
-  const root = document.documentElement;
+  const root = document.documentElement, running: Animation[] = [];
   const on = (name: string, frames: PropertyIndexedKeyframes, options: KeyframeAnimationOptions) =>
-    root.animate(frames, { fill: 'both', ...options, pseudoElement: `::view-transition-${name}` });
+    running.push(root.animate(frames, { fill: 'both', ...options, pseudoElement: `::view-transition-${name}` }));
   const cover = ({ x, y }: Point) => Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
   const start = centre(from), end = to ? centre(to) : start;
   const circle = (radius: number, { x, y }: Point) => `circle(${radius}px at ${x}px ${y}px)`;
@@ -75,13 +76,16 @@ export function animateFlood(from: DOMRect, to: DOMRect | undefined) {
   on('new(project-flood)', { clipPath: [circle(cover(end), end), circle(0, end)] }, { duration: drain, delay: grow, easing: EASE.inout, fill: 'forwards' });
   on('new(project-name)', { clipPath: ['inset(-10% 100% -10% 0)', 'inset(-10% 0 -10% 0)'], transform: ['translateX(-12px)', 'none'] },
     { duration: DUR.enter, delay: grow + DUR.base, easing: EASE.out });
+  return running;
 }
 
 /** No shared plate (index, previous, tour hand-offs): the drawing slides off the table while the next is drawn up from its bottom edge. */
 export function animateSheets() {
   const root = document.documentElement;
-  root.animate({ opacity: [1, .25], transform: ['none', 'translateY(-32px) scale(.985)'] },
-    { duration: DUR.base + 120, easing: EASE.out, fill: 'both', pseudoElement: '::view-transition-old(root)' });
-  root.animate({ clipPath: ['inset(100% 0 0 0)', 'inset(0 0 0 0)'] },
-    { duration: DUR.enter, easing: EASE.out, fill: 'both', pseudoElement: '::view-transition-new(root)' });
+  return [
+    root.animate({ opacity: [1, .25], transform: ['none', 'translateY(-32px) scale(.985)'] },
+      { duration: DUR.base + 120, easing: EASE.out, fill: 'both', pseudoElement: '::view-transition-old(root)' }),
+    root.animate({ clipPath: ['inset(100% 0 0 0)', 'inset(0 0 0 0)'] },
+      { duration: DUR.enter, easing: EASE.out, fill: 'both', pseudoElement: '::view-transition-new(root)' }),
+  ];
 }

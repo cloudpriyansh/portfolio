@@ -1,5 +1,5 @@
 /* Contact (sheet 05): the form is a drafting sheet. Its outline is inked once it is revealed, the numbered fields
-   rise in after it, a valid field gets a VALID tag (lamp and crop marks: enhance/contact-details.css); the pen comes to rest by "Send". */
+   rise in after it, a valid field gets a VALID tag (lamp and crop marks: enhance/contact-details.ts); the pen comes to rest by "Send". */
 .section { --bg:#23483a; --ink:#f6f6ee; --muted:#c9d8cb; --accent:#d3e8bd; --line:#ffffff33; --rule:#315f47; position:relative; z-index:3; isolation:isolate; overflow:clip; padding:36px 0 96px; border-radius:28px; background:var(--bg); color:var(--ink); }
 .grid { display:grid; grid-template-columns:1fr 1.2fr; gap:0 clamp(35px,7vw,100px); align-items:start; }
 .intro h2 { font-size:clamp(44px,5.2vw,74px); letter-spacing:-.055em; line-height:1.1; margin:22px 0 28px; }.intro > p { color:var(--muted); font-size:18px; line-height:1.8; max-width:370px; }

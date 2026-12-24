@@ -11,6 +11,7 @@ import { SiteFooter } from '@/components/site-footer';
 import { ArchDrawing } from '@/components/arch-drawing';
 import { DemoLauncher } from '@/components/demos/demo-launcher';
 import { SpecSection } from '@/components/project-sheet/spec-section';
+import { OneRun, RunNames, hasRun, runScope } from '@/components/project-sheet/one-run';
 import { SheetClose } from '@/components/project-sheet/sheet-close';
 import { HERO_SIZES, lastWordSerif, numbered, shortName } from '@/components/project-sheet/meta';
 import spec from '@/components/project-sheet/sheet.module.css';
@@ -65,7 +66,7 @@ export default async function ProjectPage({ params }: Props) {
   // Figures 1 and 2 are the plate and the stage; the spec sheet's sections number on from 3.
   let figure = 2;
   const ref = () => `${no}.${++figure}`;
-  let archRef = '';
+  let archRef = '', runRef = '';
   const tagline = lastWordSerif(project.title);
   const url = `${siteUrl}/projects/${project.id}/`;
   const schema = { '@context': 'https://schema.org', '@graph': [
@@ -141,7 +142,12 @@ export default async function ProjectPage({ params }: Props) {
           <SpecSection id="architecture-title" refNo={archRef = ref()} eyebrow="ARCHITECTURE" title="How it works" figure={<ArchDrawing slug={project.id} figure={archRef}/>}>
             <p>{caseStudy.architecture}</p>
           </SpecSection>
-          <SpecSection id="workflow-title" refNo={ref()} eyebrow="ONE WORKFLOW" title="From input to outcome"><p>{caseStudy.workflow}</p></SpecSection>
+          {/* One sample request drawn through the system as the section scrolls; the workflow in words follows the drawing. */}
+          <SpecSection id="workflow-title" refNo={runRef = ref()} eyebrow="ONE WORKFLOW" title="From input to outcome"
+            {...(hasRun(project.id) && { sticky: true, className: runScope, aside: <RunNames slug={project.id}/> })}>
+            {hasRun(project.id) && <OneRun slug={project.id} figure={runRef} name={project.name}/>}
+            <p>{caseStudy.workflow}</p>
+          </SpecSection>
           <SpecSection id="decisions-title" refNo={ref()} eyebrow="ENGINEERING" title="Decisions visible in the code">
             <ul className={spec.decisions}>{caseStudy.decisions.map(item => <li key={item}>{item}</li>)}</ul>
           </SpecSection>

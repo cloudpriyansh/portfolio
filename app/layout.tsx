@@ -17,7 +17,9 @@ export const metadata:Metadata={
   category:'technology',referrer:'strict-origin-when-cross-origin',
 };
 export const viewport:Viewport={width:'device-width',initialScale:1,themeColor:[{media:'(prefers-color-scheme: light)',color:'#f8f8f2'},{media:'(prefers-color-scheme: dark)',color:'#121d25'}]};
-const themeScript=`try{const d=document.documentElement;d.dataset.theme=localStorage.getItem('portfolio-theme')||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');d.dataset.motion=localStorage.getItem('portfolio-motion')||'running'}catch{}`;
+// Smooth scrolling is held back until the page has settled (components/effects.tsx), so a reload or a deep link starts
+// where it belongs instead of gliding there.
+const themeScript=`try{const d=document.documentElement;d.dataset.theme=localStorage.getItem('portfolio-theme')||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');d.dataset.motion=localStorage.getItem('portfolio-motion')||'running';d.style.scrollBehavior='auto'}catch{}`;
 export default function RootLayout({children}:Readonly<{children:React.ReactNode}>){
   return <html lang="en" data-scroll-behavior="smooth" suppressHydrationWarning>
     <head>

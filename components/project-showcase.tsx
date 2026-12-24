@@ -58,7 +58,7 @@ export function ProjectShowcase() {
               </div>
               <span className={styles.lampClip} aria-hidden="true"><span className={styles.lamp} data-lamp-light/></span>
             </ProjectLink>
-            <span className={styles.grid} aria-hidden="true"/>
+            <span className={styles.grid} data-sheet-grid aria-hidden="true"/>
             <span className={styles.shade} aria-hidden="true"/>
           </div>
         </article>
@@ -66,10 +66,11 @@ export function ProjectShowcase() {
     </ProjectScroll>
 
     <RailScroll count={more.length} first={FEATURED + 1} total={projects.length} ticks={<Ticks className={styles.ticks}/>}>{more.map((project, index) => {
-      // Each sheet turns flat as the focus passes it: its scroll range spans the neighbours' centres.
+      // Each sheet turns flat as the focus passes it: its scroll range spans the neighbours' centres. The last one plays
+      // only the first half, so it leaves the screen flat and in full colour.
       const step = 100 / Math.max(1, more.length - 1);
       return <li id={project.id} key={project.id} className={styles.railItem} data-project-step data-rail-item
-        style={{ '--r0': `${((index - 1) * step).toFixed(2)}%`, '--r1': `${((index + 1) * step).toFixed(2)}%` } as React.CSSProperties}>
+        style={{ '--r0': `${((index - 1) * step).toFixed(2)}%`, '--r1': `${Math.min(100, (index + 1) * step).toFixed(2)}%`, ...(index === more.length - 1 && { '--n': .5 }) } as React.CSSProperties}>
         <ProjectLink slug={project.id} className={`${styles.railCard} project`} data-lamp aria-labelledby={`${project.id}-title`}>
           <div className={styles.railArt}>
             <div className={styles.railMount} data-lamp-shift>

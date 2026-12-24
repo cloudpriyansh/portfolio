@@ -39,15 +39,42 @@ export function warmPlate(plate: PlateWarm | undefined) {
   void image.decode().catch(() => {});
 }
 
-/** Plate → hero morph: the page under the plate lifts away fast, the next drawing settles in, its name wipes in. */
-export function animateMorph() {
+type Point = { x: number; y: number };
+const centre = (box: DOMRect): Point => ({ x: box.left + box.width / 2, y: box.top + box.height / 2 });
+
+/**
+ * The colour the next project's sheet floods the screen with. It joins the page being captured as its own snapshot
+ * layer (`project-flood`), so only a flat colour is ever clipped. Remove it when the transition has finished.
+ */
+export function floodLayer(cell: Element) {
+  const palette = getComputedStyle(cell);
+  const layer = document.createElement('div');
+  layer.setAttribute('aria-hidden', 'true');
+  layer.style.cssText = `position:fixed;inset:0;z-index:90;pointer-events:none;view-transition-name:project-flood;background:radial-gradient(circle at 50% 42%,color-mix(in srgb,${palette.getPropertyValue('--p-glow')} 38%,${palette.getPropertyValue('--p-bg')}),${palette.getPropertyValue('--p-bg')} 70%)`;
+  return layer;
+}
+
+/**
+ * Next cell → its page: the cell's circle keeps growing until its colour fills the screen, the pages change under it,
+ * then the colour drains into the plate, which has landed in the hero meanwhile. The name writes itself in last.
+ */
+export function animateFlood(from: DOMRect, to: DOMRect | undefined) {
   const root = document.documentElement;
-  root.animate({ opacity: [1, 0], transform: ['none', 'scale(.985)'] },
-    { duration: DUR.quick, easing: EASE.exit, fill: 'both', pseudoElement: '::view-transition-old(root)' });
-  root.animate({ opacity: [0, 1], transform: ['translateY(20px)', 'none'] },
-    { duration: DUR.base, delay: DUR.instant, easing: EASE.out, fill: 'both', pseudoElement: '::view-transition-new(root)' });
-  root.animate({ clipPath: ['inset(-10% 100% -10% 0)', 'inset(-10% 0 -10% 0)'], transform: ['translateX(-12px)', 'none'] },
-    { duration: DUR.enter, delay: DUR.base, easing: EASE.out, fill: 'both', pseudoElement: '::view-transition-new(project-name)' });
+  const on = (name: string, frames: PropertyIndexedKeyframes, options: KeyframeAnimationOptions) =>
+    root.animate(frames, { fill: 'both', ...options, pseudoElement: `::view-transition-${name}` });
+  const cover = ({ x, y }: Point) => Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
+  const start = centre(from), end = to ? centre(to) : start;
+  const circle = (radius: number, { x, y }: Point) => `circle(${radius}px at ${x}px ${y}px)`;
+  const grow = DUR.base + 80, drain = DUR.enter;
+  // Bottom to top: pages and the arriving name, the colour, the plate, the header.
+  ['project-flood', 'project-art', 'site-header'].forEach((name, i) => on(`group(${name})`, { zIndex: [i + 1, i + 1] }, { duration: 1 }));
+  on('old(root)', { opacity: [1, 0] }, { duration: 1, delay: grow });
+  on('new(root)', { opacity: [0, 1] }, { duration: 1, delay: grow });
+  on('new(project-flood)', { opacity: [1, 1] }, { duration: 1 });
+  on('new(project-flood)', { clipPath: [circle(from.height / 2, start), circle(cover(start), start)] }, { duration: grow, easing: EASE.inout });
+  on('new(project-flood)', { clipPath: [circle(cover(end), end), circle(0, end)] }, { duration: drain, delay: grow, easing: EASE.inout, fill: 'forwards' });
+  on('new(project-name)', { clipPath: ['inset(-10% 100% -10% 0)', 'inset(-10% 0 -10% 0)'], transform: ['translateX(-12px)', 'none'] },
+    { duration: DUR.enter, delay: grow + DUR.base, easing: EASE.out });
 }
 
 /** No shared plate (index, previous, tour hand-offs): the drawing slides off the table while the next is drawn up from its bottom edge. */

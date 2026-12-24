@@ -1,0 +1,232 @@
+/* Fig. NN.n · One run (one-run.tsx). The resting styles are the finished drawing: that is what shows without scroll
+   timelines, with reduced motion and when the visitor pauses motion. While it draws, the pen stays --pen above the
+   bottom of the screen and the sheet scrolls past it: every range below is "when this element's top reaches the pen".
+   Only opacity and transform animate. Clips are `overflow: clip`, never hidden: a hidden box is a scroll container and
+   would capture the view() timelines inside it. The named timelines set an inset of 0, or the page's scroll-padding
+   (the header's height) would shift their ends. */
+.scope { --pen: 45vh; --draft: var(--accent); --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+:global(:root[data-theme=dark]) .scope { --draft: #a9d0e6; }
+
+/* The step names beside the sheet: a ruled list, each rule inked in accent while its step is drawn. */
+.names { list-style: none; margin: 30px 0 0; padding: 0; max-width: 400px; border-bottom: 1px solid var(--line); }
+.names li { position: relative; display: flex; align-items: center; gap: 14px; min-height: 50px; border-top: 1px solid var(--line); }
+.names li::before { content: ''; position: absolute; left: 0; right: 0; top: -1px; height: var(--stroke-ink); background: var(--accent); transform-origin: left; }
+.nameText { font: 500 16px/1.25 var(--heading); letter-spacing: -.015em; color: var(--ink); }
+.no { flex: none; font: 600 11px/1 var(--mono); color: var(--accent); }
+.state { position: relative; margin-left: auto; font: 500 12.5px/1 var(--sans); color: var(--accent); }
+.state > span:first-child { position: absolute; right: 0; opacity: 0; }
+
+/* The sheet. */
+.fig { margin: 0; border: 1px solid var(--line); border-radius: 14px; background: var(--bg); overflow: clip; }
+.head { display: flex; justify-content: space-between; align-items: center; gap: 16px; height: 42px; padding: 0 18px; border-bottom: 1px solid var(--line); font: 600 10.5px/1 var(--sans); letter-spacing: 1.6px; text-transform: uppercase; color: var(--muted); white-space: nowrap; }
+.head i { font-style: normal; color: var(--accent); }
+.sheet { --rule: color-mix(in srgb, var(--draft) 9%, transparent); --gutter: 72px; --axis: 34px; position: relative; padding: 40px 34px 46px var(--gutter);
+  background: linear-gradient(var(--rule) 1px, transparent 1px) 0 0 / 28px 28px, linear-gradient(90deg, var(--rule) 1px, transparent 1px) 0 0 / 28px 28px; }
+
+/* The axis: a pencil line from the first node to the foot of the sheet, inked down to the pen. */
+.rail { position: absolute; left: 0; right: 0; top: 46px; bottom: 26px; view-timeline: --rail block; view-timeline-inset: 0; pointer-events: none; }
+.rail::before { content: ''; position: absolute; left: var(--axis); top: 0; bottom: 0; width: 1px; background: color-mix(in srgb, var(--draft) 32%, transparent); }
+.rail::after { content: ''; position: absolute; left: calc(var(--axis) - 7px); bottom: 0; width: 15px; height: 1px; background: color-mix(in srgb, var(--draft) 55%, transparent); }
+.line { position: absolute; left: calc(var(--axis) - .5px); top: 0; bottom: 0; width: 2px; background: var(--accent); transform-origin: top; }
+.pen { position: absolute; inset: 0; opacity: 0; }
+.pen::before { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 1px; background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--accent) 60%, transparent) var(--axis), transparent calc(var(--gutter) - 4px)); }
+.pen::after { content: ''; position: absolute; left: calc(var(--axis) - 4px); bottom: -4px; width: 9px; height: 9px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 22%, transparent); }
+
+.steps { position: relative; display: grid; gap: 58px; list-style: none; margin: 0; padding: 0; }
+.step { position: relative; min-width: 0; view-timeline: var(--t) block; view-timeline-inset: 0; }
+.node { position: absolute; left: calc(var(--axis) - var(--gutter) - 6px); top: 0; width: 13px; height: 13px; border: 1.5px solid color-mix(in srgb, var(--accent) 70%, var(--bg)); border-radius: 50%; background: var(--bg); }
+.node::before { content: ''; position: absolute; inset: -1.5px; border-radius: 50%; background: var(--accent); }
+.node::after { content: ''; position: absolute; left: 17px; top: 4.5px; width: 14px; height: 1px; background: var(--accent); transform-origin: left; }
+.kind { margin: 0 0 14px; font: 600 10.5px/13px var(--sans); letter-spacing: 1.5px; text-transform: uppercase; color: var(--muted); }
+.note { margin: 14px 0 0; max-width: 58ch; font-size: 14px; line-height: 1.55; color: var(--muted); text-wrap: pretty; }
+
+/* Paper: dashed pencil outline, then the inked sheet laid over it. */
+.paper { position: relative; border-radius: 9px; }
+.paper::before, .ink { position: absolute; inset: 0; border-radius: inherit; }
+.paper::before { content: ''; border: 1px dashed color-mix(in srgb, var(--draft) 34%, transparent); }
+.ink { background: var(--surface); border: 1px solid color-mix(in srgb, var(--draft) 26%, var(--line)); }
+.paper > :not(.ink) { position: relative; }
+
+.ask { margin: 0; max-width: 30em; font: 500 clamp(20px, 1.75vw, 25px)/1.32 var(--heading); letter-spacing: -.025em; color: var(--ink); text-wrap: pretty; }
+
+.bubble { justify-self: start; max-width: 88%; padding: 13px 17px 14px; border-radius: 4px 14px 14px; }
+.bubble p { margin: 0; font-size: 15.5px; line-height: 1.5; color: var(--ink); text-wrap: pretty; }
+.bubble b { display: block; margin-bottom: 3px; font-size: 12px; font-weight: 600; line-height: 1.4; color: var(--muted); }
+.reply { justify-self: end; border-radius: 14px 4px 14px 14px; }
+.reply > .ink { background: color-mix(in srgb, var(--accent) 10%, var(--surface)); border-color: color-mix(in srgb, var(--accent) 40%, transparent); }
+.reply b { color: var(--accent); }
+
+.chips { display: flex; flex-wrap: wrap; gap: 9px; list-style: none; margin: 0; padding: 0; }
+.chips li { padding: 8px 15px; border: 1px solid color-mix(in srgb, var(--accent) 42%, transparent); border-radius: 99px; background: var(--surface); font-size: 14.5px; line-height: 1.35; color: var(--ink); }
+.chips b { margin-right: 4px; font-weight: 600; color: var(--accent); }
+
+.record { display: grid; grid-template-columns: repeat(auto-fit, minmax(max(33%, 160px), 1fr)); margin: 0; overflow: clip; }
+.record > div { padding: 13px 16px 14px; box-shadow: -1px -1px 0 color-mix(in srgb, var(--draft) 18%, transparent); }
+.record dt { margin-bottom: 5px; font-size: 12px; line-height: 1.3; color: var(--muted); }
+.record dd { margin: 0; font: 500 15px/1.35 var(--heading); letter-spacing: -.01em; color: var(--ink); overflow-wrap: anywhere; }
+
+.code { margin: 0; padding: 15px 18px 16px; font: 400 14px/1.72 var(--mono); color: var(--ink); counter-reset: line; }
+.code code { display: block; font: inherit; }
+.type { position: relative; display: block; width: fit-content; max-width: 100%; overflow: clip; }
+.type > span { display: block; padding-left: calc(2ch + 34px); text-indent: -2ch; white-space: pre-wrap; overflow-wrap: anywhere; }
+.type > span::before { counter-increment: line; content: counter(line); position: absolute; left: 0; width: 18px; text-indent: 0; text-align: right; font-size: 11px; color: var(--muted); }
+/* The caret rides the edge of the line being written. */
+.type::after { content: ''; position: absolute; right: 0; top: 18%; bottom: 18%; width: 2px; background: var(--accent); opacity: 0; }
+
+.table { width: 100%; border-collapse: collapse; font-size: 14.5px; line-height: 1.4; color: var(--ink); }
+.table :is(th, td) { padding: 11px 16px; text-align: left; font-weight: 400; vertical-align: top; }
+.table thead th { padding-block: 12px 10px; font-size: 12px; color: var(--muted); }
+.table tbody tr { box-shadow: inset 0 1px 0 color-mix(in srgb, var(--draft) 20%, transparent); }
+.table td:first-child { font-weight: 550; }
+.table .now { background: color-mix(in srgb, var(--accent) 9%, transparent); }
+.table .now td:first-child { box-shadow: inset 2px 0 0 var(--accent); }
+.table tfoot tr { box-shadow: inset 0 1px 0 var(--accent), inset 0 4px 0 var(--surface), inset 0 5px 0 var(--accent); }
+.table tfoot :is(th, td) { padding-block: 17px 14px; font: 600 17px/1.3 var(--heading); letter-spacing: -.02em; }
+
+.checks { list-style: none; margin: 0; padding: 5px 16px; }
+.checks li { display: grid; grid-template-columns: 22px minmax(0, 10.5em) minmax(0, 1fr); align-items: start; gap: 0 10px; padding: 10px 0; font-size: 14.5px; line-height: 1.45; color: var(--muted); }
+.checks li + li { box-shadow: 0 -1px 0 color-mix(in srgb, var(--draft) 18%, transparent); }
+.checks b { font-weight: 550; color: var(--ink); }
+.checks svg { width: 18px; height: 18px; margin-top: 1px; padding: 1px; fill: none; stroke: var(--accent); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.checks [data-mark=stop] { --stop: #a8431f; }
+:global(:root[data-theme=dark]) .checks [data-mark=stop] { --stop: #ffab8a; }
+.checks [data-mark=stop] svg { border-radius: 50%; background: var(--stop); stroke: var(--surface); padding: 2px; }
+.checks [data-mark=stop] > span:last-child { color: var(--stop); }
+.checks [data-mark=skip] svg { stroke: var(--muted); }
+.checks [data-mark=skip] b { font-weight: 450; color: var(--muted); }
+
+.pick { display: grid; grid-template-columns: repeat(auto-fit, minmax(max(100% / var(--n) - 1px, 104px), 1fr)); list-style: none; margin: 0; padding: 0; overflow: clip; border-radius: 9px; }
+.pick li { position: relative; display: flex; align-items: flex-end; min-height: 74px; padding: 22px 10px 12px 14px; box-shadow: -1px -1px 0 color-mix(in srgb, var(--draft) 20%, transparent); font: 500 14px/1.25 var(--heading); letter-spacing: -.01em; color: var(--muted); }
+.pick [data-on] { color: var(--ink); }
+.pick [data-end]::before { content: ''; position: absolute; inset: 0; background: color-mix(in srgb, var(--accent) 12%, transparent); }
+.pick [data-on]::after { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 3px; background: var(--accent); transform-origin: left; }
+
+.slip { padding: 13px 17px 14px; border-radius: 3px 14px 3px 3px; }
+.slip p { display: grid; grid-template-columns: 62px minmax(0, 1fr); gap: 12px; margin: 0; font: italic 400 18.5px/1.38 var(--serif); color: var(--ink); text-wrap: pretty; }
+.slip b { padding-top: 5px; font: 600 11.5px/1.4 var(--mono); color: var(--accent); }
+
+.answer { margin: 0; max-width: 34em; font: 500 18px/1.6 var(--heading); letter-spacing: -.015em; color: var(--ink); }
+.answer > span { display: block; }
+.answer > span + span { margin-top: 8px; }
+.answer b { display: inline-block; margin-left: 3px; padding: 2px 7px; border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent); border-radius: 4px; font: 600 11.5px/1.4 var(--mono); letter-spacing: 0; color: var(--accent); vertical-align: 2px; }
+
+.card { padding: 16px 20px 20px; }
+.card p { margin: 0; }
+.app { font: 600 12px/1.4 var(--mono); color: var(--accent); }
+.card .cardTitle { margin-top: 8px; font: 600 18px/1.3 var(--heading); letter-spacing: -.02em; color: var(--ink); }
+.card .cardBody { margin-top: 5px; max-width: 46ch; font-size: 15px; line-height: 1.55; color: var(--muted); text-wrap: pretty; }
+.card ul { display: flex; flex-wrap: wrap; gap: 8px; list-style: none; margin: 17px 0 0; padding: 0; }
+.card li { position: relative; padding: 7px 13px; border: 1px solid color-mix(in srgb, var(--draft) 28%, var(--line)); border-radius: 7px; font-size: 13.5px; font-weight: 550; line-height: 1.35; color: var(--muted); }
+.card li[data-on] { color: var(--ink); }
+.card li[data-on]::before { content: ''; position: absolute; inset: -1px; border: 1.5px solid var(--accent); border-radius: inherit; background: color-mix(in srgb, var(--accent) 14%, transparent); }
+.card > .stamp { position: absolute; right: 18px; top: 16px; }
+.stamp > span { display: block; padding: 6px 11px 5px; border: 1.5px solid var(--accent); border-radius: 4px; outline: 1px solid color-mix(in srgb, var(--accent) 55%, transparent); outline-offset: 2px; font: 700 11.5px/1 var(--sans); letter-spacing: 1.6px; text-transform: uppercase; color: var(--accent); transform: rotate(-5deg); }
+
+.prints { display: grid; grid-template-columns: repeat(2, minmax(0, 210px)); gap: 44px; }
+.prints figure { position: relative; margin: 0; }
+.prints figure + figure::before { content: '→'; position: absolute; left: -33px; top: 42%; font-size: 20px; line-height: 1; color: var(--accent); }
+/* The samples are cut out for white paper, in both themes. */
+.prints .ink { background: #fff; }
+.canvas { display: block; border-radius: 9px; overflow: clip; }
+.canvas > span { position: relative; display: block; }
+.paint { overflow: clip; }
+.paint::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: #2c5c47; opacity: 0; }
+.prints img { display: block; width: 100%; height: auto; }
+.prints figcaption { margin-top: 9px; font-size: 13px; color: var(--muted); }
+
+@media (max-width: 1180px) { .state { display: none; } }
+@media (max-width: 900px) {
+  .names { display: none; }
+  .name { display: flex; align-items: baseline; gap: 11px; margin: 0 0 9px; font: 500 20px/1.2 var(--heading); letter-spacing: -.025em; color: var(--ink); }
+  .node { top: 6px; }
+}
+@media (max-width: 760px) {
+  .head { height: 40px; padding: 0 14px; font-size: 10px; letter-spacing: 1.2px; }
+  .sheet { --gutter: 38px; --axis: 16px; padding: 26px 14px 34px var(--gutter); background-size: 20px 20px; }
+  .rail { top: 38px; bottom: 18px; }
+  .steps { gap: 46px; }
+  .node::after { display: none; }
+  .kind { font-size: 10px; letter-spacing: 1.3px; }
+  .bubble { max-width: 96%; padding-inline: 14px; }
+  .bubble p { font-size: 15px; }
+  .record { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .record > div { padding: 11px 13px 12px; }
+  /* Two columns: a lone last cell takes the row, and each row inks left to right (--i is set for three columns). */
+  .record > div:nth-child(odd) { --i: 0 !important; }
+  .record > div:nth-child(even) { --i: 1 !important; }
+  .record > div:last-child:nth-child(odd) { grid-column: 1 / -1; }
+  .code { padding: 12px 11px 13px; font-size: 12px; }
+  .type > span { padding-left: calc(2ch + 20px); }
+  .type > span::before { width: 12px; font-size: 10px; }
+  .table { font-size: 13.5px; }
+  .table :is(th, td) { padding-inline: 9px; }
+  .table :is(th, td):first-child { padding-left: 12px; }
+  .checks { padding-inline: 12px; }
+  .checks li { grid-template-columns: 22px minmax(0, 1fr); gap: 1px 8px; }
+  .checks li > span:last-child { grid-column: 2; }
+  .pick li { min-height: 52px; padding: 16px 10px 10px 12px; }
+  .slip p { grid-template-columns: minmax(0, 1fr); gap: 2px; font-size: 17.5px; }
+  .slip b { padding-top: 0; }
+  .answer { font-size: 16.5px; }
+  .card { padding: 15px 15px 17px; }
+  .card .cardTitle { font-size: 17px; }
+  .card > .stamp { top: 12px; right: 12px; }
+  .prints { gap: 30px; }
+  .prints figure + figure::before { left: -25px; }
+}
+
+@media (max-width: 480px) {
+  .pick { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pick li:last-child:nth-child(odd) { grid-column: 1 / -1; }
+}
+@media (max-width: 360px) {
+  .table { font-size: 12px; }
+  .table :is(th, td) { padding-inline: 6px; overflow-wrap: anywhere; }
+}
+
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .scope { timeline-scope: --run-1, --run-2, --run-3, --run-4, --run-5; }
+    /* The axis: its inked end is level with the pen for the whole run. */
+    :global(html:not([data-motion=paused])) :is(.line, .pen) { animation: grow linear both; animation-timeline: --rail; animation-range: cover var(--pen) cover calc(100% - 100vh + var(--pen)); }
+    :global(html:not([data-motion=paused])) .pen { animation-name: carry; }
+    :global(html:not([data-motion=paused])) .node::before { animation: fill linear both; animation-timeline: var(--t); animation-range: cover calc(var(--pen) - 4px) cover calc(var(--pen) + 16px); }
+    :global(html:not([data-motion=paused])) .node::after { animation: across linear both; animation-timeline: var(--t); animation-range: cover var(--pen) cover calc(var(--pen) + 34px); }
+
+    /* The names: waiting (still readable), drawn while the pen is in the step, then done. */
+    :global(html:not([data-motion=paused])) .nameText { animation: wake linear both; animation-timeline: var(--t); animation-range: cover calc(var(--pen) - 24px) cover calc(var(--pen) + 12px); }
+    :global(html:not([data-motion=paused])) .names li::before { animation: across linear both; animation-timeline: var(--t); animation-range: cover var(--pen) cover calc(100% - 100vh + var(--pen)); }
+    :global(html:not([data-motion=paused])) .state > span:first-child { animation: during linear both; animation-timeline: var(--t); animation-range: cover var(--pen) cover calc(100% - 100vh + var(--pen) + 30px); }
+    :global(html:not([data-motion=paused])) .state > span:last-child { animation: show linear both; animation-timeline: var(--t); animation-range: cover calc(100% - 100vh + var(--pen) + 30px) cover calc(100% - 100vh + var(--pen) + 56px); }
+
+    /* The outputs, each on its own timeline. */
+    :global(html:not([data-motion=paused])) .ink { animation: show linear both; animation-timeline: view(); animation-range: cover calc(var(--pen) - 90px) cover calc(var(--pen) - 20px); }
+    :global(html:not([data-motion=paused])) .in { animation: settle linear both; animation-timeline: view(); animation-range: cover calc(var(--pen) - 64px + var(--i, 0) * 14px) cover calc(var(--pen) + var(--i, 0) * 14px); }
+    /* A line is written by a window that slides in over text that stays put: two opposite translations, no clip-path. */
+    :global(html:not([data-motion=paused])) :is(.type, .type > span, .type::after) { animation: write linear both; animation-timeline: view(); animation-range: cover calc(var(--pen) - 34px) cover calc(var(--pen) + 26px); }
+    :global(html:not([data-motion=paused])) .type > span { animation-name: hold; }
+    :global(html:not([data-motion=paused])) .type::after { animation-name: caret; }
+    /* The same window, turned: its lower edge stays level with the pen while the picture behind it holds still. */
+    :global(html:not([data-motion=paused])) :is(.paint, .paint > img, .paint::after) { animation: paint linear both; animation-timeline: view(); animation-range: cover var(--pen) cover calc(100% - 100vh + var(--pen)); }
+    :global(html:not([data-motion=paused])) .paint > img { animation-name: still; }
+    :global(html:not([data-motion=paused])) .paint::after { animation-name: caret; }
+    :global(html:not([data-motion=paused])) .pick [data-on]::after { animation: across linear both; animation-timeline: view(); animation-range: cover calc(var(--pen) + var(--i) * 18px) cover calc(var(--pen) + 40px + var(--i) * 18px); }
+    :global(html:not([data-motion=paused])) .pick [data-end]::before { animation: show linear both; animation-timeline: view(); animation-range: cover calc(var(--pen) + 20px + var(--i) * 18px) cover calc(var(--pen) + 60px + var(--i) * 18px); }
+    :global(html:not([data-motion=paused])) .card li[data-on]::before { animation: show linear both; animation-timeline: view(); animation-range: cover calc(var(--pen) + 14px) cover calc(var(--pen) + 60px); }
+    :global(html:not([data-motion=paused])) .stamp { animation: stamp linear both; animation-timeline: view(); animation-range: cover calc(var(--pen) + 170px) cover calc(var(--pen) + 230px); }
+  }
+}
+@keyframes grow { from { transform: scaleY(0); } }
+@keyframes across { from { transform: scaleX(0); } }
+@keyframes carry { from { transform: translateY(-100%); opacity: 0; } 1.5%, 98.5% { opacity: 1; } to { transform: none; opacity: 0; } }
+@keyframes fill { from { transform: scale(0); } }
+@keyframes wake { from { opacity: .7; } }
+@keyframes show { from { opacity: 0; } to { opacity: 1; } }
+@keyframes during { 0%, 100% { opacity: 0; } 6%, 92% { opacity: 1; } }
+@keyframes settle { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+@keyframes write { from { transform: translateX(-100%); } }
+@keyframes hold { from { transform: translateX(100%); } }
+@keyframes paint { from { transform: translateY(-100%); } }
+@keyframes still { from { transform: translateY(100%); } }
+@keyframes caret { from, 96% { opacity: 1; } to { opacity: 0; } }
+@keyframes stamp { 0% { opacity: 0; transform: scale(1.5); } 60% { opacity: 1; } 100% { transform: none; opacity: 1; } }

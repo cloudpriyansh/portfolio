@@ -1,8 +1,10 @@
-// Motion that loads after the page is interactive: line-mask heading reveals
-// and magnetic primary buttons. All of it stays off with reduced motion or
+// Motion that loads after the page is interactive: line-mask heading reveals,
+// the green Contact sheet, the cover stamp and magnetic primary buttons. All of it stays off with reduced motion or
 // the header's pause control.
 import '../lazy-tailwind.css';
 import { belowFold } from './below-fold';
+import { greenSheet, headerBand } from './sheets';
+import { openStamp } from './stamp';
 import { DUR, EASE, LERP, REVEAL_MARGIN, STAGGER } from '../motion-tokens';
 
 type Cleanup = () => void;
@@ -25,7 +27,7 @@ function maskWords(element: HTMLElement) {
       if (!part) continue;
       if (/^\s+$/.test(part)) { fragment.append(part); continue; }
       const mask = document.createElement('span');
-      mask.className = 'inline-block overflow-clip pb-[.08em] -mb-[.08em] align-bottom';
+      mask.className = 'inline-block overflow-y-clip pb-[.08em] -mb-[.08em] align-bottom';
       mask.dataset.mask = '';
       const word = document.createElement('span');
       word.dataset.mask = '';
@@ -46,12 +48,18 @@ function revealHeadings(): Cleanup {
   const groups = Array.from(document.querySelectorAll<HTMLElement>(SPLIT))
     .filter(heading => belowFold(heading))
     .map(heading => ({ heading, words: maskWords(heading) }));
-  const HIDDEN = { transform: 'translateY(105%)' }; // --mask
-  groups.forEach(({ words }) => words.forEach(word => Object.assign(word.style, HIDDEN)));
-  const show = (words: HTMLElement[], animate: boolean) => words.forEach((word, index) => {
-    word.style.transform = '';
-    if (animate) word.animate([HIDDEN, { transform: 'none' }], { duration: DUR.hero, delay: Math.min(index, 8) * STAGGER, easing: EASE.out, fill: 'backwards' });
-  });
+  // Two beats: the plain words set the line, then the accent words swing up off the baseline as the answer to it.
+  const accent = (word: HTMLElement) => !!word.closest('.accent-serif, .serif');
+  const hidden = (word: HTMLElement) => ({ transform: accent(word) ? 'translateY(110%) rotate(8deg)' : 'translateY(105%)' });
+  groups.forEach(({ words }) => words.forEach(word => { if (accent(word)) word.style.transformOrigin = '0 100%'; Object.assign(word.style, hidden(word)); }));
+  const show = (words: HTMLElement[], animate: boolean) => {
+    const plain = words.filter(word => !accent(word)).length;
+    words.forEach((word, index) => {
+      word.style.transform = '';
+      const delay = index < plain ? index * STAGGER * .7 : DUR.base + (index - plain) * STAGGER;
+      if (animate) word.animate([hidden(word), { transform: 'none' }], { duration: DUR.hero, delay, easing: EASE.out, fill: 'backwards' });
+    });
+  };
   const observer = new IntersectionObserver(entries => entries.forEach(entry => {
     if (!entry.isIntersecting) return;
     observer.unobserve(entry.target);
@@ -70,6 +78,26 @@ function revealHeadings(): Cleanup {
   const prefs = new MutationObserver(() => { if (stopped()) { observer.disconnect(); groups.forEach(({ words }) => show(words, false)); } });
   prefs.observe(root(), { attributes: true, attributeFilter: ['data-motion'] });
   return () => { removeEventListener('scrollend', settle); observer.disconnect(); prefs.disconnect(); groups.forEach(({ words }) => show(words, false)); };
+}
+
+/** The About lead starts as pencil and is inked word by word as it is read past (scroll-linked opacity). */
+function pencilToInk(): Cleanup {
+  const lead = document.querySelector<HTMLElement>('[data-pencil]');
+  if (!lead || stopped() || !('ViewTimeline' in window) || !('rangeStart' in Animation.prototype) || !belowFold(lead)) return () => {};
+  const text = lead.textContent ?? '';
+  const Timeline = (window as unknown as { ViewTimeline: new (options: { subject: Element }) => AnimationTimeline }).ViewTimeline;
+  const timeline = new Timeline({ subject: lead });
+  const words = text.split(' ').map(word => Object.assign(document.createElement('span'), { textContent: word }));
+  lead.replaceChildren(...words.flatMap((word, i) => i ? [' ', word] : [word]));
+  const animations = words.map((word, i) => word.animate([{ opacity: .5 }, { opacity: 1 }], { timeline, fill: 'both',
+    rangeStart: `cover ${(11 + i / words.length * 23).toFixed(1)}%`, rangeEnd: `cover ${(17 + i / words.length * 23).toFixed(1)}%` } as KeyframeAnimationOptions));
+  const plain = () => { animations.forEach(animation => animation.cancel()); lead.textContent = text; };
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)'), calm = () => { if (reduce.matches) plain(); };
+  reduce.addEventListener('change', calm);
+  // The narrated tour reads the lead out loud: it shows inked then too.
+  const prefs = new MutationObserver(() => { if (stopped() || root().dataset.tour !== undefined) { prefs.disconnect(); plain(); } });
+  prefs.observe(root(), { attributes: true, attributeFilter: ['data-motion', 'data-tour'] });
+  return () => { prefs.disconnect(); reduce.removeEventListener('change', calm); plain(); };
 }
 
 /** Primary buttons drift a few pixels toward the pointer and spring back. */
@@ -99,6 +127,6 @@ function magnetic(): Cleanup {
 }
 
 export function startEnhancers(): Cleanup {
-  const cleanups = [revealHeadings(), magnetic()];
+  const cleanups = [revealHeadings(), pencilToInk(), headerBand(), greenSheet(stopped), openStamp(stopped), magnetic()];
   return () => cleanups.forEach(cleanup => cleanup());
 }

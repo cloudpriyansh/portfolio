@@ -88,8 +88,8 @@
 
 @supports (animation-timeline: view()) {
   @media (prefers-reduced-motion: no-preference) {
-    /* The pinned span: the view timeline is inset to exactly the stretch where the sheet is stuck. */
-    :global(html:not([data-motion=paused])) .track { height: 250vh; view-timeline: --arch block; view-timeline-inset: var(--top) max(0px, 100vh - var(--top) - var(--fig-h)); }
+    /* The timeline starts 30vh before the sheet sticks (so it never pins empty) and ends as it lets go. */
+    :global(html:not([data-motion=paused])) .track { height: 190vh; view-timeline: --arch block; view-timeline-inset: calc(var(--top) + 30vh) max(0px, 100vh - var(--top) - var(--fig-h)); }
     :global(html:not([data-motion=paused])) .fig { position: sticky; top: var(--top); }
     :global(html:not([data-motion=paused])) :is(.ink, .leader) { animation: draw linear both; animation-timeline: --arch; animation-range: var(--r); }
     :global(html:not([data-motion=paused])) :is(.fill, .node) { animation: appear linear both; animation-timeline: --arch; animation-range: var(--r); }

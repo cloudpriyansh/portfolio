@@ -2,7 +2,8 @@
 
 // Page-to-page View Transition between project drawings (the sheet close's index, previous and next links,
 // and the tour hand-offs). A link that carries the destination's plate (img[data-next-plate], the "Next"
-// cell) morphs that plate into the next page's hero, as a home card does (project-link.tsx). Without one,
+// cell) morphs that plate into the next page's hero while the cell's colour floods the screen and drains into it
+// (project-sheet/transition.ts). Without one,
 // the current page lifts away like a drawing slid off the table while the next is drawn in from the bottom
 // edge. Either way the header holds still (its own `site-header` layer) and the arriving hero plate is
 // decoded before the new view is captured. Hover, focus or coming into view prefetches the route and
@@ -12,7 +13,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, type ComponentProps } from 'react';
 import type { PlateWarm } from './project-sheet/meta';
-import { BUDGET, GIVE_UP, animateMorph, animateSheets, decodeHeroPlate, heroPlate, warmPlate, within } from './project-sheet/transition';
+import { BUDGET, GIVE_UP, animateFlood, animateSheets, decodeHeroPlate, floodLayer, heroPlate, warmPlate, within } from './project-sheet/transition';
 
 type Props = Omit<ComponentProps<typeof Link>, 'href' | 'onNavigate'> & {
   /** Destination project slug; the transition waits for its page to mount. */
@@ -22,6 +23,8 @@ type Props = Omit<ComponentProps<typeof Link>, 'href' | 'onNavigate'> & {
   /** The destination's hero plate: fetched and decoded on hover, focus or when the link comes into view. */
   warm?: PlateWarm;
 };
+
+const header = () => document.querySelector<HTMLElement>('.site-header');
 
 const onScreen = (element: Element) => {
   const { top, bottom, width } = element.getBoundingClientRect();
@@ -69,9 +72,11 @@ export function SheetLink({ slug, query = '', warm, onPointerEnter, onFocus, ...
       // The plate this link carries flies into the next hero, but only if it is on screen to fly from.
       const plate = link.current?.querySelector<HTMLElement>('img[data-next-plate]') ?? null;
       const morph = !!plate && onScreen(plate);
+      const from = plate?.getBoundingClientRect(), flood = morph ? floodLayer(plate) : null;
+      let to: DOMRect | undefined;
       if (morph) name(plate, 'project-art');
       // The header is the same on both pages: keep it still instead of letting it ride away with the old page.
-      name(document.querySelector<HTMLElement>('.site-header'), 'site-header');
+      name(header(), 'site-header');
 
       const transition = document.startViewTransition(() => new Promise<void>(resolve => {
         const started = performance.now();
@@ -85,8 +90,12 @@ export function SheetLink({ slug, query = '', warm, onPointerEnter, onFocus, ...
             unname(plate);
             name(heroPlate(target), 'project-art');
             name(target.querySelector<HTMLElement>('[data-project-name]'), 'project-name');
+            to = heroPlate(target)?.getBoundingClientRect();
+            document.body.append(flood!);
+            // The band above the header is paper: let the colour through while it floods.
+            header()?.style.setProperty('--band', 'transparent');
           }
-          name(document.querySelector<HTMLElement>('.site-header'), 'site-header');
+          name(header(), 'site-header');
           window.clearTimeout(timeout);
           resolve();
         };
@@ -104,9 +113,10 @@ export function SheetLink({ slug, query = '', warm, onPointerEnter, onFocus, ...
         }, GIVE_UP);
         router.push(href);
       }));
-      transition.ready.then(morph ? animateMorph : animateSheets, () => {});
+      transition.ready.then(() => morph ? animateFlood(from!, to) : animateSheets(), () => {});
       void transition.finished.finally(() => {
         named.forEach(unname);
+        if (flood) { flood.remove(); header()?.style.removeProperty('--band'); }
         navigating.current = false;
       });
     }} />;

@@ -34,14 +34,14 @@
 .heroMount.heroMount > figure { border-radius: 10px; box-shadow: 0 30px 60px -32px #0b1a14b3; }
 
 .titleCol { display: grid; grid-template-rows: 1fr auto; min-width: 0; }
-.head { display: flex; flex-direction: column; justify-content: center; padding: 50px 30px 30px; }
+.head { display: flex; flex-direction: column; justify-content: center; padding: 50px 20px 30px; }
 .head h1 { font: 600 clamp(40px, 4.3vw, 66px)/1 var(--heading); letter-spacing: -.055em; margin: 0 0 16px; text-wrap: balance; }
 .head h1.long { font-size: clamp(34px, 3.4vw, 52px); line-height: 1.02; }
 .tagline { font: italic 400 clamp(22px, 1.9vw, 28px)/1.2 var(--serif); color: var(--accent); margin: 0 0 14px; text-wrap: balance; }
 .summary { margin: 0; max-width: 46ch; font-size: 15px; line-height: 1.65; color: var(--muted); text-wrap: pretty; }
 
 .cells { display: grid; grid-template-columns: 1fr 1fr; }
-.cells > .cell { display: flex; flex-direction: column; justify-content: space-between; gap: 10px; min-height: 76px; padding: 14px 16px 15px; }
+.cells > .cell { display: flex; flex-direction: column; justify-content: space-between; gap: 10px; min-height: 76px; padding: 14px 20px 15px; }
 .cells > .cell:first-child .value { font-size: 12.5px; letter-spacing: .8px; }
 .stack, .walk { grid-column: 1 / -1; }
 .byline { background: linear-gradient(var(--accent), var(--accent)) 0 100% / 0 1px no-repeat; padding-bottom: 2px; transition: background-size var(--dur-base) var(--ease-out), color var(--dur-quick); }

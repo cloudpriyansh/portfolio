@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, type ReactNode } from 'react';
 import { lamp } from './lamp';
+import { DUR } from './motion-tokens';
 import styles from './project-showcase.module.css';
 
 const TAB = 28;              // px of a covered sheet that stays visible: its labelled tab
@@ -59,7 +60,7 @@ export function ProjectScroll({ children }: { children: ReactNode }) {
     const scrollToStep = (index: number, behavior: ScrollBehavior = 'instant') => {
       if (index < 0) return;
       if (measureFrame || !offsets.length) { cancelAnimationFrame(measureFrame); measure(); }
-      const pinned = enabled ? top + index * TAB : 40;
+      const pinned = enabled ? top + index * TAB : 84; // clear of the phone header
       window.scrollTo({ top: stack.getBoundingClientRect().top + scrollY + offsets[index] - pinned, behavior });
     };
 
@@ -81,8 +82,14 @@ export function ProjectScroll({ children }: { children: ReactNode }) {
       if (!anchor || anchor.closest('[data-rail]')) return;
       // Synchronous: a returning view transition captures the home page before the next frame
       // (scrollToStep measures first, so sticky spacing added after hydration is accounted for).
-      if (index >= 0) scrollToStep(index);
-      else anchor.scrollIntoView({ block: 'start', behavior: 'instant' });
+      if (index >= 0) return scrollToStep(index);
+      // A Stack card inside its pinned scene: land where the whole row has been dealt and turned.
+      const deck = anchor.closest('[data-deck]'), stage = deck?.firstElementChild;
+      if (deck && stage) {
+        root.dataset.rendered = 'all';
+        if (getComputedStyle(stage).position === 'sticky') return scrollTo({ top: deck.getBoundingClientRect().bottom + scrollY - innerHeight - 2, behavior: 'instant' });
+      }
+      anchor.scrollIntoView({ block: 'start', behavior: 'instant' });
     };
     // The narrated home tour asks for a card by index (see components/tour/home-tour.tsx).
     const onShow = (event: Event) => {
@@ -99,14 +106,19 @@ export function ProjectScroll({ children }: { children: ReactNode }) {
     // "Drafted, then built": each sheet's lines draw once as it arrives. Stroke drawing is paint work on the
     // main thread, so it plays once on a clock instead of following every scroll frame. Without scroll timelines
     // the rest of the sheet's entrance plays the same way (data-draft=io).
-    let drafts: IntersectionObserver | undefined;
+    let drafts: IntersectionObserver | undefined, drawFirst = 0;
     if (!still()) {
       drafts = new IntersectionObserver(entries => entries.forEach(entry => {
         if (!entry.isIntersecting) return;
         entry.target.setAttribute('data-drawn', '');
         drafts?.unobserve(entry.target);
       }), { threshold: .2 });
-      steps.forEach(step => step.getBoundingClientRect().top < innerHeight * .9 ? step.setAttribute('data-drawn', '') : drafts?.observe(step));
+      steps.forEach((step, i) => {
+        // The first sheet peeks into the first screen (components/opening.tsx): the pen draws it once the hero has settled.
+        if (i === 0 && scrollY < 20) drawFirst = window.setTimeout(() => step.setAttribute('data-drawn', ''), DUR.hero);
+        else if (step.getBoundingClientRect().top < innerHeight * .9) step.setAttribute('data-drawn', '');
+        else drafts?.observe(step);
+      });
       stack.dataset.ink = 'io';
       if (!CSS.supports('animation-timeline: view()')) stack.dataset.draft = 'io';
     }
@@ -125,7 +137,7 @@ export function ProjectScroll({ children }: { children: ReactNode }) {
     measure();
     onHash();
     return () => {
-      cancelAnimationFrame(measureFrame);
+      cancelAnimationFrame(measureFrame); clearTimeout(drawFirst);
       halves.disconnect(); drafts?.disconnect(); size.disconnect(); preferences.disconnect();
       stopLamp();
       window.removeEventListener('resize', scheduleMeasure);

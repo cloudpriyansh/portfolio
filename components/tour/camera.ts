@@ -16,27 +16,30 @@ import { DUR, EASE } from '../motion-tokens';
 import { motionReduced, scrollBehavior } from './motion';
 
 type Rect = { x: number; y: number; w: number; h: number };
-type Mark = { at: number; phrase: string; range: Range | null; lines: HTMLElement[] };
+type Mark = { at: number; phrase: string; range: Range | null; lines: HTMLElement[]; card?: string };
 
-/** What each step frames: CSS selectors (several are joined into one window). Default: the step's target. */
-const FRAMES: Record<string, { frame: string; phone?: string }> = {
-  'tour-hero': { frame: '#main .hero-copy, #main .hero-stage', phone: '#main .hero-stage' },
+/** What each step frames: CSS selectors (several are joined into one window). Default: the step's target.
+    `pin` names a scene's sticky stage: where the layout pins it, the step lands on the scene's end, fully played.
+    `phone` is the frame on narrow screens, up to `until` px (760). */
+const FRAMES: Record<string, { frame: string; phone?: string; until?: number; pin?: string }> = {
+  'tour-hero': { frame: '#main .hero-copy, #main .hero-stage', phone: '#main .hero-stage', until: 960 },
   'tour-more': { frame: '#more-work > *' },
   'tour-about': { frame: '#about [class*="aboutGrid"]' },
-  'tour-toolkit': { frame: '#toolkit header' },
-  'tour-experience': { frame: '#experience' },
-  'tour-contact': { frame: '#contact > div' },
+  'tour-toolkit': { frame: '#toolkit [data-deck-stage]', phone: '#toolkit header, #toolkit [data-layer=frontend]', pin: '#toolkit [data-deck-stage]' },
+  'tour-experience': { frame: '#experience', phone: '#experience .timeline-entry:not(.education-entry)' },
+  'tour-contact': { frame: '#contact .container', phone: '#contact form' },
 };
 
-/** Ink underlines: when the voice reaches the first word, the page phrase (inside the frame) is underlined. */
-const MARKS: Record<string, [said: string, page: string][]> = {
+/** Ink underlines: when the voice reaches the first word, the page phrase (inside the frame) is underlined.
+    `card`: on phones, where one card fills the window, the camera first moves on to that card. */
+const MARKS: Record<string, [said: string, page: string, card?: string][]> = {
   'tour-hero': [['full-stack', 'full-stack and Applied AI engineer'], ['web', 'web products'], ['multi-agent', 'multi-agent systems'], ['interface', 'From the interface to the API.']],
   'tour-growstack': [['Python', 'Python analytics backend'], ['ClickHouse', 'ClickHouse filters'], ['three-hundred-million-record', '300M+ record architecture']],
   'tour-urecruits': [['multi-agent', 'multi-agent service'], ['routes', 'routes recruiter requests'], ['specialist', 'specialist agents']],
   'tour-zyberon': [['Shopify', 'Shopify-focused SaaS platform'], ['support', 'customer support'], ['profit', 'profit analysis']],
   'tour-more': [['voice', 'AI Voice Agent'], ['document', 'MyChatPDF']],
   'tour-about': [['interface', 'the interface'], ['services', 'the systems'], ['intelligence', 'the intelligence']],
-  'tour-toolkit': [['whole', 'The whole stack.'], ['interfaces', 'Frontend'], ['services', 'Backend'], ['applied', 'Applied AI']],
+  'tour-toolkit': [['whole', 'The whole stack.'], ['interfaces', 'Frontend'], ['services', 'Backend', '#toolkit [data-layer=backend]'], ['applied', 'Applied AI', '#toolkit [data-layer=ai]']],
   'tour-experience': [['September', 'SEP 2023 — PRESENT'], ['engineer', 'Software Engineer — Applied AI'], ['discovery', 'requirement discovery']],
   'tour-contact': [['mind', 'Have an idea?'], ['form', 'Send message']],
 };
@@ -77,7 +80,7 @@ function union(elements: HTMLElement[]): Rect | null {
 }
 
 /** Text blocks a window edge must not cut through: headline lines, paragraphs, tags, links, buttons. */
-const BLOCKS = 'h1 .line, h2, h3, h4, p, li, a, button, dt, dd, label, input, textarea, select, [class*="eyebrow"]';
+const BLOCKS = 'h1 .line, h2, h3, h4, p, li, a, button, dt, dd, label, input, textarea, select, [class*="eyebrow"], [class*="labelRow"]';
 
 /** The innermost text blocks inside `frames` (a block that holds another non-inline block yields to it), as viewport boxes. */
 function blocks(frames: HTMLElement[]) {
@@ -177,13 +180,22 @@ export class TourCamera {
     const target = document.querySelector<HTMLElement>(step.target);
     if (!target) return;
     const spec = FRAMES[step.id];
-    const selector = spec ? (phone() && spec.phone ? spec.phone : spec.frame) : step.project !== undefined ? `${step.target} [data-project-card]` : step.target;
+    // A phone on its side has room for the narrow frames only (the hero shows its words there, not the drawing).
+    const narrow = innerHeight <= 500 ? !spec?.until : innerWidth <= (spec?.until ?? 760);
+    const selector = spec ? (spec.phone && narrow ? spec.phone : spec.frame) : step.project !== undefined ? `${step.target} [data-project-card]` : step.target;
     this.frames = Array.from(document.querySelectorAll<HTMLElement>(selector));
     if (!this.frames.length) this.frames = [target];
     // The landing never replays an entrance: whatever waits to reveal in the target shows now.
+    // Entrances under way are finished too, or the window would be measured around blocks still on the move.
     target.querySelectorAll('.will-reveal:not(.revealed)').forEach(item => item.classList.add('revealed'));
+    target.getAnimations({ subtree: true }).forEach(animation => {
+      if (animation.timeline === document.timeline && Number.isFinite(animation.effect?.getComputedTiming().endTime)) animation.finish();
+    });
     this.step = step;
 
+    // A coloured sheet lends the window, the corners and the ink its own colours.
+    const colours = getComputedStyle(target);
+    for (const name of ['--accent', '--bg']) this.root.style.setProperty(name, colours.getPropertyValue(name));
     const { top: availTop, bottom: availBottom } = this.area();
     document.documentElement.style.scrollPaddingBottom = `${innerHeight - availBottom + 10}px`;
     const box = union(this.frames) ?? union([target])!;
@@ -191,7 +203,11 @@ export class TourCamera {
     this.crop = step.project !== undefined ? null : this.cropFor(step, box);
     // The window's own top and height: the frame (padded) or its crop, centred in the room when it is shorter.
     const view = this.crop ?? { top: -this.padding(), bottom: box.h + this.padding() };
-    const destination = step.project !== undefined
+    const stage = spec?.pin ? document.querySelector<HTMLElement>(spec.pin) : null;
+    const track = stage && getComputedStyle(stage).position === 'sticky' ? stage.parentElement!.getBoundingClientRect() : null;
+    const destination = track
+      ? track.bottom + scrollY - innerHeight - 2
+      : step.project !== undefined
       ? target.getBoundingClientRect().top + scrollY - availTop
       : box.y + view.top + scrollY - availTop - Math.max(0, (room - (view.bottom - view.top)) / 2);
     const far = Math.abs(destination - scrollY) > innerHeight * 1.5;
@@ -294,22 +310,37 @@ export class TourCamera {
   private prepareMarks(step: TourStep) {
     const words = captionWords(step.text).map(wordKey);
     let from = 0;
-    this.marks = (MARKS[step.id] ?? []).flatMap(([said, phrase]) => {
+    this.marks = (MARKS[step.id] ?? []).flatMap(([said, phrase, card]) => {
       const key = wordKey(said);
       const at = words.findIndex((word, i) => i >= from && word.startsWith(key));
       if (at < 0) return [];
       from = at;
-      return [{ at, phrase, range: findPhrase(this.frames, phrase), lines: [] }];
+      return [{ at, phrase, range: findPhrase(this.frames, phrase), lines: [], card }];
     });
   }
 
   /** The voice reached caption word `index`: ink every mark it has passed. */
   word(index: number) {
     if (this.travelling) return;
+    const next = phone() ? this.marks.filter(mark => mark.at <= index && mark.card).pop() : undefined;
+    if (next && !next.range) this.moveTo(next);
     const fresh = this.marks.filter(mark => mark.at <= index && !mark.lines.length && mark.range);
     fresh.forEach(mark => this.underline(mark, true));
     const newest = fresh[fresh.length - 1];
     if (newest) this.lead(newest);
+  }
+
+  /** Phones: the window moves on to the card the voice has reached; the page scrolls it under the header. */
+  private moveTo(mark: Mark) {
+    const card = document.querySelector<HTMLElement>(mark.card!);
+    if (!card || !this.step) return;
+    this.marks.forEach(other => { other.lines.forEach(line => line.remove()); if (other !== mark) { other.lines = []; other.range = null; other.card = undefined; } });
+    this.frames = [card];
+    const box = union(this.frames);
+    if (!box) return;
+    this.crop = this.cropFor(this.step, box);
+    mark.range = findPhrase(this.frames, mark.phrase);
+    scrollTo({ top: box.y + scrollY + (this.crop?.top ?? -this.padding()) - this.area().top, behavior: motionReduced() ? 'instant' : scrollBehavior() });
   }
 
   private underline(mark: Mark, animate: boolean) {

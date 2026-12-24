@@ -18,7 +18,7 @@ export function About() {
       <div className={styles.aboutCopy}>
         <div className="eyebrow" data-reveal>02 / ABOUT ME</div>
         <h2 id="about-title">A developer’s mind.<br/><span className="accent-serif">A builder’s instinct.</span></h2>
-        <p className={styles.lead} data-reveal>I connect the interface, the systems, and the intelligence that make a product work.</p>
+        <p className={styles.lead} data-pencil>I connect the interface, the systems, and the intelligence that make a product work.</p>
         <p data-reveal>I’m Priyansh. At Bitontree, I work on Applied AI. Across my projects, I also build the full stack—from React and Next.js experiences to Node.js and NestJS services, databases, and Redis caching.</p>
         <p data-reveal>I also connect Stripe payments, build NestJS microservices and n8n workflows, and deploy on AWS. For AI applications, I build RAG pipelines with embeddings and vector databases to give agents the right context.</p>
         <a className={`${styles.profileLink} draw-link`} data-reveal href={profile.linkedin} target="_blank" rel="noopener noreferrer"><span>More about me on LinkedIn</span><ArrowUpRight size={18}/></a>

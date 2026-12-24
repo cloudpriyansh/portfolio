@@ -2,17 +2,29 @@
 import { useEffect, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react';
 import { ArrowUpRight, Mail, LoaderCircle, ChevronDown } from 'lucide-react';
 import { profile } from '@/lib/content';
+import { DUR, EASE } from './motion-tokens';
 import { SheetHead } from './sheet-head';
 import styles from './contact.module.css';
 
 const MIN_MESSAGE = 20;
 const MAX_MESSAGE = 5000;
 
+/** The "Received." stamp comes down on the sheet, squashes and settles. */
+function press(stamp: HTMLSpanElement | null) {
+  if (!stamp || matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.dataset.motion === 'paused') return;
+  stamp.animate([
+    { opacity: 0, transform: 'rotate(-14deg) scale(2.1)' },
+    { opacity: 1, transform: 'rotate(-4deg) scale(1.1,.88)', offset: .45 },
+    { transform: 'rotate(-4deg) scale(.96,1.05)', offset: .7 },
+    { transform: 'rotate(-4deg)' },
+  ], { duration: DUR.enter, easing: EASE.out });
+}
+
 /** One numbered field of the drafting sheet (F-01 … F-05): crop marks while focused, a VALID tag once it is valid. */
 function Field({ n, label, optional, hint, hintId, note, children }: { n: number; label: string; optional?: boolean; hint?: string; hintId?: string; note?: ReactNode; children: ReactNode }) {
   return <label className={styles.field} style={{ '--i': n } as CSSProperties}>
     <span className={styles.labelRow}><span>{label}{optional && <span className={styles.optional}> (optional)</span>}</span><span className={styles.code} aria-hidden="true">F-{String(n).padStart(2, '0')}</span></span>
-    <span className={styles.control}>{children}<span className={styles.valid} aria-hidden="true">✓ VALID</span></span>
+    <span className={styles.control} data-control>{children}<span className={styles.valid} aria-hidden="true">✓ VALID</span></span>
     {hint && <span id={hintId} className={styles.hint}>{hint}</span>}
     {note}
   </label>;
@@ -24,32 +36,19 @@ export function Contact() {
   const [count, setCount] = useState(0);
   const busy = useRef(false);
   const form = useRef<HTMLFormElement>(null);
-  const lamp = useRef<HTMLSpanElement>(null);
 
-  // Drafting lamp: a soft accent light that follows a fine pointer over the sheet, or sits on the focused field.
-  // Only the lamp's own transform is written, at most once a frame.
+  // The lamp and the crop marks load as the form comes near (enhance/contact-details.ts).
   useEffect(() => {
-    const sheet = form.current, light = lamp.current;
-    if (!sheet || !light) return;
-    const fine = matchMedia('(hover: hover) and (pointer: fine)');
-    const reduce = matchMedia('(prefers-reduced-motion: reduce)');
-    const usable = () => fine.matches && !reduce.matches && document.documentElement.dataset.motion !== 'paused';
-    let frame = 0, x = 0, y = 0;
-    const paint = () => { frame = 0; light.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`; };
-    const aim = (px: number, py: number) => {
-      const box = sheet.getBoundingClientRect();
-      x = px - box.left; y = py - box.top;
-      if (!frame) frame = requestAnimationFrame(paint);
-    };
-    const move = (event: PointerEvent) => { if (event.pointerType === 'mouse' && usable()) aim(event.clientX, event.clientY); };
-    const focus = (event: FocusEvent) => {
-      if (!usable() || !(event.target instanceof HTMLElement)) return;
-      const box = (event.target.closest(`.${styles.control}`) ?? event.target).getBoundingClientRect();
-      aim(box.left + box.width / 2, box.top + box.height / 2);
-    };
-    sheet.addEventListener('pointermove', move, { passive: true });
-    sheet.addEventListener('focusin', focus);
-    return () => { cancelAnimationFrame(frame); sheet.removeEventListener('pointermove', move); sheet.removeEventListener('focusin', focus); };
+    const sheet = form.current;
+    if (!sheet) return;
+    let stop = () => {}, gone = false;
+    const near = new IntersectionObserver(([entry]) => {
+      if (!entry.isIntersecting) return;
+      near.disconnect();
+      void import('./enhance/contact-details').then(({ formLamp }) => { if (!gone) stop = formLamp(sheet); });
+    }, { rootMargin: '700px 0px' });
+    near.observe(sheet);
+    return () => { gone = true; near.disconnect(); stop(); };
   }, []);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -65,7 +64,10 @@ export function Contact() {
     finally { busy.current = false; }
   }
 
-  return <section id="contact" className={`${styles.section} defer-render`} aria-labelledby="contact-title"><div className={`container ${styles.grid}`}>
+  return <section id="contact" className={`${styles.section} defer-render`} aria-labelledby="contact-title">
+    {/* The margin pen's last stretch, in the green sheet's own ink, and its leader into the rule. */}
+    <div className="ink-pen" style={{ top: 0, height: 36 }} aria-hidden="true"><span className="ink-pen-line"/><span className="ink-pen-lead"/></div>
+    <div className={`container ${styles.grid}`}>
     <SheetHead title="NEW BRIEF"/>
     <div className={styles.intro}>
       <div className="eyebrow" data-reveal>05 / LET’S TALK</div>
@@ -74,8 +76,8 @@ export function Contact() {
       <a className={`${styles.email} draw-link`} data-reveal href={`mailto:${profile.email}`}><Mail size={19}/><span>{profile.email}</span></a>
       <a className={`${styles.linkedin} draw-link`} data-reveal href={profile.linkedin} target="_blank" rel="noopener noreferrer"><span>Connect on LinkedIn</span><ArrowUpRight size={17}/></a>
     </div>
-    <form ref={form} className={styles.form} data-reveal onSubmit={submit} aria-busy={status === 'sending'}>
-      <span ref={lamp} className={styles.lamp} aria-hidden="true"/>
+    <form ref={form} className={`paper ${styles.form}`} data-reveal onSubmit={submit} aria-busy={status === 'sending'}>
+      <span data-form-lamp aria-hidden="true"/>
       <svg className={styles.outline} aria-hidden="true"><rect pathLength={1}/></svg>
       <div className={styles.row}>
         <Field n={1} label="Your name" hint="Enter at least 2 characters." hintId="contact-name-hint"><input name="name" autoComplete="name" required minLength={2} maxLength={100} placeholder="Alex Morgan" aria-describedby="contact-name-hint"/></Field>
@@ -91,7 +93,7 @@ export function Contact() {
         <p>I’ll use these details only to respond to your enquiry.</p>
         <div className={styles.send}><span id="ink-pen-end" className={styles.penEnd} aria-hidden="true"/><button type="submit" data-magnetic disabled={status === 'sending'}>{status === 'sending' ? <><LoaderCircle className={styles.spinner} size={18}/> Sending…</> : <>Send message <ArrowUpRight size={18}/></>}</button></div>
       </div>
-      <div role="status" aria-live="polite">{status === 'success' && <p className={styles.success}><span className={styles.stamp} aria-hidden="true">Received.</span> Your message has been sent. Thanks for reaching out!</p>}{status === 'error' && <p className={styles.error}>{error} <a href={`mailto:${profile.email}`}>Email me directly</a>.</p>}</div>
+      <div role="status" aria-live="polite">{status === 'success' && <p className={styles.success}><span ref={press} className={styles.stamp} aria-hidden="true">Received.</span> Your message has been sent. Thanks for reaching out!</p>}{status === 'error' && <p className={styles.error}>{error} <a href={`mailto:${profile.email}`}>Email me directly</a>.</p>}</div>
     </form>
   </div></section>;
 }

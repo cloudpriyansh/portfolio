@@ -54,11 +54,18 @@ export function TourBar({ label, sheet, title, text, index, total, state, playin
   // Portalled to <body>: animated ancestors (like the hero's entrance transform)
   // would otherwise become the containing block for this fixed bar.
   const busy = !children && playing && (waiting || state.buffering);
-  return createPortal(<section aria-label={label} data-tour-bar onAnimationEnd={event => { if (leaving && event.target === event.currentTarget) onLeft?.(); }} className={`fixed inset-x-0 bottom-0 z-[70] mx-auto w-full ${leaving ? 'pointer-events-none animate-[tour-out_var(--dur-quick)_var(--ease-exit)_both]' : 'animate-[tour-in_var(--dur-enter)_var(--ease-out)_both]'} overflow-hidden rounded-t-2xl border-0 border-t border-solid border-line bg-[color-mix(in_srgb,var(--surface)_97%,transparent)] pb-[env(safe-area-inset-bottom)] text-ink shadow-[0_24px_60px_#0f1d1626,0_2px_8px_#0f1d160d] motion-reduce:animate-none paused:animate-none dark:shadow-[0_24px_60px_#0000006b] sm:bottom-[max(16px,env(safe-area-inset-bottom))] sm:w-[min(780px,calc(100%-32px))] sm:rounded-[14px] sm:border sm:pb-0`}>
-    <div className="h-0.5 bg-line" aria-hidden="true"><span className="block h-full origin-left bg-accent transition-transform duration-[var(--dur-base)] motion-reduce:transition-none" style={{ transform: `scaleX(${children ? 1 : overall})` }}/></div>
+
+  // A caption taller than its box (phones on their side) follows the voice, line by line.
+  const caption = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    const box = caption.current, word = box?.querySelector<HTMLElement>(`[data-word="${state.word}"]`);
+    if (box && word && box.scrollHeight > box.clientHeight + 4) box.scrollTop = word.offsetTop - box.offsetTop;
+  }, [state.word, index]);
+  return createPortal(<section aria-label={label} data-tour-bar onAnimationEnd={event => { if (leaving && event.target === event.currentTarget) onLeft?.(); }} className={`fixed inset-x-0 bottom-0 z-[70] mx-auto w-full ${leaving ? 'pointer-events-none animate-[tour-out_var(--dur-quick)_var(--ease-exit)_both]' : 'animate-[tour-in_var(--dur-enter)_var(--ease-out)_both]'} overflow-hidden rounded-t-2xl low:flex low:flex-wrap low:items-center border-0 border-t border-solid border-line bg-[color-mix(in_srgb,var(--surface)_97%,transparent)] pb-[env(safe-area-inset-bottom)] text-ink shadow-[0_24px_60px_#0f1d1626,0_2px_8px_#0f1d160d] motion-reduce:animate-none paused:animate-none dark:shadow-[0_24px_60px_#0000006b] sm:bottom-[max(16px,env(safe-area-inset-bottom))] sm:w-[min(780px,calc(100%-32px))] sm:rounded-[14px] sm:border sm:pb-0`}>
+    <div className="h-0.5 bg-line low:basis-full" aria-hidden="true"><span className="block h-full origin-left bg-accent transition-transform duration-[var(--dur-base)] motion-reduce:transition-none" style={{ transform: `scaleX(${children ? 1 : overall})` }}/></div>
     <p className="sr-only" aria-live="polite">{children ? `${label} finished.` : `Step ${index + 1} of ${total}: ${title}`}</p>
-    <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2 pl-4 pr-1 pt-3 sm:grid-cols-[auto_minmax(0,1fr)_auto] sm:gap-4 sm:pb-0.5 sm:pr-2.5 sm:pt-3.5">
-      <div className="hidden min-w-[84px] gap-[3px] rounded-md border border-solid border-line bg-title-block px-[9px] py-[7px] font-mono text-[9.5px] font-medium uppercase leading-tight tracking-[1.3px] text-muted sm:grid" aria-hidden="true">
+    <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2 pl-4 pr-1 pt-3 low:min-w-0 low:flex-1 low:!grid-cols-[minmax(0,1fr)_auto] low:!py-1.5 sm:grid-cols-[auto_minmax(0,1fr)_auto] sm:gap-4 sm:pb-0.5 sm:pr-2.5 sm:pt-3.5">
+      <div className="hidden min-w-[84px] gap-[3px] rounded-md border border-solid border-line bg-title-block px-[9px] py-[7px] font-mono text-[9.5px] font-medium uppercase leading-tight tracking-[1.3px] text-muted sm:grid low:!hidden" aria-hidden="true">
         <span>Step</span><b className="font-mono text-[13px] font-semibold tracking-[.5px] text-accent">{pad(index + 1)} / {pad(total)}</b><span>{sheet}</span>
       </div>
       <div className="min-w-0">
@@ -66,7 +73,7 @@ export function TourBar({ label, sheet, title, text, index, total, state, playin
           <span className="whitespace-nowrap font-mono text-[11px] font-semibold tracking-[.6px] text-accent sm:hidden">Step {pad(index + 1)} / {pad(total)}</span>
           <span className="truncate font-semibold tracking-[.2px] text-ink">{title}</span>
         </div>
-        {children ?? <p className="mb-0 mt-1.5 max-h-[9.3em] overflow-y-auto text-[15px] leading-[1.55] text-muted sm:max-h-none sm:overflow-visible sm:text-base sm:leading-[1.62]">{parts.map((part, i) => {
+        {children ?? <p ref={caption} className="mb-0 mt-1.5 max-h-[9.3em] overflow-y-auto text-[15px] leading-[1.55] text-muted sm:max-h-none sm:overflow-visible sm:text-base sm:leading-[1.62] low:!max-h-[1.62em] low:!overflow-hidden">{parts.map((part, i) => {
           if (!part.trim()) return part;
           seen++;
           return <span key={i} data-word={seen} className={seen <= state.word ? 'text-ink transition-colors duration-[var(--dur-quick)] motion-reduce:transition-none' : 'transition-colors duration-[var(--dur-quick)] motion-reduce:transition-none'}>{part}</span>;
@@ -74,7 +81,7 @@ export function TourBar({ label, sheet, title, text, index, total, state, playin
       </div>
       <button type="button" onClick={onClose} className={quiet} aria-label={`Close ${label.toLowerCase()}`} title="Close (Esc)"><X size={18}/></button>
     </div>
-    {!children && <div className="flex items-center justify-between gap-2 pb-2.5 pl-2 pr-2.5 pt-1">
+    {!children && <div className="flex items-center justify-between gap-2 pb-2.5 pl-2 pr-2.5 pt-1 low:!py-1">
       <div className="flex min-w-0 items-center gap-0.5">
         <button type="button" onClick={onPrev} disabled={index === 0} className={quiet} aria-label="Previous step" title="Previous (←)"><SkipBack size={17}/></button>
         <span className="relative mx-1 grid">

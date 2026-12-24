@@ -4,8 +4,12 @@ import { useEffect, useRef } from 'react';
 import { usePathname } from 'next/navigation';
 import { belowFold } from './enhance/below-fold';
 import { REVEAL_MARGIN } from './motion-tokens';
+import { backTo, savedPlace, savePlace, whereNow, type Place } from './hold-place';
 
 type Connection = { saveData?: boolean };
+
+/** The dark sheets on paper: dark ink on white. */
+const PRINT_INK = { '--bg': '#fff', '--surface': '#fff', '--card': '#fff', '--ink': '#202c28', '--muted': '#686e67', '--line': '#c9ccc0', '--accent': '#315f47' };
 
 /**
  * Site-wide motion that has to run on every page: the reading-progress bar,
@@ -48,7 +52,8 @@ export function Effects() {
         if (box.top < innerHeight && box.bottom > 0) { show(el, index++); pending.delete(el); }
       });
     };
-    const onScrollEnd = () => settle();
+    let place: Place | null = null;
+    const onScrollEnd = () => { settle(); place = whereNow(); };
 
     // Sections that have not rendered yet (.defer-render) only have a placeholder
     // height, so a smooth in-page jump past them would land in the wrong place.
@@ -57,11 +62,22 @@ export function Effects() {
     const renderAll = (event: MouseEvent) => {
       const link = event.target instanceof Element ? event.target.closest('a') : null;
       if (!link?.hash || link.pathname !== location.pathname) return;
+      smooth();
       root.dataset.rendered = 'all';
       const target = link.hash.length > 1 ? document.getElementById(decodeURIComponent(link.hash.slice(1))) : null;
       target?.querySelectorAll('.will-reveal:not(.revealed)').forEach((el, index) => show(el, index));
     };
     document.addEventListener('click', renderAll, true);
+
+    // Smooth scrolling is for links on the page. The browser would also apply it when it puts a visitor back where they
+    // were (Back, Forward, reload), racing through the whole page: hold it off until that jump has happened.
+    let settleTimer = 0;
+    const smooth = () => { clearTimeout(settleTimer); root.style.removeProperty('scroll-behavior'); };
+    const jumpBack = () => { root.style.scrollBehavior = 'auto'; clearTimeout(settleTimer); settleTimer = window.setTimeout(smooth, 800); };
+    const navigation = (window as Window & { navigation?: EventTarget }).navigation;
+    const onNavigate = (event: Event) => { if ((event as Event & { navigationType?: string }).navigationType === 'traverse') jumpBack(); };
+    if (root.style.scrollBehavior) jumpBack();
+    navigation?.addEventListener('navigate', onNavigate);
 
     // The header's ruler draws reading progress in CSS where scroll timelines exist (the bar is hidden there),
     // so this fallback only runs elsewhere. The page height is measured on resize, never per scroll frame:
@@ -157,29 +173,59 @@ export function Effects() {
       sync();
       onScroll();
     };
+    // The system setting changed: the new layout is already there, so go back to the last resting place.
+    const onReduce = () => { onPreference(); backTo(place); };
+    // Paper has no scroll position, so scroll-driven scenes would print at their first frame: print the finished page.
+    let afterPrint = () => {};
+    const onBeforePrint = () => {
+      const from = whereNow(), { motion, theme, rendered } = root.dataset;
+      const dark = Array.from(document.querySelectorAll<HTMLElement>('#toolkit, #contact'));
+      root.dataset.motion = 'paused'; root.dataset.theme = 'light'; root.dataset.rendered = 'all';
+      dark.forEach(sheet => Object.entries(PRINT_INK).forEach(([name, value]) => sheet.style.setProperty(name, value)));
+      afterPrint = () => {
+        afterPrint = () => {};
+        dark.forEach(sheet => Object.keys(PRINT_INK).forEach(name => sheet.style.removeProperty(name)));
+        for (const [key, value] of Object.entries({ motion, theme, rendered })) { if (value === undefined) delete root.dataset[key]; else root.dataset[key] = value; }
+        backTo(from);
+      };
+    };
+    const onAfterPrint = () => afterPrint();
     const onPageVisibility = () => {
       root.dataset.pageHidden = String(document.hidden);
       if (document.hidden) videos.forEach(video => video.pause()); else sync();
     };
     const preferences = new MutationObserver(onPreference);
     preferences.observe(root, { attributes: true, attributeFilter: ['data-motion'] });
-    reduce.addEventListener('change', onPreference);
+    reduce.addEventListener('change', onReduce);
+    addEventListener('beforeprint', onBeforePrint); addEventListener('afterprint', onAfterPrint);
     if (!cssProgress) window.addEventListener('scroll', onScroll, { passive: true });
     addEventListener('scrollend', onScrollEnd);
+    // Reloading: the browser puts the visitor back before the pinned scenes have their height, so the same offset is
+    // another section by the time the page is complete. Go back to the section itself each time the page grows, until
+    // it has settled or the visitor moves on.
+    let returning = savedPlace();
+    const moveOn = () => { returning = null; clearTimeout(returnTimer); inputs.forEach(type => removeEventListener(type, moveOn)); };
+    const inputs = ['wheel', 'touchstart', 'keydown', 'pointerdown'];
+    const returnTimer = window.setTimeout(moveOn, 2500);
+    if (returning) { inputs.forEach(type => addEventListener(type, moveOn, { passive: true })); backTo(returning); }
+    addEventListener('pagehide', savePlace);
     // The page grows and shrinks as deferred sections render: keep the bar's maximum current.
-    const resized = new ResizeObserver(onResize); resized.observe(document.body);
+    const resized = new ResizeObserver(() => { onResize(); if (returning) backTo(returning); }); resized.observe(document.body);
     window.addEventListener('resize', onResize, { passive: true });
     document.addEventListener('visibilitychange', onPageVisibility);
     onPageVisibility();
     onPreference();
     return () => {
       document.removeEventListener('click', renderAll, true);
+      navigation?.removeEventListener('navigate', onNavigate); clearTimeout(settleTimer);
+      moveOn(); removeEventListener('pagehide', savePlace);
       document.removeEventListener('visibilitychange', onPageVisibility);
       reveal.disconnect(); inView.disconnect(); preferences.disconnect();
       hoverCleanups.forEach(cleanup => cleanup());
       videos.forEach(video => video.pause());
       cancelAnimationFrame(scrollFrame);
-      reduce.removeEventListener('change', onPreference);
+      reduce.removeEventListener('change', onReduce);
+      removeEventListener('beforeprint', onBeforePrint); removeEventListener('afterprint', onAfterPrint);
       window.removeEventListener('scroll', onScroll);
       removeEventListener('scrollend', onScrollEnd); resized.disconnect();
       window.removeEventListener('resize', onResize);

@@ -3,6 +3,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProp
 import { BrandMark } from './brand-mark';
 import { usePathname } from 'next/navigation';
 import { ArrowUpRight, Moon, Sun, Pause, Play } from 'lucide-react';
+import { backTo, whereNow } from './hold-place';
 import { DUR, EASE, springEase } from './motion-tokens';
 
 // The header is the drawing's title block. On the home page the brand line rolls over to the current section
@@ -70,7 +71,10 @@ export function Header() {
     try { const saved = localStorage.getItem('portfolio-motion') === 'paused'; setPaused(saved); root.dataset.motion = saved ? 'paused' : 'running'; } catch {}
     mq.addEventListener('change', onSystem); return () => { clearTimeout(done); mq.removeEventListener('change', onSystem); };
   }, []);
-  useEffect(() => { if (menu) document.querySelector<HTMLAnchorElement>('#main-navigation a')?.focus(); const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape' && menu) { setMenu(false); menuButton.current?.focus(); } }; document.addEventListener('keydown', onKey); return () => document.removeEventListener('keydown', onKey); }, [menu]);
+  useEffect(() => {
+    // The hero's name on its way to the header (opening.tsx) would lie over the open menu.
+    document.querySelector('[data-dock]')?.toggleAttribute('hidden', menu);
+    if (menu) document.querySelector<HTMLAnchorElement>('#main-navigation a')?.focus(); const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape' && menu) { setMenu(false); menuButton.current?.focus(); } }; document.addEventListener('keydown', onKey); return () => document.removeEventListener('keydown', onKey); }, [menu]);
 
   // The current section: the last one (in page order) crossing a band near the top of the viewport.
   useEffect(() => {
@@ -187,7 +191,7 @@ export function Header() {
       await reveal.finished; await transition.finished;
     } catch { if (root.dataset.theme !== next) update(); } finally { sweep.remove(); changing.current = false; }
   }
-  function toggleMotion() { const next = !paused; setPaused(next); document.documentElement.dataset.motion = next ? 'paused' : 'running'; try { localStorage.setItem('portfolio-motion', next ? 'paused' : 'running'); } catch {} }
+  function toggleMotion() { const next = !paused, place = whereNow(); setPaused(next); document.documentElement.dataset.motion = next ? 'paused' : 'running'; backTo(place); try { localStorage.setItem('portfolio-motion', next ? 'paused' : 'running'); } catch {} }
 
   const shown = sheets[Math.max(0, sheet)];
   return <><div id="top" className="top-anchor" aria-hidden="true"/><header ref={header} className={`site-header${entering ? ' is-entering' : ''}`} onBlur={e => { if (menu && e.relatedTarget && !e.currentTarget.contains(e.relatedTarget as Node)) setMenu(false); }}>

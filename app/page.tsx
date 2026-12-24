@@ -9,6 +9,8 @@ import { Toolkit } from '@/components/toolkit';
 import { Journey } from '@/components/journey';
 import { SiteFooter } from '@/components/site-footer';
 import { InkPen } from '@/components/ink-pen';
+import { Opening } from '@/components/opening';
+import { LocalTime } from '@/components/local-time';
 import { profile, projects } from '@/lib/content';
 import { siteUrl } from '@/lib/site';
 import { projectPlate, plateSrc } from '@/lib/project-art';
@@ -42,15 +44,16 @@ export default function Home() {
           <div className="hero-actions"><a className="button button-primary" href="#work">Explore my work <ArrowDown size={17}/></a><TourLauncher minutes={narrationMinutes(tourByVoice, 'tour')}/></div></div>
         <div className="hero-stage" data-ambient><div className="scene-grid" aria-hidden="true"/><HeroPortrait/></div>
         {/* The base rule is the first line of the drafting sheet: a registration mark and the pen sit on it, and leaving the hero inks it (CSS scroll timeline --hero-base). */}
-        <div className="hero-bottom"><span>Based in India · Building for everywhere</span><a className="scroll-cue" href="#work">SCROLL TO EXPLORE <span className="scroll-cue-arrow"><ArrowDown size={14}/></span></a>
+        <div className="hero-bottom"><span>Based in India · Building for everywhere<LocalTime/></span><a className="scroll-cue" href="#work">SCROLL TO EXPLORE <span className="scroll-cue-arrow"><ArrowDown size={14}/></span></a>
           <span className="hero-rule" aria-hidden="true"><i className="rule-reg"/><i className="rule-ink"/><span className="rule-head"><i id="ink-pen-start" className="rule-pen"/></span></span></div>
       </section>
-      <section id="work" className="section container" aria-labelledby="work-title"><div className="section-heading"><div><div className="eyebrow" data-reveal>01 / SELECTED WORK</div><h2 id="work-title">Ideas, put to <span className="serif">work.</span></h2></div><p className="section-lede" data-reveal>Real problems. Thoughtful systems.<br/>A few things I’ve helped bring to life.</p></div><ProjectShowcase/><div className="work-note" data-reveal><span>Always exploring. Always building.</span><a className="text-link" href="#contact">Have something in mind? <ArrowUpRight size={16}/></a></div></section>
+      <section id="work" className="section container" aria-labelledby="work-title"><div className="section-heading"><div><div className="eyebrow" data-reveal>01 / SELECTED WORK</div><h2 id="work-title">Ideas, put to <span className="accent-serif">work.</span></h2></div><p className="section-lede" data-reveal>Real problems. Thoughtful systems.<br/>A few things I’ve helped bring to life.</p></div><ProjectShowcase/><div className="work-note" data-reveal><span>Always exploring. Always building.</span><a className="text-link" href="#contact">Have something in mind? <ArrowUpRight size={16}/></a></div></section>
       <About/>
       <Toolkit/>
       <Journey/>
       <Contact/>
       <InkPen/>
+      <Opening/>
     </main><SiteFooter/>
   </>;
 }

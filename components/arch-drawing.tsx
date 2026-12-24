@@ -8,7 +8,7 @@ import styles from './arch-drawing.module.css';
  * Fig. NN.n · System drawing: the project's `architectures[slug]` graph (lib/narration.ts, the same data as the home
  * plates and the narrated walkthrough) drawn on a grid sheet. Server-rendered SVG, no client JS.
  *
- * Desktop: a ~250vh container pins the sheet. On its view timeline (--arch, inset to the pinned span) the frames and
+ * Desktop: a ~190vh container pins the sheet. On its view timeline (--arch, inset to the pinned span) the frames and
  * leaders ink column by column (stroke-dashoffset, pathLength 1) and the labels fade in; then each walkthrough step
  * lights its frames and leaders (accent overlays, opacity only), a dot travels the main data path (offset-path) and
  * the step legend draws its rule. Phones: the columns become bands, top to bottom, inked as they scroll in; no pin.

@@ -48,7 +48,7 @@
 .role { margin: auto 0 0; padding-top: 18px; font-size: 14px; line-height: 1.6; color: var(--muted); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; }
 .role span { margin-right: 10px; font: 650 10px/1 var(--heading); letter-spacing: 1.6px; text-transform: uppercase; color: var(--accent); }
 .role + .cta { margin-top: 20px; }
-@media (min-width: 761px) and (max-height: 799px) { .role { display: none; } }
+@media (min-width: 761px) and (max-height: 799px) { .role { -webkit-line-clamp: 3; } }
 .cta { display: flex; justify-content: space-between; align-items: center; margin-top: auto; padding-top: 18px; border-top: 1px solid var(--line); font-size: 14px; font-weight: 500; }
 .arrow { display: grid; place-items: center; width: 44px; height: 44px; border: 1px solid var(--line); border-radius: 50%; color: var(--accent); transition: background var(--dur-quick), color var(--dur-quick), transform var(--dur-base) var(--ease-out); }
 .card:hover .arrow, .card:focus-visible .arrow { background: var(--accent); color: var(--bg); transform: rotate(45deg); }
@@ -110,7 +110,7 @@
    is main-thread paint, so it never follows the scroll. */
 :global(html:not([data-motion=paused])) .stack[data-ink] .step :is(.ink rect, .outline path) { transition: stroke-dashoffset var(--dur-scene) var(--ease-inout); }
 :global(html:not([data-motion=paused])) .stack[data-ink] .step .outline path { transition-delay: var(--dur-quick); }
-:global(html:not([data-motion=paused])) .stack[data-ink] .step:not([data-drawn]) :is(.ink rect, .outline path) { stroke-dashoffset: 1; }
+:global(html:not([data-motion=paused])) .stack[data-ink] .step:not([data-drawn]) :is(.ink rect, .outline path) { stroke-dashoffset: 1; transition: none; }
 :global(html:not([data-motion=paused])) .stack[data-draft=io] .step :is(.ink, .outline, .grid) { transition: opacity var(--dur-enter) var(--ease-out) var(--dur-scene); }
 :global(html:not([data-motion=paused])) .stack[data-draft=io] .step :is(.mount > figure, .body > *), :global(html:not([data-motion=paused])) .stack[data-draft=io] .step .body::before { transition: opacity var(--dur-enter) var(--ease-out) var(--dur-hero), translate var(--dur-enter) var(--ease-out) var(--dur-hero); }
 :global(html:not([data-motion=paused])) .stack[data-draft=io] .step:not([data-drawn]) :is(.ink, .outline, .grid) { opacity: 1; transition: none; }
@@ -185,7 +185,7 @@
     :global(html:not([data-motion=paused])) .rail[data-mode=pinned] :is(.railTrack, .meterScale b) { animation: pan linear both; animation-timeline: --rail; animation-range: contain 0% contain 100%; }
     :global(html:not([data-motion=paused])) .rail[data-mode=pinned] .meterScale b, :global(html:not([data-motion=paused])) .rail[data-mode=swipe] .meterScale b { animation-name: fill; }
     :global(html:not([data-motion=paused])) .rail[data-mode=swipe] .meterScale b { animation: fill linear both; animation-timeline: --rail-x; }
-    :global(html:not([data-motion=paused])) .rail[data-mode=pinned] :is(.railItem, .veil, .railBody) { animation: turn linear both; animation-timeline: --rail; animation-range: contain var(--r0) contain var(--r1); }
+    :global(html:not([data-motion=paused])) .rail[data-mode=pinned] :is(.railItem, .veil, .railBody) { animation: turn linear var(--n, 1) both; animation-timeline: --rail; animation-range: contain var(--r0) contain var(--r1); }
     :global(html:not([data-motion=paused])) .rail[data-mode=pinned] .veil { animation-name: veil; }
     :global(html:not([data-motion=paused])) .rail[data-mode=pinned] .railBody { animation-name: copy; }
     :global(html:not([data-motion=paused])) .rail[data-mode=pinned] .railView::before { animation: fade-in linear both; animation-timeline: --rail; animation-range: contain 0% contain 12%; }

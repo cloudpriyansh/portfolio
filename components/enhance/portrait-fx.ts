@@ -7,7 +7,8 @@
 //   sheet grid, an X/Y read-out and a dimension line to the nearest ring. It is
 //   drawn inside the portrait, above the photo and below the tags, so it never
 //   runs over their labels; its box is moved to cover the whole stage;
-// - while a fine pointer is over the hero, `.hero[data-live]` lets the rings turn.
+// - the orbit's dot turns to point at the pointer, and rests at the top when it leaves;
+// - while a fine pointer is over the hero, `.hero[data-live]` lets the dotted ring turn.
 //   Leaving, scrolling away or pausing freezes them where they are.
 // Pointer work is transforms only, batched into one animation frame, and stops
 // when the pointer rests. Never runs with reduced motion or while motion is paused.
@@ -37,7 +38,11 @@ export function startPortraitFx(hero: HTMLElement, portrait: HTMLElement): Portr
   const reduce = matchMedia('(prefers-reduced-motion: reduce)');
   const fine = matchMedia('(hover: hover) and (pointer: fine)');
   const stopped = () => reduce.matches || root.dataset.motion === 'paused';
+  const orbit = portrait.querySelector<HTMLElement>('.ring-orbit .ring-spin');
   let frame = 0, cancelled = false, onScreen = true, inside = false;
+  // The orbit's dot points at the pointer; both angles in degrees, 0 at the top.
+  let angle = 0, aim = 0;
+  if (orbit) orbit.style.animation = 'none';
   let x = 0, y = 0, tx = 0, ty = 0;
   let pointer: { x: number; y: number } | null = null;
   let cx = -1, cy = -1;
@@ -116,7 +121,11 @@ export function startPortraitFx(hero: HTMLElement, portrait: HTMLElement): Portr
     if (Math.abs(tx - x) + Math.abs(ty - y) < .001) { x = tx; y = ty; }
     portrait.style.setProperty('--px', x.toFixed(3));
     portrait.style.setProperty('--py', y.toFixed(3));
-    const moving = paintCrosshair() || x !== tx || y !== ty;
+    // The short way round, a little slower than the hand.
+    const turn = ((aim - angle + 540) % 360 + 360) % 360 - 180;
+    angle += Math.abs(turn) < .1 ? turn : turn * LERP * .6;
+    if (orbit) orbit.style.rotate = `${angle.toFixed(2)}deg`;
+    const moving = paintCrosshair() || x !== tx || y !== ty || Math.abs(turn) >= .1;
     if (moving) frame = requestAnimationFrame(step);
   };
   const kick = () => { if (!frame) frame = requestAnimationFrame(step); };
@@ -128,6 +137,7 @@ export function startPortraitFx(hero: HTMLElement, portrait: HTMLElement): Portr
     const half = Math.max(art.width, 1);
     tx = Math.max(-1, Math.min(1, (event.clientX - (art.left + art.width / 2)) / half));
     ty = Math.max(-1, Math.min(1, (event.clientY - (art.top + art.height / 2)) / half));
+    aim = Math.atan2(event.clientX - (art.left + art.width / 2), (art.top + art.width * .63) - event.clientY) * 180 / Math.PI;
     const area = stage.getBoundingClientRect();
     const over = event.clientX >= area.left && event.clientX <= area.right && event.clientY >= area.top && event.clientY <= area.bottom;
     pointer = over ? { x: event.clientX, y: event.clientY } : null;
@@ -135,9 +145,9 @@ export function startPortraitFx(hero: HTMLElement, portrait: HTMLElement): Portr
     showCrosshair(over);
     kick();
   };
-  const onLeave = () => { inside = false; tx = ty = 0; pointer = null; cx = cy = -1; showCrosshair(false); sync(); kick(); };
+  const onLeave = () => { inside = false; tx = ty = aim = 0; pointer = null; cx = cy = -1; showCrosshair(false); sync(); kick(); };
   const view = new IntersectionObserver(([entry]) => { onScreen = entry.isIntersecting; sync(); });
-  const prefs = new MutationObserver(() => { if (stopped()) { tx = ty = 0; pointer = null; showCrosshair(false); kick(); } sync(); });
+  const prefs = new MutationObserver(() => { if (stopped()) { tx = ty = aim = 0; pointer = null; showCrosshair(false); kick(); } sync(); });
 
   hero.addEventListener('pointermove', onMove, { passive: true });
   hero.addEventListener('pointerleave', onLeave);
@@ -154,6 +164,7 @@ export function startPortraitFx(hero: HTMLElement, portrait: HTMLElement): Portr
     document.removeEventListener('visibilitychange', sync);
     crosshair.remove();
     setLive(false);
+    if (orbit) orbit.style.animation = orbit.style.rotate = '';
     portrait.classList.remove('fx-ready');
     portrait.style.removeProperty('--px');
     portrait.style.removeProperty('--py');

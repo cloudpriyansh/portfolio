@@ -49,11 +49,25 @@ export function Effects() {
       pending.forEach(el => {
         if (el.classList.contains('revealed')) { pending.delete(el); return; }
         const box = el.getBoundingClientRect();
-        if (box.top < innerHeight && box.bottom > 0) { show(el, index++); pending.delete(el); }
+        // What a jump has passed is simply there: scrolling back up must not find it blank.
+        if (box.top < innerHeight) { show(el, box.bottom > 0 ? index++ : 0); pending.delete(el); }
       });
     };
     let place: Place | null = null;
     const onScrollEnd = () => { settle(); place = whereNow(); };
+    // A turned phone lays the page out anew: the same offset is another section then. The end of the page keeps its own
+    // place (enhance/table.ts), and so does the tour.
+    let upright = innerHeight > innerWidth, across = innerWidth;
+    const onTurn = () => {
+      const turned = innerHeight > innerWidth !== upright && innerWidth !== across;
+      upright = innerHeight > innerWidth; across = innerWidth;
+      if (turned && place?.end === undefined && root.dataset.tour === undefined) backTo(place);
+    };
+
+    // A link within the page adds a history entry without the router's state. Next ignores Back to such an entry, and
+    // the project page would stay on screen: the entry gets the state of the page it belongs to.
+    let routed = history.state;
+    const onHash = () => { if (history.state?.__NA) routed = history.state; else if (routed?.__NA) history.replaceState(routed, ''); };
 
     // Sections that have not rendered yet (.defer-render) only have a placeholder
     // height, so a smooth in-page jump past them would land in the wrong place.
@@ -61,7 +75,11 @@ export function Effects() {
     // target's reveals start at once so the landing never replays an entrance.
     const renderAll = (event: MouseEvent) => {
       const link = event.target instanceof Element ? event.target.closest('a') : null;
+      // Leaving for another page: with a section in its address, Back would jump to that section instead of the place left.
+      if (link && link.origin === location.origin && link.pathname !== location.pathname && location.hash && !link.target && !event.button && !event.metaKey && !event.ctrlKey && !event.shiftKey)
+        return history.replaceState(history.state, '', location.pathname + location.search);
       if (!link?.hash || link.pathname !== location.pathname) return;
+      if (history.state?.__NA) routed = history.state;
       smooth();
       root.dataset.rendered = 'all';
       const target = link.hash.length > 1 ? document.getElementById(decodeURIComponent(link.hash.slice(1))) : null;
@@ -199,7 +217,7 @@ export function Effects() {
     reduce.addEventListener('change', onReduce);
     addEventListener('beforeprint', onBeforePrint); addEventListener('afterprint', onAfterPrint);
     if (!cssProgress) window.addEventListener('scroll', onScroll, { passive: true });
-    addEventListener('scrollend', onScrollEnd);
+    addEventListener('scrollend', onScrollEnd); addEventListener('resize', onTurn, { passive: true }); addEventListener('hashchange', onHash);
     // Reloading: the browser puts the visitor back before the pinned scenes have their height, so the same offset is
     // another section by the time the page is complete. Go back to the section itself each time the page grows, until
     // it has settled or the visitor moves on. The same goes for a link from elsewhere straight to a section: the
@@ -229,7 +247,7 @@ export function Effects() {
       reduce.removeEventListener('change', onReduce);
       removeEventListener('beforeprint', onBeforePrint); removeEventListener('afterprint', onAfterPrint);
       window.removeEventListener('scroll', onScroll);
-      removeEventListener('scrollend', onScrollEnd); resized.disconnect();
+      removeEventListener('scrollend', onScrollEnd); removeEventListener('resize', onTurn); removeEventListener('hashchange', onHash); resized.disconnect();
       window.removeEventListener('resize', onResize);
     };
   }, [pathname]);

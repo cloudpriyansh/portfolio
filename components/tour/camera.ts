@@ -51,7 +51,7 @@ const norm = (text: string) => text.replace(/[‐‑‒]/g, '-').replace(/ /g, 
 const wordKey = (word: string) => norm(word).replace(/[^a-z0-9-]/g, '');
 const phone = () => innerWidth <= 760;
 /** A phone on its side: the header steps aside there while the tour runs (tour.css), so the window gets its room. */
-const low = () => innerHeight <= 500;
+const low = () => matchMedia('(max-height:500px)').matches;
 
 /** A Range for the first occurrence of `phrase` in the text of `roots`. */
 function findPhrase(roots: HTMLElement[], phrase: string): Range | null {
@@ -484,19 +484,29 @@ export class TourCamera {
       }
       return null;
     };
+    // Too low a screen for all its labels: from the first one on it shows as much of him as there is room for, then as
+    // much as there is above the label the voice has come to. Neither edge cuts through a label.
+    const tags = step.id === 'tour-hero' && all && this.frames[0].matches('.hero-stage') && (low() || !this.focus) && Array.from(this.frames[0].querySelectorAll('.portrait-tags li'), tag => tag.getBoundingClientRect()).sort((a, b) => a.top - b.top);
+    if (tags && all && this.focus) {
+      const to = all.bottom + 10, cut = tags.filter(tag => tag.top - 6 < to - room && tag.bottom + 6 > to - room).pop();
+      return { top: (cut ? cut.bottom + 6 : to - room) - box.y, bottom: to - box.y };
+    }
     // The portrait alone fills the room down to its last label, or the window would cut across his face.
     if (step.id === 'tour-hero' && all && this.frames[0].matches('.hero-stage') && all.bottom - all.top + 8 <= room) return { top: Math.max(-padding, all.bottom + 4 - room - box.y), bottom: all.bottom + 4 - box.y };
     if (this.focus) return crop(all) ?? crop(all, 0, [padding, 2]);
-    // Too low a screen for all its labels: from the first one on it shows as much of him as there is room for.
-    if (step.id === 'tour-hero' && all && this.frames[0].matches('.hero-stage')) {
-      const from = all.top - 10, cut = lines.find(line => line.top - 10 < from + room && line.bottom + 10 > from + room);
+    if (tags && all) {
+      const from = all.top - 10;
+      const cut = tags.find(tag => tag.top - 10 < from + room && tag.bottom + 10 > from + room);
       return { top: from - box.y, bottom: (cut ? cut.top - 10 : from + room) - box.y };
     }
     // The hero and the projects open on their first lines, whatever the voice comes to later: the hero with every label
     // of the portrait if they fit, else with his whole name.
-    const art = step.project !== undefined && this.frames[0].querySelector('[data-lamp-shift]')?.getBoundingClientRect();
+    const picture = step.project !== undefined && this.frames[0].querySelector('[data-lamp-shift]')?.getBoundingClientRect();
+    // Where the project's name stands beside its picture, a window on the picture must not leave the name cut off above.
+    const title = picture && this.frames[0].querySelector('[data-project-name]')?.getBoundingClientRect(), beside = title && title.top < picture.bottom;
+    const art = beside ? { top: Math.min(picture.top, title.top), bottom: Math.max(picture.bottom, title.bottom) } : picture;
     // Too low for the picture: the project's first phrase, with its name above it.
-    const words = art && low() && lines[0] && { top: lines[0].top, bottom: lines[0].bottom + 4 };
+    const words = picture && (low() || beside) && lines[0] && { top: Math.min(lines[0].top, beside ? title.top : Infinity), bottom: lines[0].bottom + 4 };
     const name = step.id === 'tour-hero' && this.frames[0].querySelector('h1')?.getBoundingClientRect();
     return (all && !opens && crop(all)) || (art && crop(art, half, [6, 2])) || (words && crop(words)) || (name && (all && crop({ top: this.frames[0].getBoundingClientRect().top, bottom: all.bottom }) || crop(name, half, [6, 2])))
       || (opens && crop({ top: box.y, bottom: box.y })) || crop(null);
@@ -604,7 +614,7 @@ export class TourCamera {
       return true;
     }
     if (mark.range && this.shows(mark.range)) return false;
-    if (!mark.range || this.focus === mark || this.step?.id === 'tour-hero' && !phone()) return false;
+    if (!mark.range || this.focus === mark || this.step?.id === 'tour-hero' && !phone() && !low()) return false;
     // A row that swipes brings the card itself along.
     const item = mark.range.startContainer.parentElement!.closest<HTMLElement>('[data-rail-item]'), track = item?.closest<HTMLElement>('[data-rail-track]');
     if (item && track && track.scrollWidth > track.clientWidth + 2 && getComputedStyle(track).overflowX !== 'visible') {

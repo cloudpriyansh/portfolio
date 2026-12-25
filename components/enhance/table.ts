@@ -50,6 +50,7 @@ const TRAVEL = 1.35;        // screens of scrolling the camera takes
 const LABEL = 12.5;         // px, the size of the names once the camera is back
 const ASPECT = 1.6;         // the pictures
 const DRAWN = 1440;         // px, the width of the window they were taken in
+const MARGIN = .035;        // of a picture's width: its page margin, less the one of a small screen
 
 const picture = (sheet: Sheet, sizes: string) => {
   const src = (width: number) => `/table/${sheet.name}-${root.dataset.theme === 'dark' ? 'dark' : 'light'}-${width}.webp`;
@@ -100,10 +101,14 @@ let flying = false;
 async function open(image: HTMLImageElement, sheet: Sheet) {
   if (flying) return;
   flying = true;
-  const box = image.getBoundingClientRect(), W = root.clientWidth, vh = innerHeight, k = box.width / W;
+  const box = image.getBoundingClientRect(), vh = innerHeight;
+  // On a tall screen a picture as wide as the screen would leave most of it empty: there the flight goes on into the
+  // picture until it is as high as the screen, with its headings at the page's margin.
+  const tall = root.clientWidth / ASPECT < vh * .85, W = tall ? vh * ASPECT : root.clientWidth, k = box.width / W;
   const cover = document.createElement('div');
   cover.setAttribute('aria-hidden', 'true');
-  cover.className = 'fixed inset-0 z-[70] overflow-hidden bg-bg [transform-origin:0_0]';
+  cover.className = 'fixed left-0 top-0 z-[70] overflow-hidden bg-bg [transform-origin:0_0]';
+  Object.assign(cover.style, { width: `${W}px`, height: `${vh}px` });
   const full = new Image();
   full.src = image.currentSrc || image.src; full.alt = ''; full.className = 'block w-full h-auto [transform-origin:0_0]';
   cover.append(full);
@@ -111,10 +116,10 @@ async function open(image: HTMLImageElement, sheet: Sheet) {
   document.body.append(cover);
   const crop = Math.max(0, vh - box.height / k);
   // Wider windows have wider margins, not a larger page: the picture ends at the size of the page behind it.
-  if (W > DRAWN) full.animate([{ transform: 'none' }, { transform: `translateX(${(W - DRAWN) / 2}px) scale(${DRAWN / W})` }], { duration: DUR.enter, easing: EASE.inout, fill: 'forwards' });
+  if (!tall && W > DRAWN) full.animate([{ transform: 'none' }, { transform: `translateX(${(W - DRAWN) / 2}px) scale(${DRAWN / W})` }], { duration: DUR.enter, easing: EASE.inout, fill: 'forwards' });
   await cover.animate([
     { transform: `translate(${box.x}px,${box.y}px) scale(${k})`, clipPath: `inset(0 0 ${crop}px 0 round 22px)` },
-    { transform: 'none', clipPath: 'inset(0 0 0 0 round 0px)' },
+    { transform: tall ? `translateX(${-W * MARGIN}px)` : 'none', clipPath: 'inset(0 0 0 0 round 0px)' },
   ], { duration: DUR.enter, easing: EASE.inout, fill: 'forwards' }).finished.catch(() => {});
   root.dataset.rendered = 'all';
   history.pushState(history.state, '', sheet.href); // Back returns to the table

@@ -91,7 +91,9 @@ export function Header() {
     const inBand = new Set<Element>();
     const observer = new IntersectionObserver(entries => {
       entries.forEach(entry => { if (entry.isIntersecting) inBand.add(entry.target); else inBand.delete(entry.target); });
-      const current = sections.filter(section => inBand.has(section)).pop();
+      // Below the last section (the pile of sheets on phones) it is still the current one.
+      const last = sections[sections.length - 1];
+      const current = sections.filter(section => inBand.has(section)).pop() ?? (last && last.getBoundingClientRect().bottom < innerHeight * BAND ? last : undefined);
       if (current) seen.current = current.id;
       if (current && !lock.current) setActive(current.id);
     }, { rootMargin: `-18% 0px -${100 - BAND * 100}% 0px`, threshold: 0 });

@@ -96,6 +96,8 @@ export function Opening() {
       work.style.position = 'relative'; work.style.zIndex = '4';
       undo.push(() => { work.style.position = ''; work.style.zIndex = ''; });
       scrub(step, [{ transform: at(Math.min(0, peek - top)) }, { transform: at(-14), offset: .46, easing: 'cubic-bezier(.4,0,.5,1)' }, { transform: 'none' }], 0, open);
+      // A sliver of it at the bottom of a low screen looks like a mistake: there it comes in with the first scroll.
+      if (vh - peek < 40) scrub(step, [{ opacity: 0 }, { opacity: 1 }], 8, 60);
       // The drafting grid shows from the start; the card's own entrance takes it over (project-showcase.module.css "draft-grid").
       const grid = step.querySelector('[data-sheet-grid]');
       if (grid) scrub(grid, [{ opacity: 1 }, { opacity: 1 }], 0, Math.max(1, top - vh + 60), 'backwards');

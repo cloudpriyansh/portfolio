@@ -41,6 +41,6 @@ module.exports = {
   },
   plugins: [
     // `paused:` applies while the header's "Pause animations" toggle is on.
-    plugin(({ addVariant }) => { addVariant('paused', ':is([data-motion="paused"] &)'); addVariant('low', '@media (max-height:500px)'); addVariant('flat', '@media (min-width:1000px) and (min-height:501px) and (max-height:700px)'); }),
+    plugin(({ addVariant }) => { addVariant('paused', ':is([data-motion="paused"] &)'); addVariant('low', '@media (max-height:500px) and (min-width:480px)'); addVariant('flat', '@media (min-width:1000px) and (min-height:501px) and (max-height:700px)'); }),
   ],
 };

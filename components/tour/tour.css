@@ -7,3 +7,12 @@
   .site-header{transition:opacity var(--dur-quick) var(--ease-out),visibility 0s}
   html[data-tour] .site-header{opacity:0;visibility:hidden;transition:opacity var(--dur-quick) var(--ease-out),visibility 0s var(--dur-quick)}
 }
+/* The message box and its button fit the last step on the lowest screens too. */
+@media (max-height:340px) and (min-width:560px){html[data-tour] #contact textarea{height:60px;min-height:60px}}
+/* Short laptops: the parts of the Stack cards move up, all on one line, so their first row stands above the caption bar. */
+@media (min-width:1200px) and (max-height:760px){
+  html[data-tour] #toolkit article{min-height:0}
+  html[data-tour] #toolkit article h3{margin:8px 0 6px}
+  html[data-tour] #toolkit article>p:not([class]){margin-bottom:10px}
+  html[data-tour] #toolkit article ul{min-height:166px;align-content:flex-start}
+}

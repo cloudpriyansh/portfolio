@@ -460,6 +460,15 @@ const first = (t: number) => ease(t / .66), second = (t: number) => ease((t - .3
 
 let ready: { key: string; canvas: HTMLCanvasElement; until: number } | null = null;
 const pageKey = () => [scrollX, scrollY, innerWidth, innerHeight, document.documentElement.dataset.theme, document.getElementById('main-navigation')?.className].join();
+/** Headings and blocks still arriving are put in place, or the wave would carry a drawing of them halfway up. */
+function arrive() {
+  const arriving = document.getAnimations().filter(animation => {
+    const target = (animation.effect as KeyframeEffect | null)?.target;
+    return animation.playState === 'running' && animation.timeline === document.timeline && !!target?.closest('[data-mask],[data-reveal]') && Number.isFinite(animation.effect!.getComputedTiming().endTime as number);
+  });
+  arriving.forEach(animation => animation.finish());
+  return arriving.length > 0;
+}
 /** Draws ahead, when the pointer arrives at the switch. The drawing is used if the page still stands as it did. */
 export async function prepare() {
   await warm();
@@ -471,6 +480,7 @@ export async function prepare() {
 export async function expose(x: number, y: number, update: () => void) {
   // A first click can come before the line art: a moment's wait is better than a drawing with a hole in it.
   await Promise.race([warm(), new Promise(resolve => setTimeout(resolve, 180))]);
+  if (arrive()) ready = null;
   const canvas = ready && ready.key === pageKey() && performance.now() < ready.until ? ready.canvas : draw();
   ready = null;
   const layer = (name: string, css: string) => {

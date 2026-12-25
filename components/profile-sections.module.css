@@ -46,7 +46,7 @@
 .back > div { height:100%; display:flex; flex-direction:column; border:1px solid color-mix(in srgb,var(--accent) 40%,transparent); border-radius:6px; background:linear-gradient(var(--fine) 1px,transparent 1px) 0 0/20px 20px,linear-gradient(90deg,var(--fine) 1px,transparent 1px) 0 0/20px 20px; }
 .back > div > svg { width:74%; margin:auto; overflow:visible; }.back > div > svg > path { stroke:currentColor; stroke-linejoin:round; fill:var(--surface); }.back > div > svg > path:first-child { fill:color-mix(in srgb,var(--accent) 24%,var(--surface)); }
 .cap { display:grid; grid-template-columns:auto 1fr auto; border-top:1px solid; background:var(--surface); font:600 11px/38px var(--sans); letter-spacing:1.4px; text-transform:uppercase; }.cap > * { padding:0 11px; }.cap > * + * { border-left:1px solid color-mix(in srgb,var(--accent) 40%,transparent); }
-.parts { margin-top:56px; padding-block:12px; overflow:clip; mask-image:linear-gradient(90deg,transparent,#000 9%,#000 91%,transparent); -webkit-mask-image:linear-gradient(90deg,transparent,#000 9%,#000 91%,transparent); }
+.parts { margin-top:56px; padding-block:12px; overflow:clip; --in:max(0px,(100% - 1304px)/2 - 14px); mask-image:linear-gradient(90deg,transparent var(--in),#000 calc(var(--in) + 9%),#000 calc(91% - var(--in)),transparent calc(100% - var(--in))); }
 .partsTrack { display:flex; width:max-content; }.parts:hover .partsTrack { animation-play-state:paused; }
 .partsTrack ul { display:flex; gap:30px; margin:0; padding:0 30px 0 0; list-style:none; }
 .partsTrack li { display:inline-flex; align-items:baseline; gap:8px; font-size:13px; color:var(--muted); white-space:nowrap; }.partsTrack li span { font:600 10px var(--sans); letter-spacing:1.2px; color:var(--accent); }
@@ -95,7 +95,12 @@
   .aboutCopy h2 { font-size:clamp(30px,10vw,52px); }.principles { grid-template-columns:1fr; gap:24px; }
   .stack { --cis:1852px; padding:28px 0; }.stackHead { display:block; }.stackHead h2 { font-size:clamp(32px,10.5vw,58px); margin-bottom:14px; }.stackHead p { max-width:none; }.cards { grid-template-columns:1fr; }.face { min-height:330px; }
   /* The deck builds up: each card lands on the one before it. */
-  @media (min-height:640px) { :global(html:not([data-tour])) .slot { position:sticky; top:calc(84px + var(--i) * 14px); } }
+  @media (min-height:540px) {
+    :global(html:not([data-tour])) .slot { position:sticky; top:calc(84px + var(--i) * 14px); }
+    /* A card is face up as soon as all of it shows, so there is time to read it before the next one covers it. Counted in
+       pixels: sticking to the top would stretch a share of its way through the screen. */
+    :global(html:not([data-motion=paused],[data-tour])) .slot .flip { animation-range:entry 40% cover max(100dvh - 220px,400px); }
+  }
   .parts { margin-top:28px; }
 }
 

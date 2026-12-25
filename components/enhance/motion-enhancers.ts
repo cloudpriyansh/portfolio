@@ -70,11 +70,11 @@ function revealHeadings(): Cleanup {
     if (group) show(group.words, !stopped());
   }), { rootMargin: REVEAL_MARGIN });
   groups.forEach(({ heading }) => observer.observe(heading));
-  // Fail-safe: a heading resting in the viewport after a scroll is always shown.
+  // Fail-safe: a heading resting in the viewport after a scroll is always shown, and so is one that a jump has passed.
   const settle = () => groups.forEach(group => {
     if (group.words[0]?.style.transform === '') return;
     const box = group.heading.getBoundingClientRect();
-    if (box.top < innerHeight && box.bottom > 0) { observer.unobserve(group.heading); show(group.words, !stopped()); }
+    if (box.top < innerHeight) { observer.unobserve(group.heading); show(group.words, box.bottom > 0 && !stopped()); }
   });
   addEventListener('scrollend', settle);
   // Pausing motion reveals everything still waiting.

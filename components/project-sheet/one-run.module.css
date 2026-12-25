@@ -170,7 +170,8 @@
   .answer { font-size: 16.5px; }
   .card { padding: 15px 15px 17px; }
   .card .cardTitle { font-size: 17px; }
-  .card > .stamp { top: 12px; right: 12px; }
+  .card > .stamp { top: 7px; right: 9px; }
+  .card > .stamp > span { padding: 5px 8px 4px; font-size: 10px; letter-spacing: 1.3px; }
   .prints { gap: 30px; }
   .prints figure + figure::before { left: -25px; }
 }

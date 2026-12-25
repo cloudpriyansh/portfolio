@@ -61,7 +61,8 @@ export function greenSheet(stopped: () => boolean): Cleanup {
     const scrub = (element: Element, keyframes: Keyframe[], rangeStart: string, rangeEnd: string) =>
       element.animate(keyframes, { timeline, rangeStart, rangeEnd, fill: 'both' } as KeyframeAnimationOptions);
     const animations = [
-      scrub(layer, [{ transform: 'translateY(82vh) scaleX(.56)' }, { transform: 'none' }], 'entry 3%', 'entry 92%'),
+      // It widens as it rises: where its top meets the sheet's edge it is so wide that the edge doesn't cut it flat.
+      scrub(layer, [{ transform: 'translateY(82vh) scaleX(.56)' }, { transform: `translateY(63vh) scaleX(${width < 700 ? 2.4 : 1.5})`, offset: .27 }, { transform: 'none' }], 'entry 3%', 'entry 92%'),
       // Its title is written in pale ink: it waits for the green to reach the top edge.
       ...[...sheet.querySelectorAll('[data-sheet-rule]')].map(rule => scrub(rule.parentElement!, [{ opacity: 0 }, { opacity: 1 }], 'entry 26%', 'entry 38%')),
     ];

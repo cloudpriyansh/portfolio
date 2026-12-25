@@ -1,3 +1,9 @@
-/* Tour keyframes (loaded with the tour). Tailwind's arbitrary animate-[…] utilities refer to these by name. */
+/* Tour keyframes and the header on low screens (loaded with the tour). Tailwind's arbitrary animate-[…] utilities refer to these by name. */
 @keyframes tour-in{from{opacity:0;transform:translateY(24px)}}
 @keyframes tour-out{to{opacity:0;transform:translateY(16px)}}
+
+/* A phone on its side is too low for the header and the tour: the header steps aside until the tour closes. */
+@media (max-height:500px){
+  .site-header{transition:opacity var(--dur-quick) var(--ease-out),visibility 0s}
+  html[data-tour] .site-header{opacity:0;visibility:hidden;transition:opacity var(--dur-quick) var(--ease-out),visibility 0s var(--dur-quick)}
+}

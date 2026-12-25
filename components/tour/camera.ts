@@ -50,6 +50,8 @@ const MARKS: Record<string, [said: string, page: string, card?: string][]> = {
 const norm = (text: string) => text.replace(/[‐‑‒]/g, '-').replace(/ /g, ' ').toLowerCase();
 const wordKey = (word: string) => norm(word).replace(/[^a-z0-9-]/g, '');
 const phone = () => innerWidth <= 760;
+/** A phone on its side: the header steps aside there while the tour runs (tour.css), so the window gets its room. */
+const low = () => innerHeight <= 500;
 
 /** A Range for the first occurrence of `phrase` in the text of `roots`. */
 function findPhrase(roots: HTMLElement[], phrase: string): Range | null {
@@ -285,7 +287,7 @@ export class TourCamera {
   private choose(step: TourStep, target: HTMLElement) {
     const spec = FRAMES[step.id];
     // A phone on its side has room for the narrow frames only (the hero shows its words there, not the drawing).
-    const narrow = innerHeight <= 500 ? !spec?.until : innerWidth <= (spec?.until ?? 760);
+    const narrow = low() ? !spec?.until : innerWidth <= (spec?.until ?? 760);
     const selector = spec ? (spec.phone && narrow ? spec.phone : spec.frame) : step.project !== undefined ? `${step.target} [data-project-card]` : step.target;
     this.frames = Array.from(document.querySelectorAll<HTMLElement>(selector));
     if (!this.frames.length) this.frames = [target];
@@ -294,6 +296,8 @@ export class TourCamera {
     target.querySelectorAll('.will-reveal:not(.revealed)').forEach(item => item.classList.add('revealed'));
     // A project that scrolls with the page (small screens) is framed before the scroll has built all of it: it's there at once.
     const built = step.project !== undefined && !target.closest('[data-stacked=true]');
+    // Browsers without scroll-driven animations draw a project when it comes into view: it's drawn, or its words would still be moving up.
+    target.closest('[data-draft=io] [data-project-step]')?.setAttribute('data-drawn', '');
     target.getAnimations({ subtree: true }).forEach(animation => {
       if (animation.timeline !== document.timeline) { if (built) animation.cancel(); }
       else if (Number.isFinite(animation.effect?.getComputedTiming().endTime)) animation.finish();
@@ -434,10 +438,10 @@ export class TourCamera {
 
   /** The visible area between the header and the caption bar (the crop marks stand 8px outside the window). */
   private area() {
-    const header = document.querySelector('.site-header')?.getBoundingClientRect().bottom ?? 0;
+    const header = low() ? 0 : document.querySelector('.site-header')?.getBoundingClientRect().bottom ?? 0;
     const bar = document.querySelector<HTMLElement>('[data-tour-bar]');
     const barTop = bar ? bar.offsetTop : innerHeight;
-    return { top: header + (phone() ? 12 : innerHeight <= 500 ? 16 : 24), bottom: barTop - (phone() ? 12 : this.pinned || innerHeight < 760 ? 9 : 18) };
+    return { top: header + (low() ? 16 : phone() ? 12 : 24), bottom: barTop - (phone() ? 12 : this.pinned || innerHeight < 760 ? 9 : 18) };
   }
 
   private padding() { return phone() ? 10 : 18; }
@@ -483,11 +487,18 @@ export class TourCamera {
     // The portrait alone fills the room down to its last label, or the window would cut across his face.
     if (step.id === 'tour-hero' && all && this.frames[0].matches('.hero-stage') && all.bottom - all.top + 8 <= room) return { top: Math.max(-padding, all.bottom + 4 - room - box.y), bottom: all.bottom + 4 - box.y };
     if (this.focus) return crop(all) ?? crop(all, 0, [padding, 2]);
+    // Too low a screen for all its labels: from the first one on it shows as much of him as there is room for.
+    if (step.id === 'tour-hero' && all && this.frames[0].matches('.hero-stage')) {
+      const from = all.top - 10, cut = lines.find(line => line.top - 10 < from + room && line.bottom + 10 > from + room);
+      return { top: from - box.y, bottom: (cut ? cut.top - 10 : from + room) - box.y };
+    }
     // The hero and the projects open on their first lines, whatever the voice comes to later: the hero with every label
     // of the portrait if they fit, else with his whole name.
     const art = step.project !== undefined && this.frames[0].querySelector('[data-lamp-shift]')?.getBoundingClientRect();
+    // Too low for the picture: the project's first phrase, with its name above it.
+    const words = art && low() && lines[0] && { top: lines[0].top, bottom: lines[0].bottom + 4 };
     const name = step.id === 'tour-hero' && this.frames[0].querySelector('h1')?.getBoundingClientRect();
-    return (all && !opens && crop(all)) || (art && crop(art, half, [6, 2])) || (name && (all && crop({ top: this.frames[0].getBoundingClientRect().top, bottom: all.bottom }) || crop(name, half, [6, 2])))
+    return (all && !opens && crop(all)) || (art && crop(art, half, [6, 2])) || (words && crop(words)) || (name && (all && crop({ top: this.frames[0].getBoundingClientRect().top, bottom: all.bottom }) || crop(name, half, [6, 2])))
       || (opens && crop({ top: box.y, bottom: box.y })) || crop(null);
   }
 
@@ -505,7 +516,7 @@ export class TourCamera {
     // At the very top of the page the window may come closer to the header.
     // The portrait alone stands close to the words beside it.
     const side = !phone() && this.frames[0].matches('.hero-stage') ? 4 : padding;
-    const x = Math.max(box.x - side, phone() ? 8 : 14), y = Math.max(box.y + view.top, scrollY + ahead < 1 ? availTop - 14 : availTop);
+    const x = Math.max(box.x - side, phone() ? 8 : 14), y = Math.max(box.y + view.top, scrollY + ahead < 1 && !low() ? availTop - 14 : availTop);
     const right = Math.min(box.x + box.w + side, innerWidth - (phone() ? 8 : 14)), bottom = Math.min(box.y + view.bottom, availBottom);
     return right - x > 40 && bottom - y > 40 ? { x, y, w: right - x, h: bottom - y } : null;
   }

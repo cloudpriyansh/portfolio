@@ -10,6 +10,7 @@
 // sheet there redrew the whole table: it flickered on Retina screens.) Without scroll timelines, with reduced
 // motion, while paused and during the narrated tour, the page ends as it is laid out: Contact, then the title block.
 // The pictures are made by scripts/table-sheets.mjs (npm run sheets).
+import { track } from '../analytics/track';
 import { backTo, whereNow, type Place } from '../hold-place';
 import { DUR, EASE } from '../motion-tokens';
 
@@ -169,6 +170,7 @@ export function sheetTable(stopped: () => boolean): Cleanup {
       images.push({ sheet, image });
       link.append(image);
       link.addEventListener('click', event => {
+        if (!flying) track('sheet_picked', { sheet: sheet.name });
         if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || !image.complete || !image.naturalWidth) return;
         event.preventDefault(); event.stopPropagation();
         void open(image, sheet);
@@ -281,6 +283,7 @@ export function sheetTable(stopped: () => boolean): Cleanup {
         const slot = document.createElement('a');
         slot.href = CONTACT.href; slot.className = `${paper} group [outline:none]`;
         slot.innerHTML = `${label(CONTACT.label)}${live ? '<i class="pointer-events-none absolute -inset-[4px] rounded-[calc(var(--round)+4px)] opacity-0 [border:2px_solid_var(--accent)] [will-change:opacity] group-hover:opacity-100 group-focus-visible:opacity-100"></i>' : ''}`;
+        slot.addEventListener('click', () => track('sheet_picked', { sheet: CONTACT.name }));
         put(onto, slot, spots.contact);
         const links = SHEETS.map(sheet => {
           const { link, image } = card(sheet, '1200px');

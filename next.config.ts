@@ -15,10 +15,13 @@ const config: NextConfig = {
   async redirects() {
     return [{ source: '/projects/top-cars-n8n/', destination: '/projects/wrap-quote-agent/', permanent: true }];
   },
-  ...(process.env.NODE_ENV === 'development' ? {
-    async rewrites() {
-      return [{ source: '/api/contact', destination: 'http://127.0.0.1:3001/api/contact' }];
-    },
-  } : {}),
+  async rewrites() {
+    return [
+      // PostHog under the site's own address (components/analytics/posthog.ts). Its scripts and settings come first.
+      { source: '/bp/:kind(static|array)/:path*', destination: 'https://us-assets.i.posthog.com/:kind/:path*' },
+      { source: '/bp/:path*/', destination: 'https://us.i.posthog.com/:path*/' },
+      ...(dev ? [{ source: '/api/contact', destination: 'http://127.0.0.1:3001/api/contact' }] : []),
+    ];
+  },
 };
 export default config;

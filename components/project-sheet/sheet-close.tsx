@@ -44,16 +44,16 @@ export function SheetClose({ current, prev, next, of }: Props) {
         return <li key={project.id}>
           {k === current.index
             ? <span className={styles.current} aria-current="page" title={project.name}><span className="sr-only">No. </span>{body}<span className="sr-only">: {project.name}</span></span>
-            : <SheetLink slug={project.id} className={k === next.index ? styles.isNext : undefined} title={project.name}><span className="sr-only">No. </span>{body}<span className="sr-only">: {project.name}</span></SheetLink>}
+            : <SheetLink slug={project.id} from="index" className={k === next.index ? styles.isNext : undefined} title={project.name}><span className="sr-only">No. </span>{body}<span className="sr-only">: {project.name}</span></SheetLink>}
         </li>;
       })}
     </ol>
     <div className={styles.pair}>
-      <SheetLink slug={prev.project.id} warm={heroWarm(prev.project.id)} className={styles.prev}>
+      <SheetLink slug={prev.project.id} from="previous" warm={heroWarm(prev.project.id)} className={styles.prev}>
         <span className={styles.cellLabel}><span aria-hidden="true">←</span>No. <i>{prev.no}</i> · Previous</span>
         <span className={styles.prevName}>{prev.project.name}</span>
       </SheetLink>
-      <SheetLink slug={next.project.id} warm={heroWarm(next.project.id)} className={styles.next}
+      <SheetLink slug={next.project.id} from="next" warm={heroWarm(next.project.id)} className={styles.next}
         style={{ '--p-bg': bg, '--p-glow': glow, '--p-accent': accent, '--p-hot': hot } as CSSProperties}>
         {face(plate && <picture>
           <source type="image/avif" srcSet={set('avif')} sizes={sizes}/>

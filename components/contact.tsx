@@ -2,6 +2,8 @@
 import { useEffect, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react';
 import { ArrowUpRight, Mail, LoaderCircle, ChevronDown } from 'lucide-react';
 import { profile } from '@/lib/content';
+import { track } from './analytics/track';
+import { ContactLink } from './contact-link';
 import { DUR, EASE } from './motion-tokens';
 import { SheetHead } from './sheet-head';
 import styles from './contact.module.css';
@@ -34,7 +36,11 @@ export function Contact() {
   const [status, setStatus] = useState<'idle' | 'sending' | 'success' | 'error'>('idle');
   const [error, setError] = useState('');
   const [count, setCount] = useState(0);
+  // Until the page's script runs, sending would reload the page with the message in its address, and lose it.
+  const [ready, setReady] = useState(false);
+  useEffect(() => setReady(true), []);
   const busy = useRef(false);
+  const started = useRef(false);
   const form = useRef<HTMLFormElement>(null);
 
   // The lamp and the crop marks load as the form comes near (enhance/contact-details.ts).
@@ -60,9 +66,16 @@ export function Contact() {
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || 'Your message could not be sent. Please try again or email me directly.');
       setStatus('success'); form.reset(); setCount(0);
-    } catch (err) { setStatus('error'); setError(err instanceof Error && err.name === 'TimeoutError' ? 'The request timed out. Please email me directly if you do not receive a reply.' : err instanceof Error ? err.message : 'Please try again or email me directly.'); }
+      track('form_sent', { project_type: String(data.projectType || 'not chosen') });
+    } catch (err) {
+      setStatus('error'); setError(err instanceof Error && err.name === 'TimeoutError' ? 'The request timed out. Please email me directly if you do not receive a reply.' : err instanceof Error ? err.message : 'Please try again or email me directly.');
+      // fetch throws a TypeError when the request never got through.
+      track('form_failed', { reason: err instanceof Error && err.name === 'TimeoutError' ? 'timeout' : err instanceof TypeError ? 'offline' : 'refused' });
+    }
     finally { busy.current = false; }
   }
+
+  const onStart = () => { if (!started.current) { started.current = true; track('form_started', {}); } };
 
   return <section id="contact" className={`${styles.section} defer-render`} aria-labelledby="contact-title">
     {/* The margin pen's last stretch, in the green sheet's own ink, and its leader into the rule. */}
@@ -73,10 +86,10 @@ export function Contact() {
       <div className="eyebrow" data-reveal>05 / LET’S TALK</div>
       <h2 id="contact-title">Have an idea?<br/><span className="accent-serif">Let’s build it.</span></h2>
       <p data-reveal>Tell me what you’re working on, what you need, and where you’d like to take it.</p>
-      <a className={`${styles.email} draw-link`} data-reveal href={`mailto:${profile.email}`}><Mail size={19}/><span>{profile.email}</span></a>
-      <a className={`${styles.linkedin} draw-link`} data-reveal href={profile.linkedin} target="_blank" rel="noopener noreferrer"><span>Connect on LinkedIn</span><ArrowUpRight size={17}/></a>
+      <ContactLink how="email" where="contact" className={`${styles.email} draw-link`} data-reveal href={`mailto:${profile.email}`}><Mail size={19}/><span>{profile.email}</span></ContactLink>
+      <ContactLink how="linkedin" where="contact" className={`${styles.linkedin} draw-link`} data-reveal href={profile.linkedin} target="_blank" rel="noopener noreferrer"><span>Connect on LinkedIn</span><ArrowUpRight size={17}/></ContactLink>
     </div>
-    <form ref={form} className={`paper ${styles.form}`} data-reveal onSubmit={submit} aria-busy={status === 'sending'}>
+    <form ref={form} className={`paper ${styles.form}`} data-reveal onInput={onStart} onSubmit={submit} aria-busy={status === 'sending'}>
       <span data-form-lamp aria-hidden="true"/>
       <svg className={styles.outline} aria-hidden="true"><rect pathLength={1}/></svg>
       <div className={styles.row}>
@@ -91,9 +104,9 @@ export function Contact() {
       <div className={styles.trap} aria-hidden="true"><label>Website<input name="website" tabIndex={-1} autoComplete="off"/></label></div>
       <div className={styles.actions} style={{ '--i': 6 } as CSSProperties}>
         <p>I’ll use these details only to respond to your enquiry.</p>
-        <div className={styles.send}><span id="ink-pen-end" className={styles.penEnd} aria-hidden="true"/><button type="submit" data-magnetic disabled={status === 'sending'}>{status === 'sending' ? <><LoaderCircle className={styles.spinner} size={18}/> Sending…</> : <>Send message <ArrowUpRight size={18}/></>}</button></div>
+        <div className={styles.send}><span id="ink-pen-end" className={styles.penEnd} aria-hidden="true"/><button type="submit" data-magnetic disabled={!ready || status === 'sending'}>{status === 'sending' ? <><LoaderCircle className={styles.spinner} size={18}/> Sending…</> : <>Send message <ArrowUpRight size={18}/></>}</button></div>
       </div>
-      <div role="status" aria-live="polite">{status === 'success' && <p className={styles.success}><span ref={press} className={styles.stamp} aria-hidden="true">Received.</span> Your message has been sent. Thanks for reaching out!</p>}{status === 'error' && <p className={styles.error}>{error} <a href={`mailto:${profile.email}`}>Email me directly</a>.</p>}</div>
+      <div role="status" aria-live="polite">{status === 'success' && <p className={styles.success}><span ref={press} className={styles.stamp} aria-hidden="true">Received.</span> Your message has been sent. Thanks for reaching out!</p>}{status === 'error' && <p className={styles.error}>{error} <ContactLink how="email" where="form error" href={`mailto:${profile.email}`}>Email me directly</ContactLink>.</p>}</div>
     </form>
   </div></section>;
 }

@@ -11,11 +11,14 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useRef, type ComponentProps } from 'react';
+import { track, type Events } from './analytics/track';
 import { DUR, EASE } from './motion-tokens';
 
 type Props = Omit<ComponentProps<typeof Link>, 'href' | 'onNavigate'> & {
   slug: string;
   returning?: boolean;
+  /** Where the link stands, for the visit report. */
+  from?: Events['project_opened']['from'];
 };
 
 const BUDGET = 450;   // ms the new view may wait for covers and the loop hand-off
@@ -76,14 +79,17 @@ function animatePages() {
   ];
 }
 
-export function ProjectLink({ slug, returning = false, onPointerEnter, ...props }: Props) {
+export function ProjectLink({ slug, returning = false, from = 'work', onPointerEnter, onClick, onAuxClick, ...props }: Props) {
   const router = useRouter();
   const navigating = useRef(false);
   const href = returning ? '/#' + slug : '/projects/' + slug + '/';
   const card = '#' + slug + '[data-project-step]';
   const detail = 'main[data-project-detail="' + slug + '"]';
+  const opened = () => { if (!returning && !navigating.current) track('project_opened', { project: slug, from }); };
 
-  return <Link {...props} href={href} onPointerEnter={event => { router.prefetch(href); onPointerEnter?.(event); }} onNavigate={event => {
+  return <Link {...props} href={href} onPointerEnter={event => { router.prefetch(href); onPointerEnter?.(event); }}
+    onClick={event => { if (event.detail < 2) opened(); /* a double click opens it once */ onClick?.(event); }}
+    onAuxClick={event => { if (event.button === 1) opened(); onAuxClick?.(event); }} onNavigate={event => {
     if (!document.startViewTransition || document.documentElement.dataset.motion === 'paused' ||
         matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     if (navigating.current) { event.preventDefault(); return; }

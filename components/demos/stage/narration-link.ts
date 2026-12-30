@@ -10,6 +10,8 @@ import { createContext } from 'react';
 export type NarrationRequest = { chapter: number; voice: boolean; key: number };
 
 export type NarrationLinkValue = {
+  /** The project, for what the stage reports about a visit. */
+  slug: string;
   request: NarrationRequest | null;
   /** The chapter being read, or -1 when nothing is (idle, finished, or the visitor took over). */
   onChapter: (chapter: number, finished?: boolean) => void;

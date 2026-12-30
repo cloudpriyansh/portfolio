@@ -1,5 +1,6 @@
 import { ArrowUpRight } from 'lucide-react';
 import { profile } from '@/lib/content';
+import { ContactLink } from './contact-link';
 import { Monogram } from './monogram';
 import { principleArt } from './principle-art';
 import { SheetHead } from './sheet-head';
@@ -22,7 +23,7 @@ export function About() {
         <p className={styles.lead} data-pencil>I connect the interface, the systems, and the intelligence that make a product work.</p>
         <p data-reveal>I’m Priyansh. At Bitontree, I work on Applied AI. Across my projects, I also build the full stack—from React and Next.js experiences to Node.js and NestJS services, databases, and Redis caching.</p>
         <p data-reveal>I also connect Stripe payments, build NestJS microservices and n8n workflows, and deploy on AWS. For AI applications, I build RAG pipelines with embeddings and vector databases to give agents the right context.</p>
-        <a className={`${styles.profileLink} draw-link`} data-reveal href={profile.linkedin} target="_blank" rel="noopener noreferrer"><span>More about me on LinkedIn</span><ArrowUpRight size={18}/></a>
+        <ContactLink how="linkedin" where="about" className={`${styles.profileLink} draw-link`} data-reveal href={profile.linkedin} target="_blank" rel="noopener noreferrer"><span>More about me on LinkedIn</span><ArrowUpRight size={18}/></ContactLink>
       </div>
     </div>
     <div className={styles.principles}>{principles.map(([n, t, d], i) => { const Art = principleArt[i]; return <div key={n} data-reveal><Art/><span>{n}</span><div><h3>{t}</h3><p>{d}</p></div></div>; })}</div>

@@ -22,6 +22,7 @@ import { NarrationLink } from './narration-link';
 import { COMPACT_BELOW, STAGE_WIDTH, fitStage, type Fit } from './fit';
 import { BAR, COUNTER, CaptionStack, HEAD, PROGRESS, TOOLS } from './caption';
 import { DUR } from '../../motion-tokens';
+import { track } from '../../analytics/track';
 import { preloadLine, useNarrator } from '../../tour/narrator';
 import { SheetLink } from '../../sheet-link';
 
@@ -97,6 +98,14 @@ export function Stage({ title, address, accent, width = 1280, height = 800, comp
   const linkRef = useRef(link);
   linkRef.current = link;
   const startFrom = useRef(0);
+  // Only runs the visitor started are reported, not the silent autoplay. Autoplay is only ever the first run, so
+  // `watching` never goes back to false. Starts from outside the stage are reported in demo-launcher.tsx.
+  const watching = useRef(false);
+  const project = link?.slug ?? title;
+  const reportStart = (chapter: number) => { watching.current = true; track('demo_started', { project, chapter: chapter + 1 }); };
+  const reportChapter = useCallback((chapter: number) => {
+    if (watching.current) track('demo_chapter', { project, chapter: chapter + 1, of: chapterList.length });
+  }, [project, chapterList.length]);
   const spotTargets = useRef<string[] | null>(null);
   const [spot, setSpot] = useState<Spot>({ x: 0, y: 0, w: 0, h: 0, on: false, jump: true });
 
@@ -130,7 +139,7 @@ export function Stage({ title, address, accent, width = 1280, height = 800, comp
   useEffect(() => {
     const element = outer.current;
     if (!element) return;
-    const io = new IntersectionObserver(([entry]) => setVisible(entry.intersectionRatio >= .45), { threshold: [0, .45, .7] });
+    const io = new IntersectionObserver(entries => setVisible(entries[entries.length - 1].intersectionRatio >= .45), { threshold: [0, .45, .7] });
     io.observe(element);
     return () => io.disconnect();
   }, []);
@@ -191,6 +200,7 @@ export function Stage({ title, address, accent, width = 1280, height = 800, comp
       onCaption: (text, chapter) => {
         setCaption({ text, chapter });
         linkRef.current?.onChapter(chapter);
+        reportChapter(chapter);
         if (!narrated) return;
         narrator.play({ text, cast: 'walkthrough', turn: chapter });
         const next = chapterList[chapter + 1];
@@ -203,10 +213,15 @@ export function Stage({ title, address, accent, width = 1280, height = 800, comp
     const from = startFrom.current;
     startFrom.current = 0;
     current.run(script, from).then(
-      () => { if (pilot.current === current) finish(); },
+      () => {
+        if (pilot.current !== current) return;
+        if (watching.current) track('demo_finished', { project });
+        finish();
+      },
+      // A script that got stuck looks finished on screen, but is not reported as played to the end.
       error => { if (!(error instanceof Aborted) && pilot.current === current) finish(); },
     );
-  }, [run, mode, script, reduced, finish, narrated, narrator, chapterList, measureSpot]);
+  }, [run, mode, script, reduced, finish, narrated, narrator, chapterList, measureSpot, project, reportChapter]);
 
   // Follow the spotlit element while it moves (results load, panels scroll).
   useEffect(() => {
@@ -221,6 +236,7 @@ export function Stage({ title, address, accent, width = 1280, height = 800, comp
     const request = linkRef.current?.request;
     if (!request) return;
     narrator.setMuted(!request.voice);
+    watching.current = true;
     begin(true, request.chapter);
   }, [requestKey, begin, narrator]);
 
@@ -260,7 +276,14 @@ export function Stage({ title, address, accent, width = 1280, height = 800, comp
     offscreenPause.current = false;
     if (mode === 'playing') { pilot.current.pause(); narrator.pause(); setMode('paused'); } else { pilot.current.resume(); narrator.resume(); setMode('playing'); }
   };
-  const watchWithVoice = () => { narrator.setMuted(false); begin(mode !== 'idle'); };
+  const watchWithVoice = () => { reportStart(0); narrator.setMuted(false); begin(mode !== 'idle'); };
+  // Turning the voice on during the silent autoplay makes it the visitor's walkthrough, from the chapter on screen.
+  const turnOnVoice = () => {
+    narrator.setMuted(false);
+    if (watching.current) return;
+    reportStart(Math.max(0, caption.chapter));
+    if (caption.chapter >= 0) reportChapter(caption.chapter);
+  };
 
   // Expanded view: Escape closes, focus moves in and comes back, the page stops scrolling.
   useEffect(() => {
@@ -293,15 +316,15 @@ export function Stage({ title, address, accent, width = 1280, height = 800, comp
     </div>
     <div className={TOOLS}>
       {narrated && live && (voice.muted
-        ? <button type="button" className={primary} onClick={() => narrator.setMuted(false)}><Volume2 size={14}/> Turn on voice</button>
+        ? <button type="button" className={primary} onClick={turnOnVoice}><Volume2 size={14}/> Turn on voice</button>
         : <button type="button" className={button} onClick={() => narrator.setMuted(true)} aria-label="Mute the voice" title="Mute the voice"><Volume2 size={14}/></button>)}
       {live && <button type="button" className={button} onClick={takeControl} aria-label="Take control"><MousePointer2 size={14}/><span className="hidden sm:inline">Take control</span></button>}
       {live
         ? <button type="button" className={button} onClick={togglePause} aria-label={mode === 'playing' ? 'Pause walkthrough' : 'Resume walkthrough'}>{mode === 'playing' ? <Pause size={14}/> : <Play size={14}/>}</button>
         : mode === 'idle'
-          ? <button type="button" className={primary} onClick={narrated ? watchWithVoice : () => begin(false)}><Play size={14}/> {narrated ? 'Watch with voice' : 'Watch it run'}</button>
-          : <button type="button" className={button} onClick={() => begin(true)}><RotateCcw size={14}/> Replay</button>}
-      {mode === 'done' && link?.next && <SheetLink slug={link.next.id} query="?play=1" className={primary} onClick={() => narrator.stop()}>Next: {link.next.name} <ArrowRight size={14}/></SheetLink>}
+          ? <button type="button" className={primary} onClick={narrated ? watchWithVoice : () => { reportStart(0); begin(false); }}><Play size={14}/> {narrated ? 'Watch with voice' : 'Watch it run'}</button>
+          : <button type="button" className={button} onClick={() => { reportStart(0); begin(true); }}><RotateCcw size={14}/> Replay</button>}
+      {mode === 'done' && link?.next && <SheetLink slug={link.next.id} query="?play=1" from="demo" className={primary} onClick={() => narrator.stop()}>Next: {link.next.name} <ArrowRight size={14}/></SheetLink>}
     </div>
     <CaptionStack lines={lines}>
       <div aria-live="polite" className="[grid-area:1/1]">

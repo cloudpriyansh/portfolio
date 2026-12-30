@@ -5,7 +5,8 @@
 // (./camera.ts) frames each step, dims the rest of the page and inks the words
 // being spoken; each line starts only once the page has arrived. Loaded only
 // when the visitor asks for the tour (or hovers its button).
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
+import { track, type Events } from '../analytics/track';
 import { SheetLink } from '../sheet-link';
 import { ArrowRight, RotateCcw } from 'lucide-react';
 import { homeTour } from '@/lib/narration';
@@ -27,7 +28,8 @@ export function preloadTour() {
   preloadLine(line(0));
 }
 
-export default function HomeTour({ onClose }: { onClose: () => void }) {
+/** `placeRef` tells the launcher where the tour is, for when it closes. */
+export default function HomeTour({ placeRef, onClose }: { placeRef: RefObject<Events['tour_closed'] | null>; onClose: () => void }) {
   const { narrator, state } = useNarrator();
   const [index, setIndex] = useState(0);
   const [playing, setPlaying] = useState(false);
@@ -44,6 +46,14 @@ export default function HomeTour({ onClose }: { onClose: () => void }) {
     if (timer.current) clearTimeout(timer.current);
     const token = ++run.current;
     hold.current = false;
+    const place = placeRef.current;
+    if (!place) track('tour_started', {});
+    // Playing the step it is already on (after a pause while travelling) is not a new arrival.
+    if (place?.number !== i + 1) {
+      const step = { step: homeTour[i].id.replace('tour-', ''), number: i + 1, of: homeTour.length };
+      track('tour_step', step);
+      placeRef.current = { ...step, finished: place?.finished ?? false };
+    }
     narrator.stop();
     setIndex(i); setDone(false); setPlaying(true); setTravelling(true);
     if (homeTour[i + 1]) preloadLine(line(i + 1));
@@ -53,9 +63,9 @@ export default function HomeTour({ onClose }: { onClose: () => void }) {
     if (hold.current) return;
     narrator.play(line(i), () => {
       if (i + 1 < homeTour.length) timer.current = setTimeout(() => void play(i + 1), GAP_MS);
-      else { setPlaying(false); setDone(true); }
+      else { if (placeRef.current) placeRef.current.finished = true; setPlaying(false); setDone(true); }
     });
-  }, [narrator]);
+  }, [narrator, placeRef]);
 
   const close = useCallback(() => {
     if (timer.current) clearTimeout(timer.current);
@@ -103,7 +113,7 @@ export default function HomeTour({ onClose }: { onClose: () => void }) {
     onRate={rate => narrator.setRate(rate)} onMute={muted => narrator.setMuted(muted)}>
     {done ? <div className={tourDone}>
       <p>Every project has its own narrated walkthrough of how it works. Start with Growstack, or replay the tour.</p>
-      <SheetLink slug="growstack" query="?play=1" className={tourActionPrimary} onClick={() => narrator.stop()}>Walk through Growstack <ArrowRight size={16}/></SheetLink>
+      <SheetLink slug="growstack" query="?play=1" from="tour" className={tourActionPrimary} onClick={() => narrator.stop()}>Walk through Growstack <ArrowRight size={16}/></SheetLink>
       <button type="button" className={tourAction} onClick={() => void play(0)}><RotateCcw size={15}/> Replay tour</button>
     </div> : undefined}
   </TourBar>;

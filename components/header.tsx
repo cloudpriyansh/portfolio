@@ -3,6 +3,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProp
 import { BrandMark } from './brand-mark';
 import { usePathname } from 'next/navigation';
 import { ArrowUpRight, Moon, Sun, Pause, Play } from 'lucide-react';
+import { track } from './analytics/track';
 import { backTo, whereNow, type Place } from './hold-place';
 import { DUR, springEase } from './motion-tokens';
 
@@ -23,6 +24,7 @@ type Box = { left: number; width: number };
 const v = (vars: Record<`--${string}`, number>) => vars as Vars;
 // The section band (components/header.tsx IntersectionObserver): a section becomes current when its top passes 35% of the viewport.
 const BAND = .35;
+const READ_MS = 2000; // a section passed faster than this was not read
 // The entrance plays once per document, not again when a client-side navigation mounts a new header.
 let entered = false;
 
@@ -78,24 +80,24 @@ export function Header() {
     if (menu) document.querySelector<HTMLAnchorElement>('#main-navigation a')?.focus(); const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape' && menu) { setMenu(false); menuButton.current?.focus(); } }; document.addEventListener('keydown', onKey); return () => document.removeEventListener('keydown', onKey); }, [menu]);
 
   // The current section: the last one (in page order) crossing a band near the top of the viewport.
+  // A project page has no links or stations for its sections: there it only serves the visit report below.
   useEffect(() => {
     setMenu(false);
     if (pathname !== '/') {
       setActive('');
       const data = document.querySelector<HTMLElement>('main[data-project-detail]')?.dataset;
       setProject(data?.sheetNo && data.sheetOf && data.sheetName ? { no: data.sheetNo, of: data.sheetOf, name: data.sheetName } : null);
-      return;
-    }
-    setProject(null);
-    const sections = Array.from(document.querySelectorAll<HTMLElement>('main > section'));
+    } else setProject(null);
+    const sections = Array.from(document.querySelectorAll<HTMLElement>('main > section, main > div > section, main > nav'));
+    const nameOf = (section: HTMLElement) => section === sections[0] ? '' : section.id || (section.getAttribute('aria-labelledby')?.replace('-title', '') ?? 'next project');
     const inBand = new Set<Element>();
     const observer = new IntersectionObserver(entries => {
       entries.forEach(entry => { if (entry.isIntersecting) inBand.add(entry.target); else inBand.delete(entry.target); });
       // Below the last section (the pile of sheets on phones) it is still the current one.
       const last = sections[sections.length - 1];
       const current = sections.filter(section => inBand.has(section)).pop() ?? (last && last.getBoundingClientRect().bottom < innerHeight * BAND ? last : undefined);
-      if (current) seen.current = current.id;
-      if (current && !lock.current) setActive(current.id);
+      if (current) seen.current = nameOf(current);
+      if (current && !lock.current) setActive(nameOf(current));
     }, { rootMargin: `-18% 0px -${100 - BAND * 100}% 0px`, threshold: 0 });
     sections.forEach(section => observer.observe(section));
     // On the drafting table Contact lies in the middle of the screen, outside the band.
@@ -103,6 +105,28 @@ export function Header() {
     addEventListener('portfolio:table-shown', onTable);
     return () => { observer.disconnect(); removeEventListener('portfolio:table-shown', onTable); };
   }, [pathname]);
+
+  // The visit report: how long each section was read, sent as it is left. The clock stands still while the tab is hidden
+  // and while the voice tour moves the page. A project's sections carry its name ("growstack: overview"): by the time
+  // they are left for another page the address is already the next one's.
+  const place = (pathname === '/' ? '' : `${pathname.split('/')[2]}: `) + (active || 'hero');
+  useEffect(() => {
+    const root = document.documentElement;
+    let since = 0, read = 0;
+    const run = (on: boolean) => {
+      const now = performance.now();
+      if (since) read += now - since;
+      since = on ? now : 0;
+      if (!on && read >= READ_MS) { track('section_read', { section: place, seconds: Math.round(read / 1000) }); read = 0; }
+    };
+    const check = () => run(!document.hidden && root.dataset.tour === undefined), leave = () => run(false);
+    check();
+    const tour = new MutationObserver(check);
+    tour.observe(root, { attributes: true, attributeFilter: ['data-tour'] });
+    // Added long before PostHog's own listeners, which send what is waiting as the page goes away.
+    addEventListener('visibilitychange', check, true); addEventListener('pagehide', leave, true);
+    return () => { tour.disconnect(); removeEventListener('visibilitychange', check, true); removeEventListener('pagehide', leave, true); leave(); };
+  }, [place]);
 
   // Ruler stations: where each section becomes current, as a fraction of the page's scroll range (the ruler fill's own scale).
   // Measured on resize and when the page height changes (deferred sections render), never while scrolling.
@@ -186,9 +210,10 @@ export function Header() {
     if (changing.current) return;
     changing.current = true;
     const next = theme === 'light' ? 'dark' : 'light', root = document.documentElement;
-    const track = e.currentTarget.getBoundingClientRect(), x = e.clientX || track.x + track.width / 2, y = e.clientY || track.y + track.height / 2;
+    const box = e.currentTarget.getBoundingClientRect(), x = e.clientX || box.x + box.width / 2, y = e.clientY || box.y + box.height / 2;
     const update = () => { root.dataset.theme = next; setTheme(next); try { localStorage.setItem('portfolio-theme', next); } catch {} };
     try {
+      track('theme_changed', { to: next });
       // Nor does it run while the tour covers the page between two sections: it would photograph the wrong one.
       const module = 'startViewTransition' in document && !still() && !document.querySelector('[data-dip=on]') ? await Promise.race([loadWave(), new Promise<null>(resolve => setTimeout(resolve, DUR.quick, null))]) : null;
       if (module) await module.expose(x, y, update); else update();
@@ -199,6 +224,7 @@ export function Header() {
     const next = !paused, before = held.current, place = before && Math.abs(scrollY - (before.y ?? scrollY)) < 4 ? before.place : whereNow();
     held.current = null;
     setPaused(next); document.documentElement.dataset.motion = next ? 'paused' : 'running'; backTo(place);
+    track('motion_changed', { to: next ? 'paused' : 'running' });
     if (next) {
       const stay: { place: Place | null; y?: number } = held.current = { place };
       setTimeout(() => { stay.y = scrollY; }, DUR.enter); // the page has settled

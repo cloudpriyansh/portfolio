@@ -42,7 +42,7 @@ export function ProjectShowcase() {
             <div className={styles.tab} data-sheet-tab={index} aria-hidden="true" title={`Back to ${project.name}`}>
               <span>No. {pad(index + 1)}</span><b>{project.name}</b><span>{project.category}</span>
             </div>
-            <ProjectLink slug={project.id} className={`${styles.card} project`} data-lamp aria-labelledby={`${project.id}-title ${project.id}-cta`}>
+            <ProjectLink slug={project.id} from="work" className={`${styles.card} project`} data-lamp aria-labelledby={`${project.id}-title ${project.id}-cta`}>
               <div className={styles.art}>
                 <div className={styles.mount} data-lamp-shift>
                   <ProjectVisual id={project.id} sizes="(max-width: 760px) 120vw, (max-width: 1416px) 50vw, 680px"/>
@@ -71,7 +71,7 @@ export function ProjectShowcase() {
       const step = 100 / Math.max(1, more.length - 1);
       return <li id={project.id} key={project.id} className={styles.railItem} data-project-step data-rail-item
         style={{ '--r0': `${((index - 1) * step).toFixed(2)}%`, '--r1': `${Math.min(100, (index + 1) * step).toFixed(2)}%`, ...(index === more.length - 1 && { '--n': .5 }) } as React.CSSProperties}>
-        <ProjectLink slug={project.id} className={`${styles.railCard} project`} data-lamp aria-labelledby={`${project.id}-title`}>
+        <ProjectLink slug={project.id} from="more" className={`${styles.railCard} project`} data-lamp aria-labelledby={`${project.id}-title`}>
           <div className={styles.railArt}>
             <div className={styles.railMount} data-lamp-shift>
               <ProjectVisual id={project.id} motion="rail" sizes="(max-width: 760px) 94vw, (max-width: 1100px) 60vw, 560px"/>

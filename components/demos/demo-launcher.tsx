@@ -5,6 +5,7 @@ import dynamic from 'next/dynamic';
 import { Play } from 'lucide-react';
 import type { PreviewChapter } from '@/lib/preview-narration';
 import { scrollBehavior } from '@/components/tour/motion';
+import { track } from '@/components/analytics/track';
 import { NarrationLink, type NarrationLinkValue, type NarrationRequest } from './stage/narration-link';
 import { STAGE_WIDTH, fitStage, type Fit } from './stage/fit';
 import { BAR, COUNTER, CaptionStack, HEAD, PROGRESS, TOOLS } from './stage/caption';
@@ -135,10 +136,11 @@ export function DemoLauncher({ slug, name, chapters, minutes = 1, next }: Props)
   const stageBox = useRef<HTMLDivElement>(null);
 
   const start = useCallback((chapter: number) => {
+    track('demo_started', { project: slug, chapter: chapter + 1 });
     setVisited([]);
     setRequest({ chapter, voice: true, key: performance.now() });
     stageBox.current?.scrollIntoView({ block: 'center', behavior: scrollBehavior() });
-  }, []);
+  }, [slug]);
   const total = chapters?.length ?? 0;
   const onChapter = useCallback((chapter: number, finished?: boolean) => {
     setCurrent(chapter);
@@ -146,7 +148,7 @@ export function DemoLauncher({ slug, name, chapters, minutes = 1, next }: Props)
     else if (chapter >= 0) setVisited(list => list.includes(chapter) ? list : [...list, chapter]);
   }, [total]);
   const lines = useMemo(() => chapters?.map(chapter => chapter.text), [chapters]);
-  const link = useMemo<NarrationLinkValue>(() => ({ request, onChapter, next, lines }), [request, onChapter, next, lines]);
+  const link = useMemo<NarrationLinkValue>(() => ({ slug, request, onChapter, next, lines }), [slug, request, onChapter, next, lines]);
   const sheet = SHEETS.indexOf(slug);
   const figure = sheet < 0 ? '' : `Fig. ${pad(sheet + 1)}.2 · `;
 

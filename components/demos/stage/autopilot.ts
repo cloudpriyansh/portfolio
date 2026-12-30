@@ -6,6 +6,8 @@
 // finish before the next chapter, ring what the line is about (`spot`), and can
 // start from any chapter by fast-forwarding the ones before it.
 
+import { unwatched } from '../../analytics/track';
+
 export type Step =
   | { kind: 'say'; text: string; title?: string; tag?: string }
   | { kind: 'spot'; to: string[] | null }
@@ -137,7 +139,7 @@ export class Pilot {
     this.host.onClick(this.pointer.x, this.pointer.y);
     await this.sleep(110);
     // No focus(): the autopilot must never pull keyboard focus away from the reader.
-    element.click();
+    unwatched(() => element.click());
     this.pointer = { ...this.pointer, down: false };
     this.host.onPointer(this.pointer);
     await this.sleep(160);
@@ -153,8 +155,10 @@ export class Pilot {
 
   private submit(element: HTMLElement) {
     const field = element as HTMLInputElement | HTMLTextAreaElement;
-    if (field.form) field.form.requestSubmit();
-    else field.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    unwatched(() => {
+      if (field.form) field.form.requestSubmit();
+      else field.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    });
   }
 
   private async typeInto(element: HTMLElement, text: string, submit: boolean) {
@@ -191,8 +195,8 @@ export class Pilot {
   private async skip(step: Step) {
     switch (step.kind) {
       case 'until': await this.waitFor(step.to, step.ms ?? 8000); break;
-      case 'click': (await this.waitFor(step.to, 8000)).click(); await this.settle(); break;
-      case 'tap': this.shown(step.to)?.click(); await this.settle(); break;
+      case 'click': { const element = await this.waitFor(step.to, 8000); unwatched(() => element.click()); await this.settle(); break; }
+      case 'tap': unwatched(() => this.shown(step.to)?.click()); await this.settle(); break;
       case 'type': {
         const element = await this.waitFor(step.to, 8000);
         this.write(element, step.text);
@@ -203,7 +207,7 @@ export class Pilot {
       case 'pick': {
         const element = await this.waitFor(step.to, 8000) as HTMLSelectElement;
         Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')?.set?.call(element, step.value);
-        element.dispatchEvent(new Event('change', { bubbles: true }));
+        unwatched(() => element.dispatchEvent(new Event('change', { bubbles: true })));
         await this.settle(); break;
       }
       default: break;
@@ -240,7 +244,7 @@ export class Pilot {
             const element = await this.waitFor(step.to, 8000) as HTMLSelectElement;
             await this.moveTo(element); await this.press(element);
             const setter = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')?.set;
-            setter?.call(element, step.value); element.dispatchEvent(new Event('change', { bubbles: true }));
+            setter?.call(element, step.value); unwatched(() => element.dispatchEvent(new Event('change', { bubbles: true })));
             await this.sleep(200); break;
           }
         }

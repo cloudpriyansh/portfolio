@@ -12,6 +12,7 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, type ComponentProps } from 'react';
+import { track, type Events } from './analytics/track';
 import type { PlateWarm } from './project-sheet/meta';
 import { BUDGET, GIVE_UP, animateFlood, animateSheets, decodeHeroPlate, floodLayer, heroPlate, warmPlate, within } from './project-sheet/transition';
 
@@ -22,6 +23,8 @@ type Props = Omit<ComponentProps<typeof Link>, 'href' | 'onNavigate'> & {
   query?: string;
   /** The destination's hero plate: fetched and decoded on hover, focus or when the link comes into view. */
   warm?: PlateWarm;
+  /** Where the link stands, for the visit report. */
+  from?: Events['project_opened']['from'];
 };
 
 const header = () => document.querySelector<HTMLElement>('.site-header');
@@ -31,7 +34,7 @@ const onScreen = (element: Element) => {
   return width > 0 && top < innerHeight && bottom > 0;
 };
 
-export function SheetLink({ slug, query = '', warm, onPointerEnter, onFocus, ...props }: Props) {
+export function SheetLink({ slug, query = '', warm, from = 'index', onPointerEnter, onFocus, onClick, onAuxClick, ...props }: Props) {
   const router = useRouter();
   const navigating = useRef(false);
   const link = useRef<HTMLAnchorElement>(null);
@@ -52,10 +55,13 @@ export function SheetLink({ slug, query = '', warm, onPointerEnter, onFocus, ...
   }, [warm, href, router]);
 
   const prepare = () => { router.prefetch(href); warmPlate(warm); };
+  const opened = () => { if (!navigating.current) track('project_opened', { project: slug, from }); };
 
   return <Link {...props} ref={link} href={href}
     onPointerEnter={event => { prepare(); onPointerEnter?.(event); }}
     onFocus={event => { prepare(); onFocus?.(event); }}
+    onClick={event => { if (event.detail < 2) opened(); /* a double click opens it once */ onClick?.(event); }}
+    onAuxClick={event => { if (event.button === 1) opened(); onAuxClick?.(event); }}
     onNavigate={event => {
       if (!document.startViewTransition || document.documentElement.dataset.motion === 'paused' ||
           matchMedia('(prefers-reduced-motion: reduce)').matches) return;
@@ -72,7 +78,7 @@ export function SheetLink({ slug, query = '', warm, onPointerEnter, onFocus, ...
       // The plate this link carries flies into the next hero, but only if it is on screen to fly from.
       const plate = link.current?.querySelector<HTMLElement>('img[data-next-plate]') ?? null;
       const morph = !!plate && onScreen(plate);
-      const from = plate?.getBoundingClientRect(), flood = morph ? floodLayer(plate) : null;
+      const start = plate?.getBoundingClientRect(), flood = morph ? floodLayer(plate) : null;
       let to: DOMRect | undefined;
       if (morph) name(plate, 'project-art');
       // The header is the same on both pages: keep it still instead of letting it ride away with the old page.
@@ -114,7 +120,7 @@ export function SheetLink({ slug, query = '', warm, onPointerEnter, onFocus, ...
         router.push(href);
       }));
       let running: Animation[] = [];
-      transition.ready.then(() => { running = morph ? animateFlood(from!, to) : animateSheets(); }, () => {});
+      transition.ready.then(() => { running = morph ? animateFlood(start!, to) : animateSheets(); }, () => {});
       void transition.finished.finally(() => {
         running.forEach(animation => animation.cancel());
         named.forEach(unname);

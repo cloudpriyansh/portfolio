@@ -4,7 +4,10 @@
 // On narrow screens the sheets are a pile under Contact that deals itself out into a small index.
 //
 // The camera is one transform list, scrubbed by a view timeline on two elements: the table's plane and Contact
-// itself (pinned with position: sticky). Nothing runs while the page rests. Without scroll timelines, with reduced
+// itself (pinned with position: sticky). Nothing runs while the page rests. Once the camera stands still a second,
+// motionless copy of the table takes over: its sheets are small layers of their own, so that lifting one moves a layer
+// and draws nothing. (Under the camera's animation Chrome draws every layer as large as it ever gets, and pointing at a
+// sheet there redrew the whole table: it flickered on Retina screens.) Without scroll timelines, with reduced
 // motion, while paused and during the narrated tour, the page ends as it is laid out: Contact, then the title block.
 // The pictures are made by scripts/table-sheets.mjs (npm run sheets).
 import { backTo, whereNow, type Place } from '../hold-place';
@@ -158,22 +161,22 @@ export function sheetTable(stopped: () => boolean): Cleanup {
     const comes = new IntersectionObserver(entries => { close = entries[entries.length - 1].isIntersecting; keep(); }, { rootMargin: '30% 0px' });
     comes.observe(holder);
     undo.push(() => { comes.disconnect(); holder.remove(); });
-    const images = new Map<Sheet, HTMLImageElement>();
+    const images: { sheet: Sheet; image: HTMLImageElement }[] = [];
     const card = (sheet: Sheet, sizes: string) => {
       const link = document.createElement('a'), image = new Image();
-      link.href = sheet.href; link.dataset.sheet = sheet.name;
+      link.href = sheet.href;
       image.alt = ''; image.decoding = 'async'; image.draggable = false; image.sizes = sizes;
-      images.set(sheet, image);
+      images.push({ sheet, image });
       link.append(image);
       link.addEventListener('click', event => {
         if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || !image.complete || !image.naturalWidth) return;
         event.preventDefault(); event.stopPropagation();
         void open(image, sheet);
       });
-      return link;
+      return { link, image };
     };
     // The pictures load as the end of the page comes near, in the theme that is on.
-    const paint = (sizes: string) => images.forEach((image, sheet) => {
+    const paint = (sizes: string) => images.forEach(({ sheet, image }) => {
       const next = picture(sheet, sizes);
       if (!image.src) {
         image.style.opacity = '0';
@@ -208,9 +211,10 @@ export function sheetTable(stopped: () => boolean): Cleanup {
       const grid = holder.querySelector<HTMLElement>('[data-grid]')!;
       const timeline = new Timeline({ subject: grid, inset });
       const links = SHEETS.map(sheet => {
-        const link = card(sheet, '(min-width: 620px) 30vw, 45vw');
+        const { link, image } = card(sheet, '(min-width: 620px) 30vw, 45vw');
+        link.dataset.sheet = sheet.name;
         link.className = 'block text-ink active:[scale:.98]';
-        images.get(sheet)!.className = 'block aspect-[8/5] h-auto w-full rounded-[9px] bg-surface shadow-[0_0_0_1px_var(--line),0_12px_22px_-12px_#1b2b2480]';
+        image.className = 'block aspect-[8/5] h-auto w-full rounded-[9px] bg-surface shadow-[0_0_0_1px_var(--line),0_12px_22px_-12px_#1b2b2480]';
         link.insertAdjacentHTML('beforeend', `<span class="mt-2 block text-[12.5px] font-semibold leading-tight">${sheet.label}</span>`);
         return link;
       });
@@ -246,39 +250,61 @@ export function sheetTable(stopped: () => boolean): Cleanup {
     function table() {
       const W = root.clientWidth, vh = innerHeight, H = contact!.offsetHeight, travel = Math.round(vh * TRAVEL);
       const three = frame(W, H, vh, false), four = frame(W, H, vh, true), { s, dx, dy, spots } = four.s > three.s ? four : three;
-      const label = `position:absolute;left:0;top:100%;margin-top:${9 / s}px;font:600 ${LABEL / s}px/1.25 var(--sans);white-space:nowrap`;
+      const wood = 'radial-gradient(90% 90% at 50% 38%,color-mix(in srgb,var(--table) 55%,var(--surface)),var(--table))';
       holder.style.cssText = `position:relative;z-index:2;height:${vh + travel}px;margin-top:-${vh}px;pointer-events:none`;
-      holder.innerHTML = `<nav aria-label="All sheets" class="sticky top-0 !block overflow-clip bg-[radial-gradient(90%_90%_at_50%_38%,color-mix(in_srgb,var(--table)_55%,var(--surface)),var(--table))]" style="height:${vh}px">
-        <div data-plane class="absolute inset-0"><i data-lines class="absolute"></i></div>
-        <p data-note class="absolute bottom-[22px] left-0 right-0 m-0 text-center text-[13px] leading-5 text-muted">The full set. Pick a sheet to go back to it.</p></nav><i data-gate class="absolute left-0 w-px" style="top:${travel * .1}px;bottom:0"></i>`;
+      holder.innerHTML = `<nav aria-label="All sheets" class="sticky top-0 !block overflow-clip" style="height:${vh}px;background:${wood}">
+        <div data-plane aria-hidden="true" class="absolute inset-0"></div>
+        <div data-rest class="absolute inset-0" style="background:${wood};pointer-events:none"><div data-still class="absolute inset-0"></div></div>
+        <p data-note class="absolute bottom-[22px] left-0 right-0 m-0 text-center text-[13px] leading-5 text-muted">The full set. Pick a sheet to go back to it.</p></nav>`;
       const part = (name: string) => holder.querySelector<HTMLElement>(`[data-${name}]`)!;
-      const stage = holder.firstElementChild as HTMLElement, plane = part('plane'), lines = part('lines'), note = part('note');
-      // The table's own ruling: drawn small and enlarged, so the plane never needs a layer the size of the table.
-      const reach = 1.35 / s;
-      lines.style.cssText = `left:${W / 2 - W * reach / 2}px;top:${vh / 2 - vh * reach / 2}px;width:${W * 1.35}px;height:${vh * 1.35}px;transform-origin:0 0;transform:scale(${1 / s});background:linear-gradient(var(--grid) 1px,transparent 1px) 50% 50%/30px 30px,linear-gradient(90deg,var(--grid) 1px,transparent 1px) 50% 50%/30px 30px`;
-      const put = (element: HTMLElement, { x, y, w, h, turn }: Spot) => {
-        element.style.cssText = `position:absolute;left:${x}px;top:${y}px;width:${w}px;height:${h}px;rotate:${turn}deg`;
-        plane.append(element);
+      const stage = holder.firstElementChild as HTMLElement, plane = part('plane'), rest = part('rest'), still = part('still'), note = part('note');
+      // Both tables are laid out in the size they have once the camera is back; on the way there the plane is enlarged.
+      const px = (value: number) => `${(value * s).toFixed(2)}px`;
+      stage.style.setProperty('--round', px(22));
+      stage.style.setProperty('--shade', `0 0 0 ${px(2)} var(--line),0 ${px(60)} ${px(110)} -${px(40)} #0f1d1799`);
+      const paper = 'block rounded-[var(--round)] bg-surface text-ink [box-shadow:var(--shade)]';
+      const label = (text: string) => `<span class="absolute left-0 top-full mt-[9px] whitespace-nowrap" style="font:600 ${LABEL}px/1.25 var(--sans)">${text}</span>`;
+      const put = (onto: HTMLElement, element: HTMLElement, { x, y, w, h, turn }: Spot) => {
+        element.style.cssText = `position:absolute;left:${(W / 2 + (x - W / 2) * s).toFixed(2)}px;top:${(vh / 2 + (y - vh / 2) * s).toFixed(2)}px;width:${px(w)};height:${px(h)};--turn:${turn}deg;rotate:${turn}deg`;
+        onto.append(element);
       };
-      const paper = 'block rounded-[22px] bg-surface text-ink [box-shadow:0_0_0_2px_var(--line),0_60px_110px_-40px_#0f1d1799]';
-      for (const sheet of SHEETS) {
-        const link = card(sheet, '1200px');
-        link.className = `${paper} transition-[scale,rotate] duration-[var(--dur-base)] ease-[var(--ease-out)] hover:z-[3] hover:[scale:1.06] hover:![rotate:0deg] focus-visible:z-[3] focus-visible:[scale:1.06] focus-visible:![rotate:0deg] focus-visible:[outline:14px_solid_var(--accent)] focus-visible:[outline-offset:14px]`;
-        images.get(sheet)!.className = 'block h-full w-full rounded-[22px] object-cover object-top';
-        link.insertAdjacentHTML('beforeend', `<span style="${label}">${sheet.label}</span>`);
-        put(link, spots[sheet.name]);
-      }
-      // Contact's place on the table: its shadow, its name, and the way back into the form.
-      const slot = document.createElement('a');
-      slot.href = CONTACT.href; slot.className = `${paper} hover:[outline:8px_solid_var(--accent)] hover:[outline-offset:10px] focus-visible:[outline:14px_solid_var(--accent)] focus-visible:[outline-offset:14px]`; slot.dataset.sheet = 'contact';
-      slot.innerHTML = `<span style="${label}">${CONTACT.label}</span>`;
-      put(slot, spots.contact);
-      plane.append(plane.querySelector('[data-sheet=stack]')!, plane.querySelector('[data-sheet=journey]')!, slot); // tab order: 00 to 05
-      const last = document.createElement('div');
-      last.className = `${paper} !flex flex-col justify-center`;
-      last.innerHTML = `<span class="font-semibold uppercase text-muted" style="font-size:${spots.end.w * .027}px;letter-spacing:.16em">End of set</span><span class="font-heading font-medium" style="font-size:${spots.end.w * .115}px;line-height:1.08;letter-spacing:-.055em;margin-top:.32em">Drafted, then <span class="accent-serif" style="display:block;letter-spacing:-.02em">built.</span></span>`;
-      put(last, spots.end);
-      last.style.padding = `0 ${spots.end.w * .085}px`;
+      const lay = (onto: HTMLElement) => {
+        const live = onto === still, reach = 1.35, lines = document.createElement('i');
+        lines.style.cssText = `position:absolute;left:${W * (1 - reach) / 2}px;top:${vh * (1 - reach) / 2}px;width:${W * reach}px;height:${vh * reach}px;background:linear-gradient(var(--grid) 1px,transparent 1px) 50% 50%/30px 30px,linear-gradient(90deg,var(--grid) 1px,transparent 1px) 50% 50%/30px 30px`;
+        onto.append(lines);
+        const last = document.createElement('div'), { w } = spots.end;
+        last.className = `${paper} !flex flex-col justify-center`;
+        last.innerHTML = `<span class="font-semibold uppercase text-muted" style="font-size:${px(w * .027)};letter-spacing:.16em">End of set</span><span class="font-heading font-medium" style="font-size:${px(w * .115)};line-height:1.08;letter-spacing:-.055em;margin-top:.32em">Drafted, then <span class="accent-serif" style="display:block;letter-spacing:-.02em">built.</span></span>`;
+        put(onto, last, spots.end);
+        last.style.padding = `0 ${px(w * .085)}`;
+        // Contact's place on the table: its shadow, its name, and the way back into the form.
+        const slot = document.createElement('a');
+        slot.href = CONTACT.href; slot.className = `${paper} group [outline:none]`;
+        slot.innerHTML = `${label(CONTACT.label)}${live ? '<i class="pointer-events-none absolute -inset-[4px] rounded-[calc(var(--round)+4px)] opacity-0 [border:2px_solid_var(--accent)] [will-change:opacity] group-hover:opacity-100 group-focus-visible:opacity-100"></i>' : ''}`;
+        put(onto, slot, spots.contact);
+        const links = SHEETS.map(sheet => {
+          const { link, image } = card(sheet, '1200px');
+          image.className = 'block h-full w-full rounded-[var(--round)] object-cover object-top';
+          if (live) {
+            // What reacts to the pointer (the link, and the strip its name stands on) keeps still; only the sheet on it
+            // lifts. Were it the link that moved, its edge could slip away under the pointer, over and over.
+            const face = document.createElement('span');
+            face.className = `${paper} pointer-events-none absolute inset-0 [will-change:transform] transition-transform duration-[var(--dur-base)] ease-[var(--ease-out)] group-hover:[transform:rotate(calc(var(--turn)*-1))_scale(1.06)] group-focus-visible:[transform:rotate(calc(var(--turn)*-1))_scale(1.06)] group-focus-visible:[outline:3px_solid_var(--accent)] group-focus-visible:[outline-offset:3px]`;
+            face.append(image); face.insertAdjacentHTML('beforeend', label(sheet.label));
+            link.className = "group block [outline:none] after:absolute after:left-0 after:top-full after:h-[28px] after:w-[118px] after:content-['']";
+            link.append(face);
+          } else {
+            link.className = paper;
+            link.insertAdjacentHTML('beforeend', label(sheet.label));
+          }
+          put(onto, link, spots[sheet.name]);
+          return link;
+        });
+        onto.append(slot); // tab order: 00 to 05
+        if (live) [...links, slot].forEach((link, i) => { link.dataset.sheet = (SHEETS[i] ?? CONTACT).name; });
+        else [...links, slot].forEach(link => { link.tabIndex = -1; });
+      };
+      lay(plane); lay(still);
       near('1200px');
 
       // Contact holds at the bottom of the screen while the holder scrolls by, and takes the same camera.
@@ -290,14 +316,18 @@ export function sheetTable(stopped: () => boolean): Cleanup {
       undo.push(() => { Object.assign(contact!.style, origin, { pointerEvents: '' }); block!.style.gridTemplateColumns = ''; if (close) close.style.display = ''; });
 
       const timeline = new Timeline({ subject: holder, inset });
-      const STEPS = 20, shots = Array.from({ length: STEPS + 1 }, (_, i) => {
-        // An even pull: the scale falls by the same share each step, eased at both ends.
-        const t = smooth(i / STEPS), k = s ** t, back = (1 - k) / (1 - s);
-        return { offset: .02 + i / STEPS * .8, transform: `perspective(${LENS}px) translate(${(dx * back).toFixed(2)}px,${(dy * back).toFixed(2)}px) scale3d(${k.toFixed(5)},${k.toFixed(5)},${k.toFixed(5)}) rotateX(${(TILT * smooth(Math.max(0, i / STEPS - .25) / .75)).toFixed(3)}deg)` };
-      });
-      const shot = [{ ...shots[0], offset: 0 }, ...shots, { ...shots[STEPS], offset: 1 }];
-      scrub(plane, shot, timeline, 'contain 0%', 'contain 100%');
-      scrub(contact!, shot, timeline, 'contain 0%', 'contain 100%');
+      const STEPS = 20, STILL = .82, shots = (size: number) => {
+        const pull = Array.from({ length: STEPS + 1 }, (_, i) => {
+          // An even pull: the scale falls by the same share each step, eased at both ends.
+          const t = smooth(i / STEPS), k = s ** t, back = (1 - k) / (1 - s), scale = (k / size).toFixed(5);
+          return { offset: .02 + i / STEPS * (STILL - .02), transform: `perspective(${LENS}px) translate(${(dx * back).toFixed(2)}px,${(dy * back).toFixed(2)}px) scale3d(${scale},${scale},${scale}) rotateX(${(TILT * smooth(Math.max(0, i / STEPS - .25) / .75)).toFixed(3)}deg)` };
+        });
+        return [{ ...pull[0], offset: 0 }, ...pull, { ...pull[STEPS], offset: 1 }];
+      };
+      scrub(plane, shots(s), timeline, 'contain 0%', 'contain 100%');
+      scrub(contact!, shots(1), timeline, 'contain 0%', 'contain 100%');
+      still.style.transform = shots(s)[STEPS + 1].transform;
+      scrub(rest, [{ opacity: 0 }, { opacity: 0, offset: STILL }, { opacity: 1, offset: STILL + .001 }, { opacity: 1 }], timeline, 'contain 0%', 'contain 100%');
       scrub(stage, [{ opacity: 0 }, { opacity: 1 }], timeline, 'contain 0%', 'contain 4%');
       // The margin pen's last stretch belongs to the page, not to the sheet on the table.
       contact!.querySelectorAll('.ink-pen').forEach(pen => scrub(pen, [{ opacity: 1 }, { opacity: 0 }], timeline, 'contain 0%', 'contain 3%'));
@@ -305,14 +335,22 @@ export function sheetTable(stopped: () => boolean): Cleanup {
 
       // Away from the form, its small copy of a form is a sheet to pick up, not fields to fill in.
       const start = () => layoutTop(holder), form = () => start() + vh - H;
-      const gate = new IntersectionObserver(entries => {
-        const back = entries[entries.length - 1].isIntersecting; // a busy page reports several at once
+      /** Calls back when the camera has come this far, and when it is before that again. */
+      const from = (share: number, change: (there: boolean) => void) => {
+        const mark = document.createElement('i');
+        mark.style.cssText = `position:absolute;left:0;width:1px;top:${travel * share}px;bottom:0`;
+        holder.append(mark);
+        const gate = new IntersectionObserver(entries => change(entries[entries.length - 1].isIntersecting), { rootMargin: '0px 0px -100% 0px' }); // a busy page reports several at once
+        gate.observe(mark);
+        undo.push(() => gate.disconnect());
+      };
+      from(.1, back => {
         if (back) dispatchEvent(new Event('portfolio:table-shown'));
         contact!.style.pointerEvents = back ? 'none' : '';
         stage.style.pointerEvents = back ? 'auto' : '';
         contact!.toggleAttribute('data-away', back);
-      }, { rootMargin: '0px 0px -100% 0px' });
-      gate.observe(part('gate'));
+      });
+      from(STILL, there => { rest.style.pointerEvents = there ? 'auto' : 'none'; });
       const toForm = (event: MouseEvent) => {
         if (event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
         const link = event.target instanceof Element ? event.target.closest('a') : null;
@@ -320,7 +358,7 @@ export function sheetTable(stopped: () => boolean): Cleanup {
         if (link?.hash !== '#contact' || link.pathname !== location.pathname || scrollY < start() - 1) return;
         event.preventDefault();
         if (location.hash !== link.hash) history.pushState(history.state, '', link.hash);
-        scrollTo({ top: Math.min(start(), form() - (link === slot ? 0 : 100)) });
+        scrollTo({ top: Math.min(start(), form() - (holder.contains(link) ? 0 : 100)) });
       };
       // Coming back to the window focuses the same element again: that is no reason to move the page.
       let asleep: Element | null = null;
@@ -328,7 +366,7 @@ export function sheetTable(stopped: () => boolean): Cleanup {
       const onWake = () => { setTimeout(() => { asleep = null; }, DUR.instant); };
       const toField = (event: FocusEvent) => { if (event.target !== asleep && contact!.hasAttribute('data-away')) scrollTo({ top: start(), behavior: 'instant' }); };
       const toTable = (event: FocusEvent) => {
-        if (event.target === asleep || !(event.target as Element).matches(':focus-visible') || scrollY >= start() + travel * .82) return;
+        if (event.target === asleep || !(event.target as Element).matches(':focus-visible') || scrollY >= start() + travel * STILL) return;
         requestAnimationFrame(() => scrollTo({ top: start() + travel * .9, behavior: 'instant' }));
       };
       document.addEventListener('click', toForm);
@@ -337,7 +375,7 @@ export function sheetTable(stopped: () => boolean): Cleanup {
       addEventListener('blur', onBlur); addEventListener('focus', onWake);
       undo.push(() => {
         removeEventListener('blur', onBlur); removeEventListener('focus', onWake);
-        gate.disconnect(); contact!.removeAttribute('data-away');
+        contact!.removeAttribute('data-away');
         document.removeEventListener('click', toForm); contact!.removeEventListener('focusin', toField);
       });
     }
